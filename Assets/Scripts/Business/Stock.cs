@@ -303,6 +303,8 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>What one guest uses on average.</summary>
 		void WorkOutNeeds()
 		{
+			_guestsWanted = Demand(false);
+			_guestsServed = ServedPerHour * OpenHours * 0.95;
 			Array.Clear(_perGuest, 0, _perGuest.Length);
 			foreach (var drink in Catalog.Drinks)
 				foreach (var part in drink.Recipe)
@@ -321,8 +323,13 @@ namespace WebArtWork.CoffeeShop
 			else foreach (var part in Catalog.DessertRecipe) _perGuest[part.Goods] += part.Amount * desserts;
 		}
 
-		/// <summary>Guests expected on a day: who wants to come, but not more than the team can serve.</summary>
-		double GuestsOn(long day) => Math.Min(Demand(false) * ((day - 1) % 7 >= 5 ? 1.2 : 1.0), ServedPerHour * OpenHours * 0.95);
+		/// <summary>Guests who want to come on a working day and at the weekend, and the most the team can serve. Orders ask for them many times.</summary>
+		double _guestsWanted, _guestsServed;
+
+		double GuestsWanted(long day) => _guestsWanted * ((day - 1) % 7 >= 5 ? 1.2 : 1.0);
+
+		/// <summary>Guests expected on a day, after <see cref="WorkOutNeeds"/>: who wants to come, but not more than the team can serve.</summary>
+		double GuestsOn(long day) => Math.Min(GuestsWanted(day), _guestsServed);
 
 		double Need(int goods, long from, double days)
 		{
