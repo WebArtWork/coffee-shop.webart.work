@@ -18,6 +18,8 @@ namespace WebArtWork.CoffeeShop
 		public bool Unpaid;
 		/// <summary>The drink was bad and the money went back.</summary>
 		public bool Refund;
+		/// <summary>Paid by card, not in cash.</summary>
+		public bool Card;
 	}
 
 	/// <summary>What happens in the shop minute by minute. Only the live shop listens; nobody does while time away is calculated.</summary>
@@ -389,6 +391,7 @@ namespace WebArtWork.CoffeeShop
 			if (!_ratesReady || tick % HourTicks == 0 || tick >= _nextChange) WorkOutRates(tick / HourTicks);
 			else if (!_arrivalsReady) WorkOutArrivals(tick / HourTicks);
 
+			if (s.TillDay != Day) OpenTill();
 			if (s.LastDeliveryId == 0) FirstStock();
 			if (s.Tick >= _nextDelivery) Deliveries(listener);
 			if (tick == PostTick) PostOfTheDay(listener);
@@ -530,31 +533,31 @@ namespace WebArtWork.CoffeeShop
 			{
 				Drink = drink,
 				PlantMilk = plant,
+				Card = Chance.Of(s.CustomerNumber, 210) < Catalog.CardShare,
 				Dessert = dessert,
 				WantsToStay = stays,
 				Amount = Math.Round((drink.Price + (dessert ? Catalog.DessertPrice : 0)) * Catalog.PriceFactors[s.PriceLevel]),
 			};
 		}
 
-		Sale Complete(Order order)
+		Sale Complete(Order order, bool unpaid, string personId)
 		{
 			var s = State;
 			if (!_ratesReady) WorkOutRates(TickOfDay / HourTicks);
-			var stays = order.WantsToStay && s.SeatsBusy < _seats;
+			// Who does not pay does not sit down either.
+			var stays = order.WantsToStay && !unpaid && s.SeatsBusy < _seats;
 			if (stays) s.SeatsBusy++;
 
 			var amount = order.Amount;
 			var ingredients = Use(order.Drink.Recipe, order.PlantMilk) + (order.Dessert ? TakeDessert() : 0);
 
-			s.Cash += amount;
-			s.Today.Sales += amount;
-			s.Total.Sales += amount;
+			Ring(order, unpaid, stays, personId);
 			Book(ref s.Today.Ingredients, ref s.Total.Ingredients, ingredients);
 			Pay(ref s.Today.Taxes, ref s.Total.Taxes, amount * _taxRate);
 			s.Today.Served++;
 			s.Total.Served++;
 			s.HourServed++;
-			return new Sale { Drink = order.Drink.Name, Dessert = order.Dessert, StaysInside = stays, Amount = amount };
+			return new Sale { Drink = order.Drink.Name, Dessert = order.Dessert, StaysInside = stays, Amount = amount, Unpaid = unpaid, Card = order.Card };
 		}
 
 		void EndHour()
@@ -590,6 +593,7 @@ namespace WebArtWork.CoffeeShop
 			s.Cleanliness = Math.Min(1, s.Cleanliness + 0.10);
 
 			ThrowAway();
+			Counting = false;
 
 			var day = s.Today;
 			day.Day = s.Tick / DayTicks + 1;
@@ -597,6 +601,7 @@ namespace WebArtWork.CoffeeShop
 			if (s.Days.Count > DaysKept) s.Days.RemoveAt(0);
 			s.Today = new Ledger();
 			RecordDay(day);
+			CloseTill(day);
 			OrderGoods();
 			listener?.DayEnded(day);
 

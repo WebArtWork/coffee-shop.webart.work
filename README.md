@@ -27,7 +27,7 @@ A new player is not alone. The person you hired for the role (or a trainer) show
 | Role | What you do | What it brings |
 | --- | --- | --- |
 | Barista | Take a cup, grind, pull, steam and hand over | The sale and a tip |
-| Cashier | Enter the order, add it up, take the card or give change | The sale and a tip |
+| Cashier | Enter the order, add it up, take the card or give change, count the drawer in the last hour | The sale and a tip, fewer mistakes with cash the next day |
 | Manager | Listen to a guest or a colleague, answer, fix the problem | Rating |
 | Pastry cook | Follow the recipe, mix, bake, fill the display | Fresh desserts, more dessert sales |
 | Purchasing manager | Count the real stock, choose the best offer | A real order of what is missing, cheaper, and less waste for a while |
@@ -45,14 +45,14 @@ Every shop loses some money. Good people, a manager and the right programs make 
 
 | Program | Records |
 | --- | --- |
-| Till system | A guest left without paying, money back for a bad drink, too much change given |
+| Till system | A guest left without paying, money back for a bad drink, too much change given, a drawer that does not match in the evening |
 | Stock control | Desserts stolen, milk spoiled, a delivery that was too small, broken cups, goods out of date, what sold out |
 | Accounting | Money stolen from the till, a fake banknote, a payment the bank took back |
 | Shift planner | Somebody came late |
 | Loyalty cards | A free coffee taken twice |
 | Online orders | An order nobody picked up |
 
-At closing time the programs also record the normal day: sales, ingredients, taxes, wages, deliveries and a count of the stock. The owner can ask for some of the money back, or talk to the person. How often things go wrong and what they cost are game numbers, not statistics.
+At closing time the programs also record the normal day: sales, ingredients, taxes, wages, deliveries, a count of the stock, and when the till was opened and closed. The owner can ask for some of the money back, or talk to the person. How often things go wrong and what they cost are game numbers, not statistics.
 
 **For the next version:** real software connects through `IActivitySink` of [3d-unity-journal](Packages/com.itkamianets.3d-unity-journal/README.md). Every activity has a stable id, a program, an amount and a person, and the outbox repeats what did not arrive. Nothing is sent anywhere yet.
 
@@ -63,6 +63,10 @@ Every drink and dessert has a recipe: an espresso is 18 g of beans and one cup. 
 Goods are ordered by themselves, a little too much. In `Shop`, then `Stock`, you see how many days each one lasts and what is on its way, and you can set your own rule, choose the supplier, or call a courier who comes in an hour for a quarter more. Stock control and a purchasing manager order better, so less is thrown away.
 
 Prices, dates and pack sizes are game numbers close to a wholesale shop, not a price list.
+
+## Receipts and money
+
+Every sale is a receipt with its lines, the payment and the person who served. Four of five guests pay by card ([an owner of coffee shops](https://kosht.media/yak-pratsiuie-kav-iarnia-rozbir-pro-prymishchennia-personal-i-bukhhalteriiu-z-keruiuchym-partnerom-escobar/)). The bank keeps 1.3% ([monobank](https://www.monobank.ua/acquiring), read on 2026-12-28) and sends the rest the next morning. Cash lies in the drawer, which starts with 1,000 hryvnia of change and is counted in the evening. The last receipts, the average receipt, best sellers and sales by hour are in `Reports`, then `Receipts`.
 
 ## How long things take
 
@@ -79,7 +83,7 @@ The green part of a bar is the time a real coffee shop needs. The game runs work
 | Small cheesecakes | 22-26 min ([Eat Healthy 365](https://eathealthy365.com/how-long-to-bake-your-mini-cake/)) | 10 s |
 | Brownies | 25-30 min ([KitchPrep](https://kitchprep.com/?p=98359)) | 12 s |
 
-Grinding (8-11 s), hot water, listening, orders, papers and cleaning are our own estimates. All numbers are in `Assets/Scripts/Play/Timings.cs`.
+Grinding (8-11 s), hot water, counting the drawer (3 min), listening, orders, papers and cleaning are our own estimates. All numbers are in `Assets/Scripts/Play/Timings.cs`.
 
 ## What comes next
 

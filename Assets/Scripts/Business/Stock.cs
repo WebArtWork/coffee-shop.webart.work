@@ -51,7 +51,7 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>What the business has: money and goods.</summary>
-		public double Worth => State.Cash + StockValue;
+		public double Worth => State.Cash + State.Drawer.Money + State.CardMoney + StockValue;
 
 		/// <summary>In the smallest unit.</summary>
 		public long Left(string id) => _shelves[Catalog.GoodsAt(id)].Left();

@@ -1,0 +1,108 @@
+using System.Collections.Generic;
+
+namespace ITKamianets.Engine.Till
+{
+	/// <summary>Numbers go into saves: never change them.</summary>
+	public enum PaymentKind
+	{
+		/// <summary>Nobody paid.</summary>
+		None = 0,
+		Cash = 1,
+		Card = 2,
+	}
+
+	public sealed class ReceiptLine
+	{
+		public string Id;
+		public double Price;
+	}
+
+	/// <summary>One sale, as a till prints it. Plain data for a save.</summary>
+	public sealed class Receipt
+	{
+		public long Number;
+		/// <summary>The time of the business, in its own units.</summary>
+		public long Tick;
+		public List<ReceiptLine> Lines = new List<ReceiptLine>();
+		public double Discount;
+		public double Total;
+		public PaymentKind Payment;
+		/// <summary>What the guest gave on top. Not a part of the price.</summary>
+		public double Tip;
+		/// <summary>Eaten in the shop, not taken away.</summary>
+		public bool Inside;
+		/// <summary>No receipt went to the tax office.</summary>
+		public bool Untaxed;
+		/// <summary>Who served.</summary>
+		public string PersonId;
+		/// <summary>Money that went back to the guest or to the bank.</summary>
+		public double Refunded;
+
+		public void Add(string id, double price) => Lines.Add(new ReceiptLine { Id = id, Price = price });
+
+		/// <summary>Adds the lines up, less the discount.</summary>
+		public double Pay(PaymentKind payment)
+		{
+			Payment = payment;
+			Total = -Discount;
+			foreach (var line in Lines) Total += line.Price;
+			return Total;
+		}
+
+		internal void Clear()
+		{
+			Lines.Clear();
+			Discount = Total = Tip = Refunded = 0;
+			Payment = PaymentKind.None;
+			Inside = Untaxed = false;
+			PersonId = null;
+			Tick = 0;
+		}
+
+		// Hundreds of receipts are in a save: what is empty is not written.
+		public bool ShouldSerializeDiscount() => Discount != 0;
+		public bool ShouldSerializeTip() => Tip != 0;
+		public bool ShouldSerializeInside() => Inside;
+		public bool ShouldSerializeUntaxed() => Untaxed;
+		public bool ShouldSerializeRefunded() => Refunded != 0;
+		public bool ShouldSerializePersonId() => PersonId != null;
+	}
+
+	/// <summary>The latest receipts.</summary>
+	public sealed class ReceiptBook
+	{
+		public const int Kept = 200;
+
+		/// <summary>How many stay in the book.</summary>
+		public int Most = Kept;
+		public long LastNumber;
+		/// <summary>The newest receipt that real software has confirmed.</summary>
+		public long SentNumber;
+		/// <summary>Oldest first.</summary>
+		public List<Receipt> Latest = new List<Receipt>();
+
+		/// <summary>An empty receipt with the next number, already in the book. The oldest one is reused when the book is full.</summary>
+		public Receipt Next()
+		{
+			Receipt receipt = null;
+			while (Latest.Count > 0 && Latest.Count >= Most)
+			{
+				receipt = Latest[0];
+				Latest.RemoveAt(0);
+			}
+			if (receipt == null) receipt = new Receipt();
+			else receipt.Clear();
+			receipt.Number = ++LastNumber;
+			Latest.Add(receipt);
+			return receipt;
+		}
+
+		/// <summary>Null when it is not in the book any more.</summary>
+		public Receipt Find(long number)
+		{
+			if (Latest.Count == 0) return null;
+			var at = number - Latest[0].Number;
+			return at >= 0 && at < Latest.Count ? Latest[(int)at] : null;
+		}
+	}
+}

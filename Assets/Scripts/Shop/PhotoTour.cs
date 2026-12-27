@@ -280,6 +280,9 @@ namespace WebArtWork.CoffeeShop
 			yield return Shot("g6-brought", 0.4f);
 			_screens.Open(GameScreens.Place.Reports);
 			yield return Shot("g7-reports");
+			Press("Report receipts");
+			yield return Shot("g7-receipts");
+			Press("Report money");
 			_screens.Open(GameScreens.Place.Software);
 			Press("Activities");
 			Press("Journal everything");

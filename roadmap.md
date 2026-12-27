@@ -9,7 +9,7 @@ Written 2026-12-28 from a review of version 0.1.0 on `master`. Status: see the t
 | # | Phase | Needs | Size | Status |
 | --- | --- | --- | --- | --- |
 | 1 | [Stock and suppliers](#1-stock-and-suppliers) | | Large | [x] 2026-12-28 |
-| 2 | [Receipts, payments and the till](#2-receipts-payments-and-the-till) | 1 | Large | [ ] |
+| 2 | [Receipts, payments and the till](#2-receipts-payments-and-the-till) | 1 | Large | [x] 2026-12-28 |
 | 3 | [Staff as people](#3-staff-as-people) | | Large | [ ] |
 | 4 | [Taxes, contracts and bills](#4-taxes-contracts-and-bills) | 2, 3 | Medium | [ ] |
 | 5 | [Menu and prices](#5-menu-and-prices) | 1, 2 | Medium | [ ] |
@@ -146,6 +146,16 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 **Recorded by the till system:** `shift-opened`, `shift-closed`, `cash-difference` (negative).
 
 **Tests:** the sum of receipts is the sales of the day; drawer plus card money equals sales; every refund points at a receipt; money of the last day arrives after a load.
+
+**Done 2026-12-28. What is different from the plan:**
+- Receipts and the drawer are a package of their own, `3d-unity-till`. The book keeps 200 receipts; best sellers and sales by hour stay for 7 days.
+- A tip is on the receipt but not a part of its total, so the sales of a day are totals and tips.
+- A guest who runs away leaves a receipt with no payment. The loss is booked, no cash moves.
+- `cash-difference` is the sum of what `short-change`, `fake-money` and `till-theft` took. It is not a failure of its own, so nothing is counted twice.
+- `Receipt.Untaxed` exists and is always false: the till system sends every receipt. Phase 8 (no power) sets it, and phase 4 makes the fine.
+- Discounts have a field on the receipt; phase 5 uses it.
+- The wage of a cashier went from 900 to 850 and theft from the drawer is smaller, because the card fee made the first two hires not worth it.
+- A save may have 100,000 characters now. It is about 89,000 after 400 days, 28,000 of them receipts.
 
 ## 3. Staff as people
 

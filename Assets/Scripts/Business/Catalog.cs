@@ -122,6 +122,8 @@ namespace WebArtWork.CoffeeShop
 
 	public sealed class Drink
 	{
+		/// <summary>On receipts and in saves: never rename it.</summary>
+		public string Id;
 		public string Name;
 		public int Price;
 		public Part[] Recipe;
@@ -138,11 +140,17 @@ namespace WebArtWork.CoffeeShop
 	{
 		public const double StartingCash = 60000;
 		public const double DayRent = 1800;
+		/// <summary>Four of five guests pay by card: https://kosht.media/yak-pratsiuie-kav-iarnia-rozbir-pro-prymishchennia-personal-i-bukhhalteriiu-z-keruiuchym-partnerom-escobar/</summary>
+		public const double CardShare = 0.80;
+		/// <summary>What the bank keeps of a card payment in 2026: https://www.monobank.ua/acquiring</summary>
+		public const double CardFee = 0.013;
+		/// <summary>Change for the first guests of the day.</summary>
+		public const double DrawerFloat = 1000;
 
 		public static readonly IReadOnlyList<Role> Roles = new[]
 		{
 			new Role { Id = RoleIds.Barista, Name = "Barista", FirstDay = true, Limit = 3, DayWage = 1100, Duty = "Makes coffee and other drinks, and sets the grind, the water and the milk.", Effect = "About 11 drinks an hour each, and better coffee.", Subjects = "Cooking, Chemistry, English language" },
-			new Role { Id = RoleIds.Cashier, Name = "Cashier", FirstDay = true, Limit = 2, DayWage = 900, Duty = "Takes orders and payments, and closes the till at the end of the day.", Effect = "Takes about 22 orders an hour.", Subjects = "Maths, Ukrainian language, English language" },
+			new Role { Id = RoleIds.Cashier, Name = "Cashier", FirstDay = true, Limit = 2, DayWage = 850, Duty = "Takes orders and payments, and closes the till at the end of the day.", Effect = "Takes about 22 orders an hour.", Subjects = "Maths, Ukrainian language, English language" },
 			new Role { Id = RoleIds.Manager, Name = "Manager", Limit = 1, DayWage = 1500, Duty = "Plans shifts, trains new people and solves problems of guests.", Effect = "A team of 5 or more works 30% slower without one.", Subjects = "Business, Maths, Ukrainian language" },
 			new Role { Id = RoleIds.PastryCook, Name = "Pastry cook", Limit = 1, DayWage = 1300, Duty = "Makes desserts, sandwiches and pastries for the display.", Effect = "Desserts cost less to make and sell almost twice as often.", Subjects = "Cooking, Chemistry, Maths" },
 			new Role { Id = RoleIds.Purchasing, Name = "Purchasing manager", Limit = 1, DayWage = 1000, Duty = "Orders beans, milk and cups, and watches stock and expiry dates.", Effect = "Buys straight from the makers: about 15% cheaper.", Subjects = "Maths, Business" },
@@ -192,12 +200,12 @@ namespace WebArtWork.CoffeeShop
 
 		public static readonly IReadOnlyList<Drink> Drinks = new[]
 		{
-			new Drink { Name = "Espresso", Price = 60, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
-			new Drink { Name = "Americano", Price = 65, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 10) } },
-			new Drink { Name = "Cappuccino", Price = 85, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 210), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
-			new Drink { Name = "Latte", Price = 95, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 310), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
-			new Drink { Name = "Flat white", Price = 100, Recipe = new[] { new Part(GoodsIds.Beans, 27), new Part(GoodsIds.Milk, 250), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
-			new Drink { Name = "Tea", Price = 55, Recipe = new[] { new Part(GoodsIds.Tea, 1), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 10) } },
+			new Drink { Id = "espresso", Name = "Espresso", Price = 60, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Id = "americano", Name = "Americano", Price = 65, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 10) } },
+			new Drink { Id = "cappuccino", Name = "Cappuccino", Price = 85, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 210), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Id = "latte", Name = "Latte", Price = 95, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 310), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Id = "flat-white", Name = "Flat white", Price = 100, Recipe = new[] { new Part(GoodsIds.Beans, 27), new Part(GoodsIds.Milk, 250), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Id = "tea", Name = "Tea", Price = 55, Recipe = new[] { new Part(GoodsIds.Tea, 1), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 10) } },
 		};
 
 		public const int DessertPrice = 110;

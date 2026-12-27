@@ -106,6 +106,33 @@ namespace WebArtWork.CoffeeShop
 
 		public CashierJob(Business business, int seed) : base(business, seed) { }
 
+		protected override bool Lost => !Business.Counting && base.Lost;
+
+		protected override void Plan()
+		{
+			if (Business.StartCounting()) CloseTheTill();
+			else base.Plan();
+		}
+
+		/// <summary>The evening: what the receipts say, what is really in the drawer, and the difference.</summary>
+		void CloseTheTill()
+		{
+			var drawer = Business.State.Drawer;
+			var start = (int)drawer.Float;
+			var expected = (int)Math.Round(drawer.Expected);
+			var there = (int)Math.Round(drawer.Money);
+			var missing = expected - there;
+			Note = Say.It("Last hour. Close the till.");
+			Skill = Learning.Find(RoleIds.Cashier, "Cash and change");
+			Ask(Spot.Till, Say.It("Read the till report"), Say.It("Till report"), Say.It("{0} was in the drawer in the morning. Guests paid {1} in cash. How much must be there now?", UiKit.Money(start), UiKit.Money(expected - start)), null, Item.Papers,
+				UiKit.Money(expected), UiKit.Money(expected + 200), UiKit.Money(expected - start - 100)).Tip = Say.It("Add the money of the morning and the cash of the guests. Cards are not in the drawer.");
+			Add(StepKind.Wait, Spot.Till, Say.It("Count the drawer"), Timings.CountDrawer, Item.None, ShopSound.Coin).Tip = Say.It("Count the big notes first, then the small ones and the coins.");
+			Ask(Spot.Till, Say.It("Write down the difference"), Say.It("Difference"), Say.It("The report says {0}. You counted {1}. What do you write?", UiKit.Money(expected), UiKit.Money(there)), null, Item.Papers,
+				missing == 0 ? Say.It("Everything is there") : missing > 0 ? Say.It("Missing: {0}", UiKit.Money(missing)) : Say.It("Too much: {0}", UiKit.Money(-missing)),
+				missing == 0 ? Say.It("Missing: {0}", UiKit.Money(100)) : Say.It("Everything is there"),
+				Say.It("Missing: {0}", UiKit.Money(Math.Abs(missing) + 50))).Tip = Say.It("Write the truth, also when money is missing. Only then somebody can find out why.");
+		}
+
 		protected override void Plan(Order order)
 		{
 			var drink = Say.It(order.Drink.Name);
@@ -128,7 +155,7 @@ namespace WebArtWork.CoffeeShop
 				Add(StepKind.Do, Spot.Display, Say.It("Take a dessert from the display")).Tip = Say.It("The display is at the other end of the counter.");
 			}
 
-			if (Random.Next(3) == 0)
+			if (order.Card)
 			{
 				Skill = Learning.Find(RoleIds.Cashier, "Card payment");
 				Add(StepKind.Wait, Spot.Till, Say.It("Hold out the card reader"), Timings.Card, order.Dessert ? Item.Dessert : Item.None, ShopSound.Good).Tip = Say.It("This guest pays by card. Hold out the reader and wait for the sound.");
@@ -351,9 +378,14 @@ namespace WebArtWork.CoffeeShop
 					if (folder != paper.Folder) options[next++] = Say.It(Folders[folder]);
 				Ask(Spot.AccountantDesk, Say.It("Sort paper {0} of 3", i), Say.It("Which folder?"), Say.It(paper.Text), null, Item.Papers, options).Tip = Say.It(FolderTips[paper.Folder]);
 			}
-			var sales = 40 + Random.Next(40);
-			var costs = 20 + Random.Next(18);
+			// The real numbers of yesterday, once there are some.
+			var days = Business.State.Days;
+			var day = days.Count > 0 && days[days.Count - 1].Sales >= 500 ? days[days.Count - 1] : null;
+			var sales = day != null ? (int)Math.Round(day.Sales / 100) : 40 + Random.Next(40);
+			var cards = day != null ? (int)Math.Round(day.CardSales / 100) : sales * 4 / 5;
+			var costs = day != null ? (int)Math.Round(day.Costs / 100) : 20 + Random.Next(18);
 			var profit = (sales - costs) * 100;
+			Ask(Spot.AccountantDesk, Say.It("Check the till report"), Say.It("Till report"), Say.It("Guests paid {0} by card and {1} in cash. What are the sales of the day?", UiKit.Money(cards * 100), UiKit.Money((sales - cards) * 100)), null, Item.Papers, UiKit.Money(sales * 100), UiKit.Money(sales * 100 + 1000), UiKit.Money(cards * 100 - 100)).Tip = Say.It("Cards and cash together are the sales. Card money comes from the bank the next day.");
 			Ask(Spot.AccountantDesk, Say.It("Work out the profit"), Say.It("Profit"), Say.It("Sales were {0} and all costs {1}. What is the profit?", UiKit.Money(sales * 100), UiKit.Money(costs * 100)), null, Item.Papers, UiKit.Money(profit), UiKit.Money(profit + 1000), UiKit.Money(profit - 200)).Tip = Say.It("Take the costs away from the sales. What is left is the profit.");
 		}
 	}
