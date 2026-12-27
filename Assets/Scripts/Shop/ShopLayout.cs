@@ -18,6 +18,23 @@ namespace WebArtWork.CoffeeShop
 		public GameObject[] Beans = new GameObject[0];
 		public GameObject[] Milk = new GameObject[0];
 		public GameObject[] CupStock = new GameObject[0];
+		/// <summary>The desserts in the display.</summary>
+		public GameObject[] Cakes = new GameObject[0];
+
+		public void ShowStock(int beans, int milk, int cups)
+		{
+			ShowSome(Beans, beans);
+			ShowSome(Milk, milk);
+			ShowSome(CupStock, cups);
+		}
+
+		public void ShowCakes(int count) => ShowSome(Cakes, count);
+
+		static void ShowSome(GameObject[] things, int count)
+		{
+			for (var i = 0; i < things.Length; i++)
+				if (things[i].activeSelf != i < count) things[i].SetActive(i < count);
+		}
 	}
 
 	/// <summary>The places people use. The same in every interior, so only the look changes.</summary>
@@ -39,6 +56,9 @@ namespace WebArtWork.CoffeeShop
 		public static readonly Vector3 DoorLeaving = new Vector3(DoorX + 0.45f, 0f, -4.2f);
 		public static readonly Vector3 StreetLeft = new Vector3(-17f, 0f, -6.9f);
 		public static readonly Vector3 StreetRight = new Vector3(17f, 0f, -7.5f);
+
+		/// <summary>The way of a supplier with a box: from the door around the counter to the stock shelf.</summary>
+		public static readonly Vector3[] ToStock = { new Vector3(DoorX - 0.35f, 0f, AisleZ), new Vector3(-2.25f, 0f, AisleZ), new Vector3(-2.25f, 0f, 4f), new Vector3(-0.75f, 0f, 4.05f) };
 
 		public static readonly Vector3[] Cashiers = { new Vector3(0.2f, 0f, StaffZ), new Vector3(-0.95f, 0f, StaffZ) };
 		public static readonly Vector3[] Baristas = { new Vector3(1.7f, 0f, StaffZ), new Vector3(2.75f, 0f, StaffZ), new Vector3(3.8f, 0f, StaffZ) };

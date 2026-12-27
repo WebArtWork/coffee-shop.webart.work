@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using ITKamianets.Engine.Journal;
 using ITKamianets.Engine.Service;
 using ITKamianets.Engine.Social;
+using ITKamianets.Engine.Stock;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -31,6 +32,8 @@ namespace WebArtWork.CoffeeShop
 		void Posted(SocialPost post);
 		/// <summary>Something went wrong and cost money. <paramref name="recorded"/>: a program wrote it down.</summary>
 		void Failed(Activity activity, bool recorded);
+		/// <summary>A supplier brought goods.</summary>
+		void Delivered(Delivery delivery);
 		void DayEnded(Ledger day);
 		void ShopClosed(string reason);
 	}
@@ -72,10 +75,9 @@ namespace WebArtWork.CoffeeShop
 		double _wagesPerTick;
 		double _rentPerTick;
 		double _softwarePerTick;
-		double _ingredientFactor;
 		double _taxRate;
 		double _dessertFactor;
-		int _dessertCost;
+		bool _cook;
 		int _seats;
 
 		public Business(BusinessState state)
@@ -83,6 +85,7 @@ namespace WebArtWork.CoffeeShop
 			State = state ?? throw new ArgumentNullException(nameof(state));
 			// A save from before guests had patience knows only how many wait.
 			while (state.Line.Count < state.Queue) state.Line.Add(new Waiter { Number = state.Line.Count, Since = state.Tick, Patience = MostPatience });
+			SetUpShelves();
 			LookAtTeam();
 		}
 
@@ -330,6 +333,7 @@ namespace WebArtWork.CoffeeShop
 			State.ClosedReason = null;
 			_ratesReady = false;
 			LookAtTeam();
+			FirstStock();
 			if (State.Page.Published == 0) News(SocialTexts.Opened, "Sign");
 			return true;
 		}
@@ -385,6 +389,8 @@ namespace WebArtWork.CoffeeShop
 			if (!_ratesReady || tick % HourTicks == 0 || tick >= _nextChange) WorkOutRates(tick / HourTicks);
 			else if (!_arrivalsReady) WorkOutArrivals(tick / HourTicks);
 
+			if (s.LastDeliveryId == 0) FirstStock();
+			if (s.Tick >= _nextDelivery) Deliveries(listener);
 			if (tick == PostTick) PostOfTheDay(listener);
 			if (_failureDay != Day) PlanFailures(tick);
 			if (tick >= _nextFailure) FailuresOfTheDay(tick, listener);
@@ -413,7 +419,7 @@ namespace WebArtWork.CoffeeShop
 				}
 			}
 
-			TakeOrder();
+			TakeOrder(listener);
 
 			// Work does not pile up while nobody waits: at most one order can be ready in advance.
 			s.ServicePart = TeamServes ? s.ServicePart + _servicePerTick : Math.Min(1, s.ServicePart + _servicePerTick);
@@ -421,7 +427,9 @@ namespace WebArtWork.CoffeeShop
 			{
 				s.ServicePart -= 1;
 				var waiter = TakeFromLine(false);
-				ServeByTeam(NextOrder(), waiter, listener);
+				var order = NextOrder(out var missing);
+				if (order == null) LeaveWithout(waiter, missing, listener);
+				else ServeByTeam(order, waiter, listener);
 			}
 			LosePatience(listener);
 			Neglect(listener);
@@ -451,9 +459,15 @@ namespace WebArtWork.CoffeeShop
 
 		void Pay(ref double today, ref double total, double amount)
 		{
+			Book(ref today, ref total, amount);
+			State.Cash -= amount;
+		}
+
+		/// <summary>A cost that was paid for earlier: goods were bought when they came.</summary>
+		static void Book(ref double today, ref double total, double amount)
+		{
 			today += amount;
 			total += amount;
-			State.Cash -= amount;
 		}
 
 		void WorkOutArrivals(int hour)
@@ -474,36 +488,48 @@ namespace WebArtWork.CoffeeShop
 			_rentPerTick = Catalog.DayRent / OpenTicks;
 			_softwarePerTick = SoftwarePerDay / OpenTicks;
 
-			// Some milk is always spilled and some cakes always expire: 15% on top, less with somebody watching.
-			_ingredientFactor = 1.15 * (1 - 0.15 * Math.Min(1.25, Skill(RoleIds.Purchasing, true)));
-			if (HasSoftware(SoftwareIds.Stock)) _ingredientFactor *= 0.93;
-			if (s.SupplyMinutes > 0) _ingredientFactor *= SuppliesFactor;
-
 			var fines = (Skill(RoleIds.Accountant, true) > 0 ? 0 : 0.025) + (HasSoftware(SoftwareIds.Accounting) ? 0 : 0.015);
 			if (s.BookMinutes > 0) fines *= BooksFactor;
 			_taxRate = SalesTax + fines;
 
 			var cook = Skill(RoleIds.PastryCook, true);
 			_dessertFactor = cook > 0 ? 1 + 0.8 * cook : 1;
-			_dessertCost = cook > 0 ? Catalog.DessertHomeCost : Catalog.DessertBoughtCost;
+			_cook = Count(RoleIds.PastryCook) > 0;
 			_seats = CurrentInterior?.Seats ?? 0;
 			WorkOutFailures();
 			_ratesReady = true;
 		}
 
-		/// <summary>What the next guest wants. Worked out from the guest's number, so it is the same however time was cut.</summary>
-		Order NextOrder()
+		/// <summary>What the next guest wants. Worked out from the guest's number, so it is the same however time was cut. Null when it is
+		/// sold out and they do not want anything else.</summary>
+		Order NextOrder(out int missing)
 		{
+			missing = -1;
 			var s = State;
 			if (!_ratesReady) WorkOutRates(TickOfDay / HourTicks);
 			var luck = Chance.Mix((ulong)(++s.CustomerNumber) * 2654435761);
 			var drink = Catalog.Drinks[(int)(luck % (ulong)Catalog.Drinks.Count)];
+			var plant = NeedsMilk(drink) && Chance.Of(s.CustomerNumber, 201) < PlantMilkShare;
+			var lacks = Lacks(drink.Recipe, plant);
+			if (lacks >= 0)
+			{
+				SoldOut(missing = lacks);
+				drink = Chance.Of(s.CustomerNumber, 202) < TakesAnother ? Another(s.CustomerNumber, plant) : null;
+				if (drink == null) return null;
+				plant = false;
+			}
 			var stays = s.SeatsBusy < _seats && Chance.Unit(Chance.Mix(luck + 1)) < 0.65;
 			var chance = (stays ? 0.30 : 0.12) * _dessertFactor * (s.FreshDesserts > 0 ? FreshDessertsFactor : 1);
 			var dessert = Chance.Unit(Chance.Mix(luck + 2)) < chance;
+			if (dessert && (lacks = LacksDesserts()) >= 0)
+			{
+				SoldOut(lacks);
+				dessert = false;
+			}
 			return new Order
 			{
 				Drink = drink,
+				PlantMilk = plant,
 				Dessert = dessert,
 				WantsToStay = stays,
 				Amount = Math.Round((drink.Price + (dessert ? Catalog.DessertPrice : 0)) * Catalog.PriceFactors[s.PriceLevel]),
@@ -517,19 +543,13 @@ namespace WebArtWork.CoffeeShop
 			var stays = order.WantsToStay && s.SeatsBusy < _seats;
 			if (stays) s.SeatsBusy++;
 
-			var dessertCost = _dessertCost;
-			if (order.Dessert && s.FreshDesserts > 0)
-			{
-				s.FreshDesserts--;
-				dessertCost = Catalog.DessertHomeCost;
-			}
 			var amount = order.Amount;
-			var ingredients = (order.Drink.Cost + (order.Dessert ? dessertCost : 0)) * _ingredientFactor;
+			var ingredients = Use(order.Drink.Recipe, order.PlantMilk) + (order.Dessert ? TakeDessert() : 0);
 
 			s.Cash += amount;
 			s.Today.Sales += amount;
 			s.Total.Sales += amount;
-			Pay(ref s.Today.Ingredients, ref s.Total.Ingredients, ingredients);
+			Book(ref s.Today.Ingredients, ref s.Total.Ingredients, ingredients);
 			Pay(ref s.Today.Taxes, ref s.Total.Taxes, amount * _taxRate);
 			s.Today.Served++;
 			s.Total.Served++;
@@ -569,15 +589,19 @@ namespace WebArtWork.CoffeeShop
 			s.ArrivalPart = s.ServicePart = s.LeavePart = 0;
 			s.Cleanliness = Math.Min(1, s.Cleanliness + 0.10);
 
+			ThrowAway();
+
 			var day = s.Today;
 			day.Day = s.Tick / DayTicks + 1;
 			s.Days.Add(day);
 			if (s.Days.Count > DaysKept) s.Days.RemoveAt(0);
 			s.Today = new Ledger();
 			RecordDay(day);
+			OrderGoods();
 			listener?.DayEnded(day);
 
-			if (s.Cash < Overdraft && day.Profit < 0)
+			// Goods are money too: a big delivery alone never closes the shop.
+			if (Worth < Overdraft && day.Profit < 0)
 			{
 				s.Open = false;
 				s.ClosedReason = string.Format(OutOfMoney, day.Day);

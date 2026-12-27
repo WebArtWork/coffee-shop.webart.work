@@ -2,6 +2,7 @@ using System;
 using ITKamianets.Engine.Journal;
 using ITKamianets.Engine.Service;
 using ITKamianets.Engine.Social;
+using ITKamianets.Engine.Stock;
 using ITKamianets.Engine.Update;
 using UnityEngine;
 
@@ -53,6 +54,7 @@ namespace WebArtWork.CoffeeShop
 		BusinessSave _save;
 		int _idleVersion;
 		float _nextSave;
+		float _nextGoods;
 
 		public static long RealNow() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
@@ -97,6 +99,7 @@ namespace WebArtWork.CoffeeShop
 			// Somebody started or ended a pause.
 			if (_idleVersion != Business.IdleVersion) ShowTeam();
 			DayLight.Show(Business.ClockHours);
+			if (Time.unscaledTime >= _nextGoods) ShowGoods();
 			if (Time.unscaledTime >= _nextSave) Save();
 		}
 
@@ -140,6 +143,21 @@ namespace WebArtWork.CoffeeShop
 			if (!Business.Handle(id, out var returned)) { Decide("Handled", ShopSound.No, false); return; }
 			if (claim) Claimed?.Invoke(returned);
 			Decide(null, claim && returned <= 0 ? ShopSound.Click : ShopSound.Good, false);
+		}
+
+		public void OrderNow(string goodsId) => Decide(Business.OrderNow(goodsId), ShopSound.Buy, false);
+		public void ChooseSupplier(string id) => Decide(Business.ChooseSupplier(id) ? null : "Unknown supplier", ShopSound.Click, false);
+
+		public void SetOrderRule(string goodsId, int level, int days)
+		{
+			Business.SetOrderRule(goodsId, level, days);
+			Decide(null, ShopSound.Click, false);
+		}
+
+		public void OrderAutomatically(string goodsId)
+		{
+			Business.OrderAutomatically(goodsId);
+			Decide(null, ShopSound.Click, false);
 		}
 
 		public void SetPriceLevel(int level)
@@ -213,7 +231,19 @@ namespace WebArtWork.CoffeeShop
 			}
 			DayLight.Use(current);
 			ShowTeam();
+			ShowGoods();
 			Changed?.Invoke();
+		}
+
+		/// <summary>The shelf and the display show what is really there.</summary>
+		public void ShowGoods()
+		{
+			_nextGoods = Time.unscaledTime + 0.5f;
+			if (Layout == null) return;
+			Layout.ShowCakes(Business.DessertsOnDisplay);
+			// While the player counts, the shelf stays as it was at the first look.
+			if (Play.Job is PurchasingJob) return;
+			Layout.ShowStock(PurchasingJob.OnShelf(Business, GoodsIds.Beans, out _), PurchasingJob.OnShelf(Business, GoodsIds.Milk, out _), PurchasingJob.OnShelf(Business, GoodsIds.Cups, out _));
 		}
 
 		void ShowTeam()
@@ -244,6 +274,8 @@ namespace WebArtWork.CoffeeShop
 			else if (activity.Kind == ActivityIds.DessertTheft) Crowd.Thief(ShopPlaces.Display, activity);
 			FailureHappened?.Invoke(activity, recorded);
 		}
+
+		void IBusinessListener.Delivered(Delivery delivery) => Crowd.Deliver(delivery);
 
 		void IBusinessListener.DayEnded(Ledger day)
 		{

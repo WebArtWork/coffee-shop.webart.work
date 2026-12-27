@@ -32,6 +32,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				Failures.Add(activity);
 				Recorded.Add(recorded);
 			}
+			public void Delivered(ITKamianets.Engine.Stock.Delivery delivery) { }
 			public void DayEnded(Ledger day) { }
 			public void ShopClosed(string reason) { }
 		}
@@ -147,10 +148,10 @@ namespace WebArtWork.CoffeeShop.Tests
 			var business = NewShop(true, RoleIds.Barista);
 			business.Advance(Business.DayTicks);
 			var normal = business.State.Journal.Latest.Where(a => !a.Negative).ToList();
-			CollectionAssert.AreEqual(new[] { ActivityIds.DaySales, ActivityIds.DaySupplies, ActivityIds.DayTaxes, ActivityIds.DayWages }, normal.Select(a => a.Kind));
+			CollectionAssert.AreEqual(new[] { ActivityIds.Delivery, ActivityIds.DaySales, ActivityIds.DaySupplies, ActivityIds.DayTaxes, ActivityIds.DayWages }, normal.Select(a => a.Kind));
 			var day = business.State.Days[0];
-			Assert.AreEqual(day.Served, normal[0].Count);
-			Assert.AreEqual(day.Sales, normal[0].Money, 1);
+			Assert.AreEqual(day.Served, normal[1].Count);
+			Assert.AreEqual(day.Sales, normal[1].Money, 1);
 			foreach (var activity in normal) Assert.IsTrue(JournalTexts.Knows(activity.Kind));
 		}
 
@@ -158,7 +159,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Claim_WorksOnceAndTheBooksStillBalance()
 		{
 			var business = NewShop(true, RoleIds.Barista, RoleIds.Cashier);
-			var start = business.State.Cash - business.State.Total.Profit;
+			var start = business.Worth - business.State.Total.Profit;
 			var (back, nothing) = (0, 0);
 			for (var day = 0; day < 40; day++)
 			{
@@ -176,7 +177,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			}
 			Assert.Greater(back, 0);
 			Assert.Greater(nothing, 0);
-			Assert.AreEqual(start + business.State.Total.Profit, business.State.Cash, 0.01);
+			Assert.AreEqual(start + business.State.Total.Profit, business.Worth, 0.01);
 		}
 
 		[Test]

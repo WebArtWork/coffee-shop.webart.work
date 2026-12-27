@@ -478,6 +478,57 @@ namespace WebArtWork.CoffeeShop.Tests
 
 		/// <summary>A guest runs away without paying, a thief comes in, and the journal of the programs shows it all in red.</summary>
 		[UnityTest]
+		public IEnumerator Goods_AreOnTheShelfAndCanBeOrdered([Values(Language.English, Language.Ukrainian)] Language language)
+		{
+			Say.Fixed = language;
+			yield return Load();
+			yield return StartBusiness();
+			var business = _game.Business;
+			_game.ShowGoods();
+			Assert.IsTrue(Array.Exists(_game.Layout.Cakes, c => c.activeSelf), "Desserts are on the display");
+			Assert.IsTrue(Array.Exists(_game.Layout.Milk, m => m.activeSelf), "Milk is on the shelf");
+
+			foreach (var stock in business.State.Stock)
+				if (stock.Id == GoodsIds.Desserts || stock.Id == GoodsIds.Milk) stock.Batches.Clear();
+			business.State.FreshDesserts = 0;
+			business.State.FreshDessertsValue = 0;
+			_game.ShowGoods();
+			Assert.IsFalse(Array.Exists(_game.Layout.Cakes, c => c.activeSelf), "Sold out means an empty display");
+			Assert.IsFalse(Array.Exists(_game.Layout.Milk, m => m.activeSelf), "No milk, nothing on the shelf");
+
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Shop);
+			yield return null;
+			yield return Press("Shop stock");
+			foreach (var goods in Catalog.Ingredients)
+			{
+				yield return Press("Goods " + goods.Id);
+				if (language == Language.Ukrainian) AssertUkrainian("Stock, " + goods.Id);
+			}
+			yield return Press("Goods " + GoodsIds.Milk);
+			var days = business.RuleOf(GoodsIds.Milk).Days;
+			yield return Press("Days less");
+			Assert.AreEqual(Math.Max(1, days - 1), business.RuleOf(GoodsIds.Milk).Days);
+			yield return Press("Order automatically");
+			Assert.IsFalse(business.State.OrderRules.ContainsKey(GoodsIds.Milk));
+			yield return Press("Order now");
+			Assert.Greater(business.Ordered(GoodsIds.Milk), 0);
+			if (language == Language.Ukrainian) AssertUkrainian("Ordered");
+
+			var brought = false;
+			_game.Crowd.Brought += (delivery, place) => brought = true;
+			for (var i = 0; i < 80; i++)
+			{
+				_now += 1000;
+				yield return null;
+			}
+			for (var i = 0; i < 1500 && !brought; i++) yield return null;
+			Assert.IsTrue(brought, "The courier came to the shelf");
+			Assert.Greater(business.Left(GoodsIds.Milk), 0);
+			yield return Press("Shop doors");
+			if (language == Language.Ukrainian) AssertUkrainian("Doors and prices");
+		}
+
+		[UnityTest]
 		public IEnumerator Failures_AreSeenAndCanBeHandled()
 		{
 			Say.Fixed = Language.Ukrainian;

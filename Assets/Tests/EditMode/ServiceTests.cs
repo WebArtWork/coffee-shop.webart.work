@@ -26,6 +26,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			public void ReviewWritten(Review review) => Reviews.Add(review);
 			public void Posted(SocialPost post) => Posts.Add(post);
 			public void Failed(ITKamianets.Engine.Journal.Activity activity, bool recorded) { }
+			public void Delivered(ITKamianets.Engine.Stock.Delivery delivery) { }
 			public void DayEnded(Ledger day) { }
 			public void ShopClosed(string reason) { }
 		}

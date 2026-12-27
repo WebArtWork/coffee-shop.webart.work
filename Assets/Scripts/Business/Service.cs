@@ -10,7 +10,7 @@ namespace WebArtWork.CoffeeShop
 		public const string Wait = "wait", Quick = "quick", Queue = "queue", Forgotten = "forgotten";
 		public const string BadCoffee = "bad-coffee", GoodCoffee = "good-coffee";
 		public const string Dirty = "dirty", Clean = "clean", Plain = "plain", Cozy = "cozy";
-		public const string NoHelp = "no-help", NoDesserts = "no-desserts", NoMilk = "no-milk", NoInvoice = "no-invoice", NoNews = "no-news";
+		public const string NoHelp = "no-help", NoDesserts = "no-desserts", NoMilk = "no-milk", NoInvoice = "no-invoice", NoNews = "no-news", SoldOut = "sold-out";
 	}
 
 	/// <summary>

@@ -14,6 +14,8 @@ namespace WebArtWork.CoffeeShop
 		public const string Chargeback = "chargeback", Late = "late", NotCollected = "not-collected", CardAbuse = "card-abuse";
 		// The normal day.
 		public const string DaySales = "day-sales", DaySupplies = "day-supplies", DayTaxes = "day-taxes", DayWages = "day-wages", Returned = "returned";
+		// Goods. The last two are negative, but no failures: food goes bad in every shop.
+		public const string Delivery = "delivery", StockCount = "stock-count", WrittenOff = "written-off", RanOut = "ran-out";
 	}
 
 	/// <summary>What can go wrong, which program notices it, and what the owner can do then.</summary>
@@ -26,6 +28,8 @@ namespace WebArtWork.CoffeeShop
 		public double Luck, Part;
 		/// <summary>It is about somebody's work: the owner can talk to them.</summary>
 		public bool Talk;
+		/// <summary>Goods are gone, not money.</summary>
+		public bool Goods;
 
 		public static readonly IReadOnlyList<Failure> All = new[]
 		{
@@ -35,8 +39,8 @@ namespace WebArtWork.CoffeeShop
 			new Failure { Id = ActivityIds.TillTheft, App = SoftwareIds.Accounting, Luck = 0.4, Part = 0.7 },
 			new Failure { Id = ActivityIds.FakeMoney, App = SoftwareIds.Accounting },
 			new Failure { Id = ActivityIds.Chargeback, App = SoftwareIds.Accounting, Luck = 0.6, Part = 1 },
-			new Failure { Id = ActivityIds.DessertTheft, App = SoftwareIds.Stock },
-			new Failure { Id = ActivityIds.Spoiled, App = SoftwareIds.Stock },
+			new Failure { Id = ActivityIds.DessertTheft, App = SoftwareIds.Stock, Goods = true },
+			new Failure { Id = ActivityIds.Spoiled, App = SoftwareIds.Stock, Goods = true },
 			new Failure { Id = ActivityIds.ShortDelivery, App = SoftwareIds.Stock, Luck = 0.9, Part = 1 },
 			new Failure { Id = ActivityIds.Broken, App = SoftwareIds.Stock },
 			new Failure { Id = ActivityIds.Late, App = SoftwareIds.Shifts, Talk = true },
@@ -76,7 +80,7 @@ namespace WebArtWork.CoffeeShop
 		static readonly (string Id, double Chance)[] OfTheDay =
 		{
 			(ActivityIds.TillTheft, 0.05), (ActivityIds.FakeMoney, 0.06), (ActivityIds.Chargeback, 0.08), (ActivityIds.DessertTheft, 0.20),
-			(ActivityIds.Spoiled, 0.22), (ActivityIds.ShortDelivery, 0.12), (ActivityIds.Broken, 0.18), (ActivityIds.Late, 0.05), (ActivityIds.NotCollected, 0.35),
+			(ActivityIds.Spoiled, 0.22), (ActivityIds.Broken, 0.18), (ActivityIds.Late, 0.05), (ActivityIds.NotCollected, 0.35),
 		};
 		readonly int[] _failureTicks = new int[OfTheDay.Length];
 		long _failureDay;
@@ -197,9 +201,9 @@ namespace WebArtWork.CoffeeShop
 				case ActivityIds.DessertTheft:
 					if (roll >= chance * (asleep ? 3 : 1)) break;
 					var cakes = 1 + (int)(size * 3);
-					// Cakes made by the player are gone from the display too; the others are paid for again.
-					s.FreshDesserts = Math.Max(0, s.FreshDesserts - cakes);
-					FailAsleep(id, cakes * _dessertCost, cakes, listener);
+					var (taken, worth) = (0, 0.0);
+					for (; taken < cakes && LacksDesserts() < 0; taken++) worth += TakeDessert();
+					if (taken > 0) FailAsleep(id, worth, taken, listener);
 					break;
 				case ActivityIds.FakeMoney:
 					if (roll < chance * Care(RoleIds.Cashier) && s.Today.Sales > 500) Fail(id, size < 0.7 ? 200 : 500, 1, RoleIds.Cashier, listener);
@@ -209,10 +213,8 @@ namespace WebArtWork.CoffeeShop
 					break;
 				case ActivityIds.Spoiled:
 					var milk = 2 + (int)(size * 5);
-					if (roll < chance * (s.SupplyMinutes > 0 ? 0.4 : Care(RoleIds.Purchasing)) * (HasSoftware(SoftwareIds.Stock) ? 0.6 : 1)) Fail(id, milk * 45, milk, RoleIds.Purchasing, listener);
-					break;
-				case ActivityIds.ShortDelivery:
-					if (roll < chance) Fail(id, Math.Round(120 + 240 * size), 1, null, listener);
+					var litres = (int)Math.Min(milk, Free(Milk) / 1000);
+					if (litres > 0 && roll < chance * (s.SupplyMinutes > 0 ? 0.4 : Care(RoleIds.Purchasing)) * (HasSoftware(SoftwareIds.Stock) ? 0.6 : 1)) Fail(id, _shelves[Milk].Take(litres * 1000), litres, RoleIds.Purchasing, listener);
 					break;
 				case ActivityIds.Broken:
 					var cups = 1 + (int)(size * 5);
@@ -249,7 +251,9 @@ namespace WebArtWork.CoffeeShop
 		Activity Record(Failure failure, double money, int count, string personId, string personName, string roleId, IBusinessListener listener)
 		{
 			var s = State;
-			Pay(ref s.Today.Losses, ref s.Total.Losses, money);
+			// Goods were paid for when they came.
+			if (failure.Goods) Book(ref s.Today.Losses, ref s.Total.Losses, money);
+			else Pay(ref s.Today.Losses, ref s.Total.Losses, money);
 			s.Today.Failures++;
 			s.Total.Failures++;
 			var activity = new Activity { Tick = s.Tick, App = failure.App, Kind = failure.Id, Negative = true, Money = -money, Count = count, PersonId = personId, PersonName = personName, RoleId = roleId };

@@ -26,9 +26,20 @@ namespace WebArtWork.CoffeeShop
 			[ActivityIds.DayTaxes] = "Taxes of the day",
 			[ActivityIds.DayWages] = "Wages of the day",
 			[ActivityIds.Returned] = "Money came back",
+			[ActivityIds.Delivery] = "Goods delivered: {1}",
+			[ActivityIds.StockCount] = "Stock counted",
+			[ActivityIds.WrittenOff] = "Out of date, thrown away: {1}",
+			[ActivityIds.RanOut] = "Sold out: {1}",
 		};
 
-		public static string Title(Activity activity) => Titles.TryGetValue(activity.Kind, out var text) ? Say.It(text, UiKit.Whole(activity.Count)) : activity.Kind;
+		public static string Title(Activity activity) => Titles.TryGetValue(activity.Kind, out var text) ? Say.It(text, UiKit.Whole(activity.Count), Goods(activity.ItemId)) : activity.Kind;
+
+		static string Goods(string id)
+		{
+			foreach (var goods in Catalog.Ingredients)
+				if (goods.Id == id) return Say.It(goods.Name);
+			return Say.It(Catalog.Supplier(id)?.Name);
+		}
 
 		public static IEnumerable<string> All() => Titles.Values;
 		public static bool Knows(string kind) => Titles.ContainsKey(kind);

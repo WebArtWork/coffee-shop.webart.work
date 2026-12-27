@@ -10,6 +10,9 @@ namespace WebArtWork.CoffeeShop
 		public Ledger Result;
 		public double CashBefore;
 		public double CashAfter;
+		/// <summary>What the goods in the shop had cost.</summary>
+		public double StockBefore;
+		public double StockAfter;
 		public double RatingBefore;
 		public double RatingAfter;
 		public string ClosedReason;
@@ -22,6 +25,7 @@ namespace WebArtWork.CoffeeShop
 			var state = business.State;
 			var before = state.Total.Copy();
 			var cash = state.Cash;
+			var stock = business.StockValue;
 			var rating = state.Rating;
 			var tick = state.Tick;
 			var (good, bad) = (state.Reviews.Good, state.Reviews.Bad);
@@ -34,6 +38,8 @@ namespace WebArtWork.CoffeeShop
 				Result = state.Total.Since(before),
 				CashBefore = cash,
 				CashAfter = state.Cash,
+				StockBefore = stock,
+				StockAfter = business.StockValue,
 				RatingBefore = rating,
 				RatingAfter = state.Rating,
 				ClosedReason = state.ClosedReason,

@@ -179,6 +179,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			layout.Desks = Desks(shop, look);
 			Decorate(shop, look);
 			WorkPlaces(shop, look, layout);
+			layout.Cakes = Cakes(shop);
 			return layout;
 		}
 
@@ -329,9 +330,19 @@ namespace WebArtWork.CoffeeShop.EditorTools
 				for (var i = 0; i < 5; i++)
 				{
 					var at = new Vector3(-0.62f + i * 0.31f, row == 0 ? 0.13f : 0.36f, row == 0 ? -0.08f : 0f);
-					ShapeKit.Round(display, "Cake", at, 0.22f, 0.1f, cakes[(i + row * 2) % cakes.Length]);
-					ShapeKit.Ball(display, "Cherry", at + new Vector3(0f, 0.07f, 0f), Vector3.one * 0.07f, i % 2 == 0 ? Palette.Cream : Palette.Danger);
+					var cake = ShapeKit.Group(display, "Dessert", at);
+					ShapeKit.Round(cake, "Cake", Vector3.zero, 0.22f, 0.1f, cakes[(i + row * 2) % cakes.Length]);
+					ShapeKit.Ball(cake, "Cherry", new Vector3(0f, 0.07f, 0f), Vector3.one * 0.07f, i % 2 == 0 ? Palette.Cream : Palette.Danger);
 				}
+		}
+
+		/// <summary>What disappears from the display when desserts are sold out.</summary>
+		static GameObject[] Cakes(Transform shop)
+		{
+			var cakes = new List<GameObject>();
+			foreach (var part in shop.GetComponentsInChildren<Transform>(true))
+				if (part.name == "Dessert") cakes.Add(part.gameObject);
+			return cakes.ToArray();
 		}
 
 		static Transform[] Tables(Transform shop, InteriorLook look)

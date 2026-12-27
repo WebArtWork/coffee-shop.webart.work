@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using ITKamianets.Engine.Journal;
 using ITKamianets.Engine.Service;
 using ITKamianets.Engine.Social;
+using ITKamianets.Engine.Stock;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -20,6 +21,15 @@ namespace WebArtWork.CoffeeShop
 		public long TalkedDay = -100;
 	}
 
+	/// <summary>The player's own rule for one kind of goods, in days of normal use. Without a rule the order is worked out by itself.</summary>
+	public sealed class OrderRule
+	{
+		/// <summary>Order when there is less than this left.</summary>
+		public int Level;
+		/// <summary>Order so much that it lasts for these days.</summary>
+		public int Days;
+	}
+
 	/// <summary>Money and people over some time: a day, or everything since the start.</summary>
 	public sealed class Ledger
 	{
@@ -27,8 +37,13 @@ namespace WebArtWork.CoffeeShop
 		public long Arrived;
 		public long Served;
 		public long Lost;
+		/// <summary>Those of the lost who left because what they wanted was sold out.</summary>
+		public long Missed;
 		public double Sales;
+		/// <summary>What the goods that were used had cost.</summary>
 		public double Ingredients;
+		/// <summary>What the goods that went bad had cost.</summary>
+		public double Waste;
 		public double Wages;
 		public double Rent;
 		public double Software;
@@ -37,7 +52,7 @@ namespace WebArtWork.CoffeeShop
 		public double Losses;
 		public long Failures;
 
-		public double Costs => Ingredients + Wages + Rent + Software + Taxes + Losses;
+		public double Costs => Ingredients + Waste + Wages + Rent + Software + Taxes + Losses;
 		public double Profit => Sales - Costs;
 
 		public Ledger Copy() => (Ledger)MemberwiseClone();
@@ -49,8 +64,10 @@ namespace WebArtWork.CoffeeShop
 			Arrived = Arrived - before.Arrived,
 			Served = Served - before.Served,
 			Lost = Lost - before.Lost,
+			Missed = Missed - before.Missed,
 			Sales = Sales - before.Sales,
 			Ingredients = Ingredients - before.Ingredients,
+			Waste = Waste - before.Waste,
 			Wages = Wages - before.Wages,
 			Rent = Rent - before.Rent,
 			Software = Software - before.Software,
@@ -96,11 +113,20 @@ namespace WebArtWork.CoffeeShop
 		public int HourServed;
 		public int HourLost;
 
-		/// <summary>What the player's own work prepared: desserts in the display, and open minutes of advertising, cheaper supplies and books in order.</summary>
+		/// <summary>What the player's own work prepared: desserts in the display, and open minutes of advertising, a watched stock and books in order.</summary>
 		public int FreshDesserts;
+		/// <summary>What the flour, eggs and butter in them had cost.</summary>
+		public double FreshDessertsValue;
 		public int AdMinutes;
 		public int SupplyMinutes;
 		public int BookMinutes;
+
+		/// <summary>The goods in the shop, what is on its way, and how they are ordered. A save from before there was a stock has none: the first minute buys it.</summary>
+		public List<Shelf> Stock = new List<Shelf>();
+		public List<Delivery> Deliveries = new List<Delivery>();
+		public long LastDeliveryId;
+		public string SupplierId = SupplierIds.Wholesale;
+		public Dictionary<string, OrderRule> OrderRules = new Dictionary<string, OrderRule>();
 
 		/// <summary>What the player learned by working: good tasks of each <see cref="Skill"/>, and the roles a colleague has shown once.</summary>
 		public Dictionary<string, int> Learned = new Dictionary<string, int>();

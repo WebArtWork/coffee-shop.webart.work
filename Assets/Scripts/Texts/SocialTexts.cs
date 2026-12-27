@@ -34,6 +34,7 @@ namespace WebArtWork.CoffeeShop
 			[ReasonIds.NoHelp] = new[] { "I had a problem and nobody came.", "Nobody wanted to listen to me." },
 			[ReasonIds.NoDesserts] = new[] { "The display was empty again.", "I came for a cake and there was none." },
 			[ReasonIds.NoMilk] = new[] { "They ran out of milk!", "No beans, no cups, no coffee." },
+			[ReasonIds.SoldOut] = new[] { "What I wanted was sold out.", "Half of the menu was not there today." },
 			[ReasonIds.NoInvoice] = new[] { "I asked for an invoice and still wait.", "They could not find my payment." },
 			[ReasonIds.NoNews] = new[] { "No news here. Are you still open?", "I asked a question here and got no answer." },
 		};
