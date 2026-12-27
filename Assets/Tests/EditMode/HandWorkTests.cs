@@ -227,10 +227,112 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void OldSave_LoadsWithoutPreparedWork()
 		{
 			var json = Newtonsoft.Json.Linq.JObject.FromObject(NewShop().State);
-			foreach (var name in new[] { "FreshDesserts", "AdMinutes", "SupplyMinutes", "BookMinutes" }) json.Remove(name);
+			foreach (var name in new[] { "FreshDesserts", "AdMinutes", "SupplyMinutes", "BookMinutes", "Learned", "Shown" }) json.Remove(name);
 			var state = json.ToObject<BusinessState>();
 			Assert.AreEqual(0, state.AdMinutes);
+			Assert.IsFalse(new Business(state).WasShown(RoleIds.Barista));
 			Assert.IsTrue(state.Open);
+		}
+
+		[Test]
+		public void Help_GetsLessWithEveryGoodTask()
+		{
+			foreach (var skill in Learning.Skills)
+			{
+				var business = NewShop();
+				business.StartShift(skill.RoleId);
+				var seen = new System.Collections.Generic.List<Help>();
+				for (var i = 0; i < skill.Needed; i++)
+				{
+					seen.Add(business.HelpWith(skill));
+					Finish(business, 0.3, skill);
+					Assert.AreEqual(i, business.Learned(skill), "Bad work teaches nothing: " + skill.Id);
+					Assert.AreEqual(i == skill.Needed - 1, Finish(business, 0.9, skill).Mastered, skill.Id);
+				}
+				CollectionAssert.IsOrdered(seen);
+				Assert.AreEqual(Help.Tell, seen[0]);
+				CollectionAssert.Contains(seen, Help.Check);
+				Assert.AreEqual(Help.Alone, business.HelpWith(skill), skill.Id);
+				Assert.IsFalse(Finish(business, 1, skill).Mastered, "Learned once");
+				Assert.AreEqual(skill.Needed, business.Learned(skill));
+				Assert.AreEqual(Learning.Of(skill.RoleId).Count() == 1, business.KnowsAll(skill.RoleId));
+			}
+		}
+
+		static WorkResult Finish(Business business, double quality, Skill skill)
+		{
+			for (var i = 0; i < 5000 && business.MyOrder == null && (skill.RoleId == RoleIds.Barista || skill.RoleId == RoleIds.Cashier); i++)
+			{
+				business.WantsOrder = true;
+				business.Advance(1);
+			}
+			return business.FinishWork(quality, skill);
+		}
+
+		[Test]
+		public void TenLattes_TeachOnlyLatte()
+		{
+			var latte = Learning.Find(RoleIds.Barista, "Latte");
+			Assert.AreEqual(10, latte.Needed);
+			var business = NewShop();
+			business.StartShift(RoleIds.Barista);
+			for (var i = 0; i < 10; i++) Finish(business, 1, latte);
+			Assert.AreEqual(Help.Alone, business.HelpWith(latte));
+			Assert.AreEqual(Help.Tell, business.HelpWith(Learning.Find(RoleIds.Barista, "Tea")));
+		}
+
+		[Test]
+		public void EveryStep_HasATipAndEveryTaskASkill()
+		{
+			var skills = new System.Collections.Generic.HashSet<Skill>();
+			foreach (var role in Catalog.Roles)
+				for (var seed = 1; seed <= 80; seed++)
+				{
+					var business = NewShop();
+					business.State.CustomerNumber = seed * 13;
+					business.StartShift(role.Id);
+					var job = Jobs.Create(role.Id, business, seed);
+					for (var i = 0; i < 2000 && job.Step == null; i++)
+					{
+						business.Advance(1);
+						job.Update(0.02);
+					}
+					Assert.AreEqual(role.Id, job.Skill?.RoleId);
+					skills.Add(job.Skill);
+					foreach (var step in job.Steps) Assert.IsFalse(string.IsNullOrEmpty(step.Tip), role.Id + ": " + step.Text);
+				}
+			CollectionAssert.AreEquivalent(Learning.Skills, skills);
+		}
+
+		[Test]
+		public void Showing_HappensOnceAndTeachesNothingByItself()
+		{
+			foreach (var role in Catalog.Roles)
+			{
+				var business = NewShop();
+				business.StartShift(role.Id);
+				var job = Jobs.Create(role.Id, business, 4);
+				job.CanBeShown = true;
+				var shown = 0;
+				job.Finished += result => shown += result.Shown ? 1 : 0;
+				Play(job, business, 1, true);
+				Assert.AreEqual(1, shown, role.Id);
+				Assert.IsTrue(business.WasShown(role.Id));
+				Assert.AreEqual(1, business.State.Learned.Values.Sum(), "Only the player's own task counts: " + role.Id);
+			}
+		}
+
+		[Test]
+		public void Learned_IsSaved()
+		{
+			var business = NewShop();
+			business.StartShift(RoleIds.Cleaner);
+			var skill = Learning.Of(RoleIds.Cleaner).First();
+			business.FinishWork(1, skill);
+			business.MarkShown(RoleIds.Cleaner);
+			var again = new Business(JsonConvert.DeserializeObject<BusinessState>(JsonConvert.SerializeObject(business.State)));
+			Assert.AreEqual(1, again.Learned(skill));
+			Assert.IsTrue(again.WasShown(RoleIds.Cleaner));
 		}
 
 		[Test]

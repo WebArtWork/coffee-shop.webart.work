@@ -143,11 +143,13 @@ namespace WebArtWork.CoffeeShop
 		{
 			ShowManaging(true);
 			if (shift.Tasks == 0) return;
+			var known = string.Join(", ", shift.Mastered.ConvertAll(s => Say.It(s.Name)));
 			var lines = Say.It("Role: {0}", Say.It(Catalog.Role(shift.RoleId).Name)) + "\n" + Say.It("Tasks done: {0}", shift.Tasks) + "\n" + Say.It("Quality: {0}%", Math.Round(shift.Quality * 100));
 			if (shift.Money > 0) lines += "\n" + Say.It("Sales and tips by your hands: {0}", UiKit.Money(shift.Money));
 			if (shift.Desserts > 0) lines += "\n" + Say.It("Fresh desserts: {0}", shift.Desserts);
 			if (shift.Minutes > 0) lines += "\n" + Say.It("Your work lasts for {0} min in the shop", shift.Minutes);
 			if (shift.Clean > 0) lines += "\n" + Say.It("The shop is {0}% cleaner", Math.Round(shift.Clean * 100));
+			if (known.Length > 0) lines += "\n" + Say.It("Now you do it without help: {0}", known);
 			ShowMessage("Your shift is over", lines, "Back to the business", null);
 		}
 

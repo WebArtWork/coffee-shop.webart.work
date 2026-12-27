@@ -20,7 +20,9 @@ namespace WebArtWork.CoffeeShop
 
 		RectTransform _steps, _question, _needleBar, _needle, _green;
 		Text _prompt, _word, _paid;
-		RectTransform _promptCard;
+		RectTransform _promptCard, _speechCard;
+		Text _speech, _speaker;
+		bool _drawnGuided;
 		Image _flash;
 		GameObject _touch;
 		object _drawnStep, _askedStep;
@@ -53,13 +55,21 @@ namespace WebArtWork.CoffeeShop
 			_word = Outlined(_kit.Text(_root, "", 0, 0, 900, 90, 34, Palette.Cream, TextAnchor.MiddleCenter, true));
 			Centre(_word.rectTransform, 0f, 150f, 900f, 90f);
 
+			// What the colleague says, below everything that can be pressed.
+			_speechCard = _kit.Card("Speech", _root, 0, 0, 980, 116, Palette.Cream);
+			_speechCard.anchorMin = _speechCard.anchorMax = _speechCard.pivot = new Vector2(0.5f, 0f);
+			_speechCard.anchoredPosition = new Vector2(0f, 36f);
+			_speechCard.GetComponent<Image>().raycastTarget = false;
+			_speaker = _kit.Text(_speechCard, "", 30, 8, 920, 34, 25, Palette.Brand, TextAnchor.MiddleLeft, true, false);
+			_speech = _kit.Text(_speechCard, "", 30, 42, 920, 68, 27, Palette.Ink, TextAnchor.UpperLeft);
+
 			_needleBar = Centre(_kit.Card("Needle", _root, 0, 0, 560, 44, Palette.Cream), 0f, -110f, 560f, 44f);
 			_green = _kit.Card("Green", _needleBar, 0, 6, 10, 32, Palette.Good, 0.4f);
 			_needle = _kit.Card("Mark", _needleBar, 0, -6, 10, 56, Palette.Terracotta, 0.2f);
 
 			game.Play.Started += Open;
 			game.Play.Ended += summary => Close();
-			game.Play.TaskFinished += result => Tell(Result(result), true);
+			game.Play.TaskFinished += result => Tell(result.Shown ? null : Result(result), true);
 			Close();
 		}
 
@@ -167,11 +177,15 @@ namespace WebArtWork.CoffeeShop
 			if (_steps != null) Object.Destroy(_steps.gameObject);
 			_drawnStep = Job.Step;
 			_drawnWaiting = Job.Waiting;
+			_drawnGuided = Play.Guided;
 			var steps = Job.Steps;
-			_steps = _kit.Card("Steps", _safe, 24, 148, 440, steps.Count == 0 ? 170 : 150 + steps.Count * 42, Palette.Cream);
+			// Who knows the work sees only what is done already.
+			var lines = Job.Help != Help.Alone ? steps.Count : Job.At + (Play.Guided && Job.Step != null ? 1 : 0);
+			var skill = Job.Skill != null && Job.Help != Help.Alone;
+			_steps = _kit.Card("Steps", _safe, 24, 148, 440, steps.Count == 0 ? 170 : 150 + lines * 42 + (skill ? 44 : 0), Palette.Cream);
 			_kit.Text(_steps, Catalog.Role(Play.RoleId).Name, 26, 12, 390, 42, 30, Palette.Brand, TextAnchor.MiddleLeft, true, false);
 			_kit.Text(_steps, steps.Count == 0 ? Job.Waiting : Job.Note, 26, 56, 390, 76, 24, Palette.Ink, TextAnchor.UpperLeft, steps.Count > 0);
-			for (var i = 0; i < steps.Count; i++)
+			for (var i = 0; i < lines; i++)
 			{
 				var y = 136 + i * 42;
 				var done = i < Job.At;
@@ -181,6 +195,7 @@ namespace WebArtWork.CoffeeShop
 				UiKit.Place(dot, 28, y + 9, 20, 20);
 				_kit.Text(_steps, steps[i].Text, 60, y, 360, 38, 23, now ? Palette.Ink : Palette.Muted, TextAnchor.MiddleLeft, now, false);
 			}
+			if (skill) _kit.Text(_steps, Say.It("{0}: learned {1} of {2}", Say.It(Job.Skill.Name), _game.Business.Learned(Job.Skill), Job.Skill.Needed), 28, 140 + lines * 42, 390, 36, 22, Palette.Good, TextAnchor.MiddleLeft, true, false);
 		}
 
 		// ---- Questions, change and the pause ----
@@ -268,6 +283,7 @@ namespace WebArtWork.CoffeeShop
 		string Prompt()
 		{
 			var job = Job;
+			if (job.Showing) return job.Running ? null : Say.It("Let me try");
 			if (job.Running) return Say.It("Stop in the green part");
 			var focus = Play.Focus;
 			if (focus == null || job.Step == null) return null;
@@ -299,7 +315,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (!Play.Playing) return;
 			var job = Job;
-			if (_drawnStep != job.Step || _drawnWaiting != job.Waiting) DrawSteps();
+			if (_drawnStep != job.Step || _drawnWaiting != job.Waiting || _drawnGuided != Play.Guided) DrawSteps();
 
 			// The dialog follows the job, never the other way round.
 			var asked = job.Asking ? job.Step : null;
@@ -312,6 +328,14 @@ namespace WebArtWork.CoffeeShop
 				else if (asked != null) OpenQuestion((JobStep)asked);
 			}
 			if (_paid != null) UiBuilder.SetText(_paid, Say.It("In your hand: {0}", UiKit.Money(job.Paid)));
+
+			var line = Play.Paused ? null : Play.Mentor.Line;
+			_speechCard.gameObject.SetActive(line != null);
+			if (line != null)
+			{
+				UiBuilder.SetText(_speaker, Play.Mentor.Name);
+				UiBuilder.SetText(_speech, line);
+			}
 
 			var prompt = _question == null ? Prompt() : null;
 			_promptCard.gameObject.SetActive(prompt != null);
@@ -352,7 +376,7 @@ namespace WebArtWork.CoffeeShop
 		void ShowMarkers()
 		{
 			var count = 0;
-			if (_question == null && !Job.Running)
+			if (_question == null && !Job.Running && Play.Guided)
 				foreach (var target in Play.Targets())
 				{
 					if (target == Play.Focus) continue;

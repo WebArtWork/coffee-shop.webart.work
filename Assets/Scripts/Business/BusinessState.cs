@@ -88,6 +88,10 @@ namespace WebArtWork.CoffeeShop
 		public int SupplyMinutes;
 		public int BookMinutes;
 
+		/// <summary>What the player learned by working: good tasks of each <see cref="Skill"/>, and the roles a colleague has shown once.</summary>
+		public Dictionary<string, int> Learned = new Dictionary<string, int>();
+		public List<string> Shown = new List<string>();
+
 		public Ledger Today = new Ledger();
 		public Ledger Total = new Ledger();
 		public List<Ledger> Days = new List<Ledger>();

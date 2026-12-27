@@ -59,7 +59,9 @@ namespace WebArtWork.CoffeeShop
 			{
 				var role = Catalog.Roles[i];
 				var card = _kit.Card("Work", panel, Left, 112 + i * 83, Inner, 76, Palette.Oat);
-				_kit.Text(card, role.Name, 20, 6, 500, 32, 26, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+				_kit.Text(card, role.Name, 20, 6, 310, 32, 26, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+				var learned = Business.LearnedPart(role.Id);
+				_kit.Text(card, learned >= 1 ? Say.It("You work alone") : learned > 0 || Business.WasShown(role.Id) ? Say.It("Learned {0}%", Math.Floor(learned * 100)) : Say.It("New for you"), 340, 6, 210, 32, 22, learned >= 1 ? Palette.Good : Palette.Muted, TextAnchor.MiddleRight, true, false);
 				_kit.Text(card, Jobs.About(role.Id), 20, 38, 530, 32, 21, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 				var button = _kit.Button(card, "Play", Inner - 166, 11, 154, 54, UiKit.Look.Primary, () => _game.StartShift(role.Id), 26);
 				button.name = "Play " + role.Id;

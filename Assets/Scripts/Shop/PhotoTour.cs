@@ -9,7 +9,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-from number]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -72,14 +72,21 @@ namespace WebArtWork.CoffeeShop
 			_screens.Open(GameScreens.Place.Work);
 			yield return Shot("00-roles");
 			var number = 0;
+			// "-from 6" begins with the sixth role.
+			var arguments = Environment.GetCommandLineArgs();
+			var from = Array.IndexOf(arguments, "-from");
+			var first = from >= 0 && from + 1 < arguments.Length ? int.Parse(arguments[from + 1]) : 1;
 			foreach (var role in Catalog.Roles)
 			{
+				if (++number < first) continue;
 				_game.Business.State.Cash = 400000;
-				_game.UseInterior(Catalog.Interiors[number++ % 3].Id);
+				_game.UseInterior(Catalog.Interiors[(number - 1) % 3].Id);
 				_game.StartShift(role.Id);
 				var play = _game.Play;
 				yield return Shot(number + "-" + role.Id + "-start", 0.3f);
 				var step = 0;
+				var watched = 0;
+				JobStep last = null;
 				while (play.Playing && play.Job.Done == 0)
 				{
 					if (play.Job.Step == null)
@@ -87,11 +94,29 @@ namespace WebArtWork.CoffeeShop
 						yield return null;
 						continue;
 					}
-					var target = AutoWorker.Target(play);
+					if (play.Job.Showing)
+					{
+						// Watch the colleague from where the shift begins.
+						play.LookAt(play.Mentor.Place + Vector3.up * 1.2f);
+						if (last != play.Job.Step && watched < 3)
+						{
+							last = play.Job.Step;
+							yield return Shot(number + "-" + role.Id + "-0-shown-" + ++watched, 1.6f);
+						}
+						yield return null;
+						continue;
+					}
+					var target = play.NextSpot();
 					if (target != null) play.GoTo(target, play.Job.Step.Kind == StepKind.Photo);
 					var at = play.Job.Step;
 					var name = number + "-" + role.Id + "-" + ++step + "-" + at.Kind;
-					yield return Shot(name, 0.15f);
+					yield return Shot(name, step == 1 ? 2.5f : 0.6f);
+					if (step == 1)
+					{
+						play.LookAt(play.Mentor.Place + Vector3.up * 1.2f);
+						yield return Shot(name + "-colleague", 0.2f);
+						if (target != null) play.GoTo(target, at.Kind == StepKind.Photo);
+					}
 					while (play.Playing && play.Job.Step == at)
 					{
 						if (at.Kind == StepKind.Ask && play.Job.Asking) yield return Shot(name + "-open", 0.1f);
@@ -101,6 +126,21 @@ namespace WebArtWork.CoffeeShop
 					}
 				}
 				yield return Shot(number + "-" + role.Id + "-end", 0.2f);
+				if (number <= 2)
+				{
+					// The same work later: checked, then alone.
+					foreach (var skill in Learning.Of(role.Id)) _game.Business.State.Learned[skill.Id] = skill.Needed / 2;
+					yield return Next(play);
+					yield return Shot(number + "-" + role.Id + "-later-checked", 2f);
+					foreach (var skill in Learning.Of(role.Id)) _game.Business.State.Learned[skill.Id] = skill.Needed;
+					while (play.Job.Step != null)
+					{
+						AutoWorker.Work(play);
+						yield return null;
+					}
+					yield return Next(play);
+					yield return Shot(number + "-" + role.Id + "-later-alone", 0.5f);
+				}
 				_game.EndShift();
 				yield return null;
 				if (number == 1) yield return Shot("9-summary", 0.2f);
@@ -109,6 +149,12 @@ namespace WebArtWork.CoffeeShop
 			yield return Shot("9-above", 0.5f);
 			Debug.Log("[CoffeeShop] Tour finished, " + Mathf.RoundToInt(1f / Time.smoothDeltaTime) + " fps");
 			Application.Quit();
+		}
+
+		static IEnumerator Next(RolePlay play)
+		{
+			while (play.Playing && play.Job.Step == null) yield return null;
+			if (play.NextSpot() != null) play.GoTo(play.NextSpot());
 		}
 
 		IEnumerator Start()

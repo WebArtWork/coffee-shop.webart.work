@@ -26,6 +26,11 @@ namespace WebArtWork.CoffeeShop
 		public int Minutes;
 		/// <summary>Part of the shop that got clean, 0 to 1.</summary>
 		public double Clean;
+		/// <summary>What the player got better at, and whether that was the last time somebody had to help.</summary>
+		public Skill Skill;
+		public bool Mastered;
+		/// <summary>A colleague did it to show how; the player only watched.</summary>
+		public bool Shown;
 	}
 
 	/// <summary>
@@ -95,7 +100,7 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>The player finished a task of the role this well (0 to 1). Null when there was nothing to finish.</summary>
-		public WorkResult FinishWork(double quality)
+		public WorkResult FinishWork(double quality, Skill skill = null)
 		{
 			if (ShiftRole == null || !State.Open) return null;
 			quality = Clamp(quality, 0, 1);
@@ -134,7 +139,27 @@ namespace WebArtWork.CoffeeShop
 					result.Clean = s.Cleanliness - before;
 					break;
 			}
+			if (skill != null) Learn(skill, result);
 			_ratesReady = false;
+			return result;
+		}
+
+		/// <summary>A colleague finished a task to show it: a guest is served like by the team, the rest was only practice.</summary>
+		public WorkResult FinishShowing()
+		{
+			if (ShiftRole == null || !State.Open) return null;
+			var result = new WorkResult { RoleId = ShiftRole, Quality = 1, Shown = true };
+			if (ShiftRole == RoleIds.Barista || ShiftRole == RoleIds.Cashier)
+			{
+				if (MyOrder == null) return null;
+				var order = MyOrder;
+				MyOrder = null;
+				WantsOrder = false;
+				State.Queue--;
+				result.Sale = Complete(order);
+				_ratesReady = false;
+			}
+			MarkShown(ShiftRole);
 			return result;
 		}
 

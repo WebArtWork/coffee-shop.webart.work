@@ -25,6 +25,8 @@ namespace WebArtWork.CoffeeShop
 		public float Speed = 2.3f;
 		/// <summary>Hands move as if making something.</summary>
 		public bool Working;
+		/// <summary>The right arm shows at what the person looks at.</summary>
+		public bool Pointing;
 		public bool Moving => _path.Count > 0;
 
 		/// <summary>Everybody in the shop and on the street now.</summary>
@@ -114,7 +116,7 @@ namespace WebArtWork.CoffeeShop
 			var carrying = Cup.activeSelf;
 			var work = Working ? Mathf.Sin(_phase * 9f) * 16f : 0f;
 			LeftArm.localRotation = Quaternion.Euler(Working ? -58f + work : -swing * 0.8f, 0f, 0f);
-			RightArm.localRotation = Quaternion.Euler(Working ? -58f - work : carrying ? -62f + Mathf.Sin(_phase * 0.9f) * 8f : swing * 0.8f, 0f, 0f);
+			RightArm.localRotation = Quaternion.Euler(Pointing ? -78f + Mathf.Sin(_phase * 3f) * 4f : Working ? -58f - work : carrying ? -62f + Mathf.Sin(_phase * 0.9f) * 8f : swing * 0.8f, 0f, 0f);
 
 			// Nobody is a statue: breathing when still, a small bounce when walking.
 			var bob = Moving ? Mathf.Abs(Mathf.Sin(_phase * 11f)) * 0.035f : Mathf.Sin(_phase * 3f) * 0.008f;

@@ -53,6 +53,8 @@ namespace WebArtWork.CoffeeShop
 		public int Index;
 		/// <summary>The line in the list of steps.</summary>
 		public string Text;
+		/// <summary>What a colleague says about it: how it is done.</summary>
+		public string Tip;
 		public double Seconds = 2.5;
 		public double From, To;
 		public Question Question;
@@ -91,6 +93,13 @@ namespace WebArtWork.CoffeeShop
 		public JobStep Step => At < _steps.Count ? _steps[At] : null;
 		/// <summary>What this task is about: the guest's words, the recipe.</summary>
 		public string Note { get; protected set; } = "";
+		/// <summary>What the player learns with this task.</summary>
+		public Skill Skill { get; protected set; }
+		public Help Help { get; private set; }
+		/// <summary>There is a colleague in the scene who can show the first task.</summary>
+		public bool CanBeShown;
+		/// <summary>A colleague does this task now and the player watches.</summary>
+		public bool Showing { get; private set; }
 		/// <summary>Why there is nothing to do now.</summary>
 		public string Waiting { get; protected set; } = "";
 		/// <summary>The needle or the hold bar, 0 to 1.</summary>
@@ -156,6 +165,9 @@ namespace WebArtWork.CoffeeShop
 			if (_steps.Count == 0)
 			{
 				Plan();
+				if (_steps.Count == 0) return;
+				Help = Skill == null ? Help.Tell : Business.HelpWith(Skill);
+				Showing = CanBeShown && !Business.WasShown(Business.ShiftRole);
 				return;
 			}
 			if (!Running) return;
@@ -201,6 +213,22 @@ namespace WebArtWork.CoffeeShop
 			if (step == null || step.Kind != StepKind.Hold) return;
 			Progress += seconds / step.Seconds;
 			if (Progress >= 1) Next();
+		}
+
+		/// <summary>The colleague gives the right answer; nothing opens on the player's screen.</summary>
+		public void ShowAnswer()
+		{
+			if (Showing && Step != null) Next();
+		}
+
+		/// <summary>The player has seen enough and goes on with this task.</summary>
+		public void TakeOver()
+		{
+			if (!Showing) return;
+			Showing = false;
+			Running = false;
+			Progress = 0;
+			Business.MarkShown(Business.ShiftRole);
 		}
 
 		void Stop()
@@ -271,11 +299,16 @@ namespace WebArtWork.CoffeeShop
 			if (At < _steps.Count) return;
 
 			var quality = _marks == 0 ? 1 : _sum / _marks;
+			var skill = Skill;
+			var shown = Showing;
 			Clear();
-			var result = Business.FinishWork(quality);
+			var result = shown ? Business.FinishShowing() : Business.FinishWork(quality, skill);
 			if (result == null) return;
-			Done++;
-			_rest += quality;
+			if (!shown)
+			{
+				Done++;
+				_rest += quality;
+			}
 			Finished?.Invoke(result);
 		}
 
@@ -288,8 +321,9 @@ namespace WebArtWork.CoffeeShop
 			_marks = 0;
 			Progress = 0;
 			Paid = 0;
-			Running = Asking = false;
+			Running = Asking = Showing = false;
 			Note = "";
+			Skill = null;
 		}
 	}
 }

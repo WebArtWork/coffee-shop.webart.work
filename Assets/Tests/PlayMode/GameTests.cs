@@ -135,6 +135,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		/// <summary>Nothing on the screen or on the signs may stay English or be cut off. These words are the same in every language.</summary>
 		static void AssertUkrainian(string where)
 		{
+			Canvas.ForceUpdateCanvases();
 			var texts = new System.Collections.Generic.List<string>();
 			foreach (var label in UnityEngine.Object.FindObjectsByType<Text>())
 			{
@@ -195,6 +196,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var overhead = screens.Lens.fieldOfView;
 			foreach (var role in Catalog.Roles)
 			{
+				_game.Business.MarkShown(role.Id);
 				screens.Open(GameScreens.Place.Work);
 				yield return Press("Play " + role.Id);
 				var play = _game.Play;
@@ -241,6 +243,132 @@ namespace WebArtWork.CoffeeShop.Tests
 				yield return Press(FindEnd());
 			}
 			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>A colleague shows the first task of every role in the scene, then the player gets the next one with help.</summary>
+		[UnityTest]
+		public IEnumerator Colleague_ShowsTheFirstTaskOfEveryRole()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.State.Cash = 1_000_000;
+			_game.Hire(_game.Business.Candidates(RoleIds.Cleaner)[0]);
+			try
+			{
+				foreach (var role in Catalog.Roles)
+				{
+					_game.StartShift(role.Id);
+					var play = _game.Play;
+					Assert.IsTrue(play.Mentor.Here);
+					Assert.AreEqual(Say.It(role.Id == RoleIds.Cleaner ? _game.Business.State.Team[0].Name : "Trainer"), play.Mentor.Name);
+					var end = Time.realtimeSinceStartup + 40f;
+					var seen = new System.Collections.Generic.HashSet<object>();
+					while (!_game.Business.WasShown(role.Id) && Time.realtimeSinceStartup < end)
+					{
+						if (play.Job.Step == null && _game.Business.MyOrder == null) _now += 1000;
+						Time.timeScale = play.Job.Running ? 2f : 10f;
+						yield return null;
+						Assert.IsFalse(play.Job.Asking, "Nothing to answer while watching");
+						if (play.Job.Showing && seen.Add(play.Job.Step))
+						{
+							yield return null;
+							AssertUkrainian(role.Id + " is shown");
+							Assert.IsNull(play.Focus);
+						}
+					}
+					Assert.IsTrue(_game.Business.WasShown(role.Id), role.Id + " was not shown: " + play.Job.Step?.Text);
+					Assert.AreEqual(0, play.Job.Done);
+					Assert.AreEqual(0, _game.Business.LearnedPart(role.Id));
+					Assert.IsTrue(play.Mentor.Here);
+					Assert.IsNotNull(play.Mentor.Line, "Now you");
+					_game.EndShift();
+					Assert.IsFalse(play.Mentor.Here);
+					yield return null;
+				}
+			}
+			finally
+			{
+				Time.timeScale = 1f;
+			}
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>The help gets less: told, checked, alone; the colleague leaves at the end.</summary>
+		[UnityTest]
+		public IEnumerator Colleague_LeavesWhenThePlayerKnowsTheWork()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			_game.StartShift(RoleIds.Cleaner);
+			var play = _game.Play;
+			while (play.Job.Step == null) yield return null;
+			Assert.IsTrue(play.Job.Showing);
+			play.TakeOver();
+			Assert.IsFalse(play.Job.Showing);
+			Assert.IsTrue(_game.Business.WasShown(RoleIds.Cleaner));
+
+			var skill = Learning.Find(RoleIds.Cleaner, "Safe cleaning");
+			for (var task = 0; task < skill.Needed; task++)
+			{
+				while (play.Job.Step == null) yield return null;
+				Assert.AreEqual(task < 2 ? Help.Tell : Help.Check, play.Job.Help);
+				Assert.AreEqual(task < 2, play.Guided);
+				Assert.IsTrue(play.Mentor.Here);
+				var end = Time.realtimeSinceStartup + 20f;
+				while (play.Job.Done == task && Time.realtimeSinceStartup < end)
+				{
+					AutoWorker.Work(play);
+					yield return null;
+				}
+				Assert.AreEqual(task + 1, _game.Business.Learned(skill));
+			}
+			while (play.Job.Step == null) yield return null;
+			Assert.AreEqual(Help.Alone, play.Job.Help);
+			Assert.IsFalse(play.Guided);
+			Time.timeScale = 10f;
+			for (var end = Time.realtimeSinceStartup + 10f; (play.Mentor.Here || !play.Guided) && Time.realtimeSinceStartup < end;) yield return null;
+			Assert.IsFalse(play.Mentor.Here, "The colleague went home");
+			Assert.IsTrue(play.Guided, "After a long pause the next place is marked again");
+			Time.timeScale = 1f;
+			_game.EndShift();
+			yield return null;
+			_game.StartShift(RoleIds.Cleaner);
+			Assert.IsFalse(play.Mentor.Here);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>The colleague never walks through the counter, a desk or a table.</summary>
+		[UnityTest]
+		public IEnumerator Colleague_WalksAroundTheFurniture()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.State.Cash = 1_000_000;
+			foreach (var role in new[] { RoleIds.Accountant, RoleIds.Marketing, RoleIds.Purchasing }) _game.Hire(_game.Business.Candidates(role)[0]);
+			var bad = new System.Collections.Generic.HashSet<string>();
+			foreach (var interior in Catalog.Interiors)
+			{
+				_game.UseInterior(interior.Id);
+				yield return null;
+				Physics.SyncTransforms();
+				foreach (var list in new[] { _game.Layout.Spots, _game.Play.Stains, _game.Play.Guests })
+					foreach (var from in list)
+						foreach (var other in new[] { _game.Layout.Spots, _game.Play.Stains, _game.Play.Guests })
+							foreach (var to in other)
+							{
+								// Only the tables that are ever wiped.
+								if ((from.Id == Spot.Table && from.Index >= CleanerJob.Tables) || (to.Id == Spot.Table && to.Index >= CleanerJob.Tables)) continue;
+								var at = from.Stand;
+								foreach (var point in Mentor.Way(from.Stand, to.Stand))
+								{
+									for (var part = 0f; part <= 1f; part += 0.05f)
+										if (Physics.CheckCapsule(Vector3.Lerp(at, point, part) + Vector3.up * 0.3f, Vector3.Lerp(at, point, part) + Vector3.up * 1.2f, 0.12f)) bad.Add(interior.Id + ": " + from.name + " to " + to.name);
+									at = point;
+								}
+							}
+			}
+			Assert.AreEqual(0, bad.Count, string.Join("\n", System.Linq.Enumerable.Take(bad, 25)));
 		}
 
 		static string FindEnd() => Find("Back to the business").name;
