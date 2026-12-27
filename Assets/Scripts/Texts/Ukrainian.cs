@@ -695,7 +695,7 @@ namespace WebArtWork.CoffeeShop
 			["in {0} d"] = "через {0} д",
 			["{0} for 1 {1}"] = "{0} за 1 {1}",
 			["{0} d"] = "{0} д",
-			["Order when less is left than"] = "Замовляти, коли лишилося менше ніж",
+			["Order when less is left than"] = "Замовляти, коли менше ніж",
 			["Order enough for"] = "Замовляти запас на",
 			["Supplier"] = "Постачальник",
 			["Order by itself again"] = "Знову автоматично",
