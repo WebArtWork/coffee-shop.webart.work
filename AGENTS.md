@@ -22,7 +22,7 @@ The player can also **play any of the eight roles in first person** (`Work` at t
 | `Assets/Scripts/Editor/` | `ShopSceneBuilder` builds the scene, `ReleaseBuilder` the players |
 | `Assets/Generated/`, `Assets/Scenes/` | Made by `ShopSceneBuilder`. Never edit by hand |
 | `Assets/Tests/` | `EditMode`: the rules. `PlayMode`: the real scene through its real buttons |
-| `docs/` | The website, GitHub Pages from `master` |
+| `docs/` | The website, GitHub Pages from `master`: Ukrainian in `docs/index.html` (the default), English in `docs/en/index.html`. Change both together |
 | `Packages/com.itkamianets.3d-unity-*` | Our new engine packages, embedded until they get their own repositories: `work` (steps and judging), `service` (patience, pauses, reviews), `social` (the page) |
 | `installer/` | The Inno Setup script |
 
@@ -53,7 +53,7 @@ The player can also **play any of the eight roles in first person** (`Work` at t
 
 ## Release
 
-1. Set `Version` in `ShopSceneBuilder` and `AppVersion` in `installer/CoffeeShop.iss`, and the version in `docs/index.html`.
+1. Set `Version` in `ShopSceneBuilder` and `AppVersion` in `installer/CoffeeShop.iss`, and the version in `docs/index.html` and `docs/en/index.html` (twice in each).
 2. `Coffee Shop > Build Scene`, run the tests.
 3. `Coffee Shop > Build Windows Player`, then compile `installer/CoffeeShop.iss` with Inno Setup 6.
 4. `Coffee Shop > Build Android APK`.
