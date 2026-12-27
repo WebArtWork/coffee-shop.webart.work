@@ -45,7 +45,14 @@ namespace WebArtWork.CoffeeShop.EditorTools
 
 		/// <summary>The game as it is now, to try it while the released player in Builds/Windows stays as it is.</summary>
 		[MenuItem("Coffee Shop/Build Test Player")]
-		public static void BuildTest() => Run("Builds/Test/CoffeeShop.exe", BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone);
+		public static void BuildTest()
+		{
+			// "-testFolder Test-2" builds beside a test player that is still open.
+			var arguments = System.Environment.GetCommandLineArgs();
+			var at = System.Array.IndexOf(arguments, "-testFolder");
+			var folder = at >= 0 && at + 1 < arguments.Length ? arguments[at + 1] : "Test";
+			Run("Builds/" + folder + "/CoffeeShop.exe", BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone);
+		}
 
 		static void Run(string path, BuildTarget target, BuildTargetGroup group, params string[] defines)
 		{
