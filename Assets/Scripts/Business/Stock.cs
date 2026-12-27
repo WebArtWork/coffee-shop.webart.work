@@ -51,7 +51,7 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>What the business has: money and goods.</summary>
-		public double Worth => State.Cash + State.Drawer.Money + State.CardMoney + StockValue;
+		public double Worth => State.Cash + State.Drawer.Money + State.CardMoney + StockValue - State.WagesOwed;
 
 		/// <summary>In the smallest unit.</summary>
 		public long Left(string id) => _shelves[Catalog.GoodsAt(id)].Left();
@@ -267,7 +267,7 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>Desserts that a guest can see. The pastry cook fills the display as long as there is something to bake from.</summary>
-		public int DessertsOnDisplay => State.FreshDesserts + (int)_shelves[ReadyDesserts].Left() + (Count(RoleIds.PastryCook) > 0 ? CanBake : 0);
+		public int DessertsOnDisplay => State.FreshDesserts + (int)_shelves[ReadyDesserts].Left() + (BakedBy() > 0 ? CanBake : 0);
 
 		void Bake(int desserts)
 		{
@@ -316,13 +316,15 @@ namespace WebArtWork.CoffeeShop
 					else _perGuest[part.Goods] += amount;
 				}
 			// About two of three guests sit down, and those take a dessert more often.
-			var desserts = 0.24 * (1 + 0.8 * Skill(RoleIds.PastryCook, false));
-			if (Count(RoleIds.PastryCook) == 0) _perGuest[ReadyDesserts] += desserts;
+			var desserts = 0.24 * (1 + 0.8 * BakedBy());
+			if (BakedBy() == 0) _perGuest[ReadyDesserts] += desserts;
 			else foreach (var part in Catalog.DessertRecipe) _perGuest[part.Goods] += part.Amount * desserts;
 		}
 
 		/// <summary>Guests expected on a day: who wants to come, but not more than the team can serve.</summary>
-		double GuestsOn(long day) => Math.Min(Demand(false) * ((day - 1) % 7 >= 5 ? 1.2 : 1.0), ServedPerHour * OpenHours * 0.95);
+		double GuestsWanted(long day) => Demand(false) * ((day - 1) % 7 >= 5 ? 1.2 : 1.0);
+
+		double GuestsOn(long day) => Math.Min(GuestsWanted(day), ServedPerHour * OpenHours * 0.95);
 
 		double Need(int goods, long from, double days)
 		{
@@ -335,7 +337,7 @@ namespace WebArtWork.CoffeeShop
 		(double Level, double Days) GoodRule(Ingredient goods, bool exact, bool tight)
 		{
 			if (!goods.Fresh) return tight ? (2, 3) : (2, 5);
-			var guess = exact || tight ? 0 : (Skill(RoleIds.Purchasing, false) > 0 ? 0.93 : 1) * (HasSoftware(SoftwareIds.Stock) ? 0.35 : 1);
+			var guess = exact || tight ? 0 : (Planned(RoleIds.Purchasing) > 0 ? 0.93 : 1) * (HasSoftware(SoftwareIds.Stock) ? 0.35 : 1);
 			var days = SafeDays + Math.Max(0, goods.Days * Guess - SafeDays) * guess;
 			return (days, days);
 		}
@@ -345,7 +347,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			WorkOutNeeds();
 			var lines = new List<DeliveryLine>();
-			var tight = State.Cash < TightCash;
+			var tight = State.Cash - State.WagesOwed < TightCash;
 			// Days before the goods come have to be covered too.
 			var from = Day + (IsNight ? 1 : 0);
 			var wait = Math.Max(0, Day + supplier.Days - from);
@@ -371,7 +373,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>At closing time, for the next days.</summary>
 		void OrderGoods()
 		{
-			var skill = Math.Min(1, Skill(RoleIds.Purchasing, false));
+			var skill = Math.Min(1, Planned(RoleIds.Purchasing));
 			var supplier = Catalog.Supplier(skill > 0 ? SupplierIds.Maker : State.SupplierId) ?? Catalog.Supplier(SupplierIds.Wholesale);
 			var deal = 1 - ManagerDeal * skill;
 			var lines = Missing(supplier, supplier.Price * deal, false);

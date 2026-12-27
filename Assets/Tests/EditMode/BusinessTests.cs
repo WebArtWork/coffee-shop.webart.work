@@ -21,7 +21,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			foreach (var role in Catalog.Roles)
 				while (business.WhyNotHire(role.Id) == null)
-					Assert.IsNull(business.Hire(business.Candidates(role.Id)[0]));
+					Crew.One(business, role.Id);
 		}
 
 		static string Json(Business business) => JsonConvert.SerializeObject(business.State);
@@ -125,7 +125,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.Advance(Business.DayTicks * 20 + 100);
 			var state = business.State;
 			// Goods in the shop are paid for, but no cost yet.
-			Assert.AreEqual(start + state.Total.Profit, state.Cash + state.Drawer.Money + state.CardMoney + business.StockValue, 0.01);
+			Assert.AreEqual(start + state.Total.Profit, state.Cash + state.Drawer.Money + state.CardMoney + business.StockValue - state.WagesOwed, 0.01);
 			Assert.AreEqual(state.Total.Arrived, state.Total.Served + state.Total.Lost + state.Queue);
 			Assert.AreEqual(20, state.Days.Count);
 			Assert.AreEqual(1, state.Days[0].Day);
@@ -150,8 +150,8 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var alone = NewShop();
 			var team = NewShop();
-			team.Hire(team.Candidates(RoleIds.Barista)[0]);
-			team.Hire(team.Candidates(RoleIds.Cashier)[0]);
+			Crew.Hire(team, RoleIds.Barista);
+			Crew.Hire(team, RoleIds.Cashier);
 			alone.Advance(Business.DayTicks * 30);
 			team.Advance(Business.DayTicks * 30);
 			Assert.Greater(team.State.Rating, alone.State.Rating);
@@ -217,13 +217,13 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.Advance(Business.DayTicks * 60);
 			Assert.IsFalse(business.State.Open);
 			Assert.IsNotNull(business.State.ClosedReason);
-			var debt = business.State.Cash;
+			var debt = business.Worth;
 
 			business.State.Team.Clear();
 			Assert.IsTrue(business.OpenShop());
 			business.Advance(Business.DayTicks * 30);
 			Assert.IsTrue(business.State.Open);
-			Assert.Greater(business.State.Cash, debt);
+			Assert.Greater(business.Worth, debt);
 		}
 
 		[Test]
@@ -234,7 +234,8 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(3, first.Count);
 			Assert.AreEqual(first[0].Name, business.Candidates(RoleIds.Manager)[0].Name);
 			Assert.IsNull(business.Hire(first[0]));
-			Assert.IsNotNull(business.Hire(first[1]), "one manager is enough");
+			Assert.IsNull(business.Hire(first[1]), "Two people share a place, because nobody works seven days");
+			Assert.IsNotNull(business.Hire(first[2]), "Three are too many");
 			Assert.IsTrue(business.LetGo(first[0].Id));
 			Assert.IsFalse(business.LetGo(first[0].Id));
 		}

@@ -20,6 +20,25 @@ namespace WebArtWork.CoffeeShop
 		public long AwakeHour = -1;
 		/// <summary>The day of the last talk with the owner.</summary>
 		public long TalkedDay = -100;
+
+		/// <summary>The shifts of a normal week, one bit for each morning and evening from Monday, and those of this week with changes for sick people.</summary>
+		public int Shifts;
+		public int Week;
+		/// <summary>0 to 1.</summary>
+		public double Mood = Business.GoodMood;
+		/// <summary>-1 for people from a save of before there was a plan: they know the shop.</summary>
+		public long HiredDay = -1;
+		/// <summary>The first day at work.</summary>
+		public long StartDay;
+		public int DaysWorked;
+		/// <summary>The last day at home.</summary>
+		public long SickUntil;
+		/// <summary>The last day at work after giving notice; 0 when they stay.</summary>
+		public long LeavingDay;
+		/// <summary>Since when they want more money; 0 when they do not.</summary>
+		public long AskedDay;
+		/// <summary>At work now. Worked out from the plan, not saved.</summary>
+		internal bool Here;
 	}
 
 	/// <summary>The player's own rule for one kind of goods, in days of normal use. Without a rule the order is worked out by itself.</summary>
@@ -121,6 +140,17 @@ namespace WebArtWork.CoffeeShop
 		public List<string> Software = new List<string>();
 		public List<Employee> Team = new List<Employee>();
 		public int PriceLevel = 1;
+
+		/// <summary>The plan of the week was made by the player and is repeated.</summary>
+		public bool OwnPlan;
+		/// <summary>Raises and new people for those who leave happen by themselves.</summary>
+		public bool CareForTeam = true;
+		public long PlannedWeek = -1;
+		/// <summary>The day whose morning was already looked at.</summary>
+		public long StaffDay;
+		public long LastLeaver = -100;
+		/// <summary>Earned by the team and not paid yet: wages are paid twice a month.</summary>
+		public double WagesOwed;
 
 		/// <summary>1 to 5 stars.</summary>
 		public double Rating = 2.5;

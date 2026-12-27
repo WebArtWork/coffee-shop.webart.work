@@ -17,6 +17,8 @@ namespace WebArtWork.CoffeeShop
 		public const string DaySales = "day-sales", DaySupplies = "day-supplies", DayTaxes = "day-taxes", DayWages = "day-wages", Returned = "returned";
 		// Goods. The last two are negative, but no failures: food goes bad in every shop.
 		public const string Delivery = "delivery", StockCount = "stock-count", WrittenOff = "written-off", RanOut = "ran-out";
+		// The team. Overtime and a resignation are negative.
+		public const string ShiftWorked = "shift-worked", Overtime = "overtime", Sick = "sick", Resigned = "resigned", WagesPaid = "wages-paid";
 		// The till. The last one is negative when money is missing: it is the sum of what other failures took, so it is not one itself.
 		public const string ShiftOpened = "shift-opened", ShiftClosed = "shift-closed", CashDifference = "cash-difference";
 	}
@@ -111,14 +113,14 @@ namespace WebArtWork.CoffeeShop
 			var count = 0;
 			foreach (var employee in State.Team)
 			{
-				if (employee.RoleId != roleId) continue;
+				if (!employee.Here || employee.RoleId != roleId) continue;
 				sum += CareOf(employee);
 				count++;
 			}
 			return count == 0 ? OwnerCare : sum / count;
 		}
 
-		double CareOf(Employee employee) => (1.7 - employee.Skill) / 0.7 * (Day - employee.TalkedDay < TalkDays ? 0.6 : 1);
+		double CareOf(Employee employee) => (1.7 - employee.Skill) / 0.7 * Carelessness(employee) * (Day - employee.TalkedDay < TalkDays ? 0.6 : 1);
 
 		/// <summary>Somebody who watches over everything: a manager, or the player who works in the shop.</summary>
 		double Watch => Skill(RoleIds.Manager, true) > 0 || (ShiftRole == RoleIds.Manager && !_attention.Idle) ? 0.7 : ShiftRole != null && !_attention.Idle ? 0.85 : 1;
@@ -212,7 +214,8 @@ namespace WebArtWork.CoffeeShop
 					if (roll < chance * (asleep ? 4 : 1) && stolen >= 50) FailAsleep(id, stolen, 1, listener);
 					break;
 				case ActivityIds.DessertTheft:
-					if (roll >= chance * (asleep ? 3 : 1)) break;
+					// What is counted every evening is taken less often.
+					if (roll >= chance * (asleep ? 3 : 1) * (HasSoftware(SoftwareIds.Stock) ? 0.6 : 1)) break;
 					var cakes = 1 + (int)(size * 3);
 					var (taken, worth) = (0, 0.0);
 					for (; taken < cakes && LacksDesserts() < 0; taken++) worth += TakeDessert();
@@ -237,9 +240,10 @@ namespace WebArtWork.CoffeeShop
 					if (roll < chance) Fail(id, cups * 35, cups, null, listener);
 					break;
 				case ActivityIds.Late:
-					if (s.Team.Count == 0) break;
-					var late = s.Team[(int)(size * s.Team.Count)];
-					if (roll < chance * s.Team.Count * CareOf(late) * (HasSoftware(SoftwareIds.Shifts) ? 0.7 : 1)) Record(Failure.Of(id), Math.Round(late.DayWage * 0.15), 1, late.Id, late.Name, late.RoleId, listener);
+					var here = s.Team.FindAll(e => e.Here);
+					if (here.Count == 0) break;
+					var late = here[(int)(size * here.Count)];
+					if (roll < chance * here.Count * CareOf(late) * (HasSoftware(SoftwareIds.Shifts) ? 0.7 : 1)) Record(Failure.Of(id), Math.Round(late.DayWage * 0.15), 1, late.Id, late.Name, late.RoleId, listener);
 					break;
 				case ActivityIds.NotCollected:
 					if (HasSoftware(SoftwareIds.OnlineOrders) && roll < chance) Fail(id, Math.Round(90 + 160 * size), 1, null, listener);
@@ -285,7 +289,7 @@ namespace WebArtWork.CoffeeShop
 			RecordNormal(SoftwareIds.Pos, ActivityIds.DaySales, day.Sales, (int)day.Served);
 			RecordNormal(SoftwareIds.Stock, ActivityIds.DaySupplies, -day.Ingredients, 0);
 			RecordNormal(SoftwareIds.Accounting, ActivityIds.DayTaxes, -day.Taxes, 0);
-			if (State.Team.Count > 0) RecordNormal(SoftwareIds.Shifts, ActivityIds.DayWages, -day.Wages, State.Team.Count);
+			if (PeopleHere > 0) RecordNormal(SoftwareIds.Shifts, ActivityIds.DayWages, -day.Wages, PeopleHere);
 		}
 
 		void RecordNormal(string app, string kind, double money, int count)

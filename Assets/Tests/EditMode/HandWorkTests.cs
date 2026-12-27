@@ -14,7 +14,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.BuySoftware(SoftwareIds.Pos);
 			business.UseInterior(InteriorIds.Cozy);
 			business.OpenShop();
-			foreach (var role in team) Assert.IsNull(business.Hire(business.Candidates(role)[0]));
+			foreach (var role in team) Crew.Hire(business, role);
 			return business;
 		}
 

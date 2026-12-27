@@ -64,8 +64,8 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>How likely this person takes a pause in an hour: people who know their work do it less, and a manager or a talk helps.</summary>
 		public double PauseChance(Employee employee)
 		{
-			var chance = 0.11 * Math.Max(0.05, 1.32 - employee.Skill);
-			if (employee.RoleId != RoleIds.Manager && (Count(RoleIds.Manager) > 0 || (ShiftRole == RoleIds.Manager && !_attention.Idle))) chance *= 0.4;
+			var chance = 0.11 * Math.Max(0.05, 1.32 - employee.Skill) * Carelessness(employee);
+			if (employee.RoleId != RoleIds.Manager && (Here(RoleIds.Manager) > 0 || (ShiftRole == RoleIds.Manager && !_attention.Idle))) chance *= 0.4;
 			if (Day - employee.TalkedDay < TalkDays) chance *= 0.35;
 			return chance;
 		}
@@ -84,6 +84,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Who does nothing at this minute, and when that changes next.</summary>
 		void LookAtTeam()
 		{
+			SeeWhoIsHere();
 			var count = _idle.Count;
 			var first = count > 0 ? _idle[0] : null;
 			_idle.Clear();
@@ -95,6 +96,7 @@ namespace WebArtWork.CoffeeShop
 				var replaced = false;
 				foreach (var employee in State.Team)
 				{
+					if (!employee.Here) continue;
 					// The player took this place: the person is a colleague who helps now.
 					if (employee.RoleId == ShiftRole && !replaced)
 					{
@@ -222,12 +224,12 @@ namespace WebArtWork.CoffeeShop
 		{
 			id = OwnerId;
 			name = null;
-			var count = Count(role);
+			var count = Here(role);
 			if (count == 0) return;
 			var pick = (int)(Chance.Of(number, 23) * count);
 			foreach (var employee in State.Team)
 			{
-				if (employee.RoleId != role || pick-- > 0) continue;
+				if (!employee.Here || employee.RoleId != role || pick-- > 0) continue;
 				(id, name) = (employee.Id, employee.Name);
 				return;
 			}
@@ -245,7 +247,7 @@ namespace WebArtWork.CoffeeShop
 		void Praise(Waiter waiter, IBusinessListener listener)
 		{
 			if (Chance.Of(waiter.Number, 41) >= 0.12) return;
-			var baristas = Count(RoleIds.Barista);
+			var baristas = Here(RoleIds.Barista);
 			See(ReasonIds.Quick, ReasonIds.Wait, 1 - waiter.Annoyed(State.Tick), 0.35);
 			See(ReasonIds.GoodCoffee, ReasonIds.BadCoffee, baristas > 0 ? Clamp((Skill(RoleIds.Barista, false) / baristas - 0.6) / 0.55, 0, 1) : 0.45, 0.30);
 			See(ReasonIds.Clean, ReasonIds.Dirty, State.Cleanliness, 0.20);
@@ -307,13 +309,13 @@ namespace WebArtWork.CoffeeShop
 			return review;
 		}
 
-		/// <summary>Two reviews in a row about the same thing do not use the same words.</summary>
+		/// <summary>Two reviews in a row about the same thing do not use the same words: there are two or three texts for each reason, so the step fits both.</summary>
 		int NextVariant(string reason)
 		{
 			var reviews = State.Reviews;
 			var random = Chance.Of(reviews.LastId, 53);
 			var last = reviews.Latest.FindLast(r => r.Reason == reason);
-			return last == null ? (int)(random * 10000) : last.Variant + 1 + 3 * (int)(random * 40);
+			return last == null ? (int)(random * 10000) : last.Variant + 1 + 6 * (int)(random * 40);
 		}
 
 		/// <summary>The owner answers a review: people see that somebody cares.</summary>

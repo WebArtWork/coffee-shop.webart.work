@@ -15,7 +15,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.UseInterior(InteriorIds.Cozy);
 			business.BuySoftware(SoftwareIds.Pos);
 			if (allSoftware) foreach (var software in Catalog.SoftwareList) business.BuySoftware(software.Id);
-			foreach (var role in roles) business.Hire(business.Candidates(role)[0]);
+			foreach (var role in roles) Crew.Hire(business, role);
 			business.OpenShop();
 			return business;
 		}

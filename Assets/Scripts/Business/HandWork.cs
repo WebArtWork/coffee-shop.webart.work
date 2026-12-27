@@ -36,6 +36,8 @@ namespace WebArtWork.CoffeeShop
 		public int Minutes;
 		/// <summary>The drawer was counted; the next day less cash goes wrong.</summary>
 		public bool Counted;
+		/// <summary>Who learned something from the manager.</summary>
+		public string Taught;
 		/// <summary>Part of the shop that got clean, 0 to 1.</summary>
 		public double Clean;
 		/// <summary>What the guest wrote about it; null when they wrote nothing.</summary>
@@ -115,7 +117,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			get
 			{
-				var alone = (ShiftRole == RoleIds.Barista || ShiftRole == RoleIds.Cashier) && Count(ShiftRole) == 0;
+				var alone = (ShiftRole == RoleIds.Barista || ShiftRole == RoleIds.Cashier) && Here(ShiftRole) == 0;
 				return TeamQueue > (alone ? PatientQueue : 0);
 			}
 		}
@@ -173,6 +175,7 @@ namespace WebArtWork.CoffeeShop
 					break;
 				case RoleIds.Manager:
 					Rate(quality >= 0.5 ? 0.008 * quality : -0.004);
+					result.Taught = Teach(quality)?.Name;
 					break;
 				case RoleIds.PastryCook:
 					result.Desserts = Math.Min(Math.Min(MostDesserts - s.FreshDesserts, CanBake), (int)Math.Round(TaskDesserts * quality));
