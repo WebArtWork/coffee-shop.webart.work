@@ -1,5 +1,8 @@
 {
   "dependencies": {
+    "com.itkamianets.3d-constructor-character-view-camera": "https://github.com/IT-Kamianets/3d-constructor-character-view-camera.git#v0.3.0",
+    "com.itkamianets.3d-constructor-character-view-controls": "https://github.com/IT-Kamianets/3d-constructor-character-view-controls.git#v0.3.0",
+    "com.itkamianets.3d-unity-character": "https://github.com/IT-Kamianets/3d-unity-character.git#v0.2.0",
     "com.itkamianets.3d-unity-core": "https://github.com/IT-Kamianets/3d-unity-core.git#v0.2.0",
     "com.itkamianets.3d-unity-graybox": "https://github.com/IT-Kamianets/3d-unity-graybox.git#v0.2.0",
     "com.itkamianets.3d-unity-input": "https://github.com/IT-Kamianets/3d-unity-input.git#v0.2.0",

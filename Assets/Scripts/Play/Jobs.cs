@@ -1,0 +1,368 @@
+using System;
+using System.Collections.Generic;
+
+namespace WebArtWork.CoffeeShop
+{
+	/// <summary>The work of the eight roles. Each has its own way through the shop.</summary>
+	public static class Jobs
+	{
+		public static RoleJob Create(string roleId, Business business, int seed)
+		{
+			switch (roleId)
+			{
+				case RoleIds.Barista: return new BaristaJob(business, seed);
+				case RoleIds.Cashier: return new CashierJob(business, seed);
+				case RoleIds.Manager: return new ManagerJob(business, seed);
+				case RoleIds.PastryCook: return new PastryCookJob(business, seed);
+				case RoleIds.Purchasing: return new PurchasingJob(business, seed);
+				case RoleIds.Accountant: return new AccountantJob(business, seed);
+				case RoleIds.Marketing: return new MarketingJob(business, seed);
+				case RoleIds.Cleaner: return new CleanerJob(business, seed);
+				default: throw new ArgumentException("Unknown role: " + roleId);
+			}
+		}
+
+		/// <summary>What the player does in this role, for the list of roles.</summary>
+		public static string About(string roleId)
+		{
+			switch (roleId)
+			{
+				case RoleIds.Barista: return "Grind, pull, steam and hand over each drink. Good coffee brings tips.";
+				case RoleIds.Cashier: return "Take the order, add it up and give the right change.";
+				case RoleIds.Manager: return "Listen to guests and the team, and solve their problems.";
+				case RoleIds.PastryCook: return "Follow the recipe, mix, bake and fill the display.";
+				case RoleIds.Purchasing: return "Count the stock and choose the best offer.";
+				case RoleIds.Accountant: return "Collect the papers, sort them and work out the profit.";
+				case RoleIds.Marketing: return "Take a photo of the shop and post it for the right people.";
+				default: return "Choose the right product, mop the floor and wipe the tables.";
+			}
+		}
+	}
+
+	/// <summary>Work with a guest of the queue: waits for one, and stops when the shop closes for the night.</summary>
+	public abstract class GuestJob : RoleJob
+	{
+		protected GuestJob(Business business, int seed) : base(business, seed) { }
+
+		/// <summary>Whether the guest of the order stands at the counter already; without a scene they always do.</summary>
+		public Func<bool> GuestIsHere;
+
+		protected override bool Lost => Business.MyOrder == null;
+
+		protected override void Plan()
+		{
+			var order = Business.MyOrder;
+			if (order != null && (GuestIsHere == null || GuestIsHere()))
+			{
+				Plan(order);
+				return;
+			}
+			if (order != null)
+			{
+				Waiting = Say.It("A guest is on the way");
+				return;
+			}
+			Business.WantsOrder = true;
+			Waiting = Say.It(Business.IsNight ? "Night. The first guests come at 08:00." : "Waiting for the next guest");
+		}
+
+		protected abstract void Plan(Order order);
+	}
+
+	/// <summary>Moves between the machines behind the counter: every drink has its own way.</summary>
+	public sealed class BaristaJob : GuestJob
+	{
+		public BaristaJob(Business business, int seed) : base(business, seed) { }
+
+		protected override void Plan(Order order)
+		{
+			var name = order.Drink.Name;
+			Note = Say.It("Order: {0}", Say.It(name));
+			Add(StepKind.Do, Spot.Cups, Say.It("Take a cup"));
+			if (name == "Tea")
+			{
+				Timing(Spot.Kettle, Say.It("Pour hot water on the tea"), 0.62, 0.80, 2.6, Item.Cup, ShopSound.Pour);
+			}
+			else
+			{
+				Timing(Spot.Grinder, Say.It("Grind the beans"), 0.50, 0.70, 2.2, Item.Cup, ShopSound.Grind);
+				Timing(Spot.Machine, Say.It("Pull the espresso"), 0.62, 0.80, 3.0, Item.Cup, ShopSound.Pour);
+			}
+			if (name == "Americano") Timing(Spot.Kettle, Say.It("Add hot water"), 0.60, 0.80, 2.4, Item.Coffee, ShopSound.Pour);
+			// The more foam a drink has, the longer the milk is steamed.
+			if (name == "Flat white") Timing(Spot.Steamer, Say.It("Steam the milk: almost no foam"), 0.32, 0.50, 2.8, Item.Coffee, ShopSound.Pour);
+			if (name == "Latte") Timing(Spot.Steamer, Say.It("Steam the milk: a little foam"), 0.52, 0.70, 2.8, Item.Coffee, ShopSound.Pour);
+			if (name == "Cappuccino") Timing(Spot.Steamer, Say.It("Steam the milk: a lot of foam"), 0.72, 0.88, 2.8, Item.Coffee, ShopSound.Pour);
+			Add(StepKind.Do, Spot.HandOver, Say.It("Hand over the drink"), Item.Coffee, ShopSound.Coin);
+		}
+	}
+
+	/// <summary>Stands at the till: listens, adds up, takes the money and gives change.</summary>
+	public sealed class CashierJob : GuestJob
+	{
+		public static readonly int[] Money = { 200, 100, 50, 20, 10, 5, 2, 1 };
+
+		public CashierJob(Business business, int seed) : base(business, seed) { }
+
+		protected override void Plan(Order order)
+		{
+			var drink = Say.It(order.Drink.Name);
+			var total = (int)Math.Round(order.Amount);
+			Note = order.Dessert ? Say.It("Guest: {0} and a dessert, please.", drink) : Say.It("Guest: {0}, please.", drink);
+
+			var names = new List<string> { drink };
+			while (names.Count < 4)
+			{
+				var other = Say.It(Pick(Catalog.Drinks).Name);
+				if (!names.Contains(other)) names.Add(other);
+			}
+			Ask(Spot.Till, Say.It("Enter the drink"), Say.It("Till"), Note, null, Item.None, names.ToArray());
+
+			var price = (int)Math.Round(order.Drink.Price * Catalog.PriceFactors[Business.State.PriceLevel]);
+			if (order.Dessert)
+			{
+				Ask(Spot.Till, Say.It("Add up the order"), Say.It("Till"), Say.It("{0} costs {1}, the dessert {2}. How much is it together?", drink, UiKit.Money(price), UiKit.Money(total - price)), null, Item.None,
+					UiKit.Money(total), UiKit.Money(total + 10), UiKit.Money(total - 10));
+				Add(StepKind.Do, Spot.Display, Say.It("Take a dessert from the display"));
+			}
+
+			if (Random.Next(3) == 0)
+			{
+				Add(StepKind.Do, Spot.Till, Say.It("Hold out the card reader"), order.Dessert ? Item.Dessert : Item.None, ShopSound.Good);
+			}
+			else
+			{
+				var given = total <= 100 ? (Random.Next(2) == 0 ? 100 : 200) : total <= 200 ? 200 : 500;
+				if (given == total) given += 100;
+				var step = Add(StepKind.Change, Spot.Till, Say.It("Give change from {0}", UiKit.Money(given)), order.Dessert ? Item.Dessert : Item.None, ShopSound.Coin);
+				step.Change = given - total;
+				step.Question = new Question { Title = Say.It("Change"), Text = Say.It("The order is {0}. The guest gives you {1}.", UiKit.Money(total), UiKit.Money(given)) };
+			}
+			Add(StepKind.Do, Spot.HandOver, Say.It("Give the order and say thank you"), order.Dessert ? Item.Dessert : Item.Coffee, ShopSound.Coin);
+		}
+	}
+
+	/// <summary>Walks to people with a problem, decides, and makes it right.</summary>
+	public sealed class ManagerJob : RoleJob
+	{
+		public const int GuestPlaces = 3;
+
+		sealed class Case
+		{
+			public string Problem, Right, Wrong1, Wrong2, Why, Then;
+			public Spot Where;
+			public Item Brings;
+		}
+
+		static readonly Case[] Cases =
+		{
+			new Case { Problem = "My coffee is cold. I waited a long time for it.", Right = "I am sorry. I will bring you a hot one.", Wrong1 = "It was hot when we made it.", Wrong2 = "Drink faster next time.", Why = "Say sorry first, then make it right.", Then = "Take a fresh coffee", Where = Spot.HandOver, Brings = Item.Coffee },
+			new Case { Problem = "I ordered a latte and got an espresso.", Right = "Our mistake. You get a latte, the espresso is a gift.", Wrong1 = "Are you sure you said latte?", Wrong2 = "The barista is new, it happens.", Why = "Own the mistake. Do not blame the guest or the team.", Then = "Take the right drink", Where = Spot.HandOver, Brings = Item.Coffee },
+			new Case { Problem = "I have a nut allergy. Which dessert can I eat?", Right = "One moment, I will check the ingredients with you.", Wrong1 = "All of them, I think.", Wrong2 = "Just pick out the nuts.", Why = "An allergy can be dangerous. Never guess.", Then = "Check the labels at the display", Where = Spot.Display, Brings = Item.Dessert },
+			new Case { Problem = "I paid twice for one coffee!", Right = "Let me check the till and return the money.", Wrong1 = "Ask your bank about it.", Wrong2 = "The till never makes mistakes.", Why = "Check the facts and give the money back at once.", Then = "Check the payment at the till", Where = Spot.Till, Brings = Item.Papers },
+			new Case { Problem = "I want to swap my shift tomorrow, but nobody knows about it.", Right = "Let us find a person and write it on the board.", Wrong1 = "Just do not come, it is fine.", Wrong2 = "No swaps, never.", Why = "A plan works when everybody can see it.", Then = "Plan the shift on the board", Where = Spot.ShiftBoard },
+			new Case { Problem = "It is my first day. I am afraid of the coffee machine.", Right = "Watch me make one, then we make one together.", Wrong1 = "Read the manual tonight.", Wrong2 = "You will learn it in the rush hour.", Why = "People learn best by seeing it and then trying it with help.", Then = "Show how the machine works", Where = Spot.Machine, Brings = Item.Cup },
+		};
+
+		int _last = -1;
+
+		public ManagerJob(Business business, int seed) : base(business, seed) { }
+
+		protected override void Plan()
+		{
+			int number;
+			do number = Random.Next(Cases.Length); while (number == _last);
+			_last = number;
+			var chosen = Cases[number];
+			var place = Random.Next(GuestPlaces);
+
+			Note = Say.It("Somebody needs you");
+			Add(StepKind.Do, Spot.Guest, Say.It("Go and listen")).Index = place;
+			Ask(Spot.Guest, Say.It("Answer"), Say.It("What do you say?"), Say.It(chosen.Problem), Say.It(chosen.Why), Item.None, Say.It(chosen.Right), Say.It(chosen.Wrong1), Say.It(chosen.Wrong2)).Index = place;
+			if (chosen.Where == Spot.ShiftBoard)
+			{
+				var baristas = 2 + Random.Next(3);
+				var guests = baristas * 11 - Random.Next(1, 8);
+				Ask(Spot.ShiftBoard, Say.It(chosen.Then), Say.It("Shift plan"), Say.It("Tomorrow {0} guests an hour are expected at noon. One barista makes 11 drinks an hour. How many baristas do you need?", guests), null, Item.None, baristas.ToString(), (baristas - 1).ToString(), (baristas + 2).ToString());
+			}
+			else
+			{
+				Add(StepKind.Do, chosen.Where, Say.It(chosen.Then));
+			}
+			Add(StepKind.Do, Spot.Guest, Say.It("Go back and finish it"), chosen.Brings, ShopSound.Good).Index = place;
+		}
+	}
+
+	/// <summary>Measures by the recipe, mixes, watches the oven and fills the display.</summary>
+	public sealed class PastryCookJob : RoleJob
+	{
+		static readonly (string Name, int Flour, int Eggs, int Butter, int Sugar, double Bake)[] Recipes =
+		{
+			("Cheesecake", 1, 3, 1, 2, 0.70),
+			("Croissants", 3, 1, 3, 1, 0.55),
+			("Brownies", 1, 2, 2, 2, 0.62),
+			("Muffins", 2, 2, 1, 1, 0.48),
+		};
+
+		public PastryCookJob(Business business, int seed) : base(business, seed) { }
+
+		protected override void Plan()
+		{
+			if (Business.State.FreshDesserts >= Business.MostDesserts)
+			{
+				Waiting = Say.It("The display is full. Wait until some desserts are sold.");
+				return;
+			}
+			var recipe = Pick(Recipes);
+			Note = Say.It("{0}: flour {1}, eggs {2}, butter {3}, sugar {4}", Say.It(recipe.Name), recipe.Flour, recipe.Eggs, recipe.Butter, recipe.Sugar);
+			Add(StepKind.Recipe, Spot.Flour, Say.It("Put everything into the bowl"), Item.Bowl).Recipe = new[] { (Spot.Flour, recipe.Flour), (Spot.Eggs, recipe.Eggs), (Spot.Butter, recipe.Butter), (Spot.Sugar, recipe.Sugar) };
+			var mix = Add(StepKind.Hold, Spot.Bowl, Say.It("Mix the dough"), Item.Bowl, ShopSound.Scrub);
+			mix.Seconds = 2.5;
+			Timing(Spot.Oven, Say.It("Bake it golden, not black"), recipe.Bake, recipe.Bake + 0.16, 4.0, Item.Bowl, ShopSound.Good);
+			Add(StepKind.Do, Spot.Display, Say.It("Put the desserts into the display"), Item.Dessert, ShopSound.Good);
+		}
+	}
+
+	/// <summary>Counts what is left on the shelf and compares offers at the desk.</summary>
+	public sealed class PurchasingJob : RoleJob
+	{
+		public const int MostOnShelf = 6;
+
+		/// <summary>What the shelf shows now, so counting is real.</summary>
+		public int Beans { get; private set; } = MostOnShelf;
+		public int Milk { get; private set; } = MostOnShelf;
+		public int Cups { get; private set; } = MostOnShelf;
+
+		public PurchasingJob(Business business, int seed) : base(business, seed) { }
+
+		protected override void Plan()
+		{
+			Beans = 1 + Random.Next(MostOnShelf);
+			Milk = 1 + Random.Next(MostOnShelf);
+			Cups = 1 + Random.Next(MostOnShelf);
+			Note = Say.It("Count first, then order");
+			Count(Spot.Beans, Say.It("Count the bags of beans"), Beans);
+			Count(Spot.Milk, Say.It("Count the milk"), Milk);
+			Count(Spot.CupStock, Say.It("Count the stacks of cups"), Cups);
+
+			// The cheapest kilogram is right, unless it goes bad before it is used.
+			var need = 8 + Random.Next(5);
+			var price = 380 + Random.Next(8) * 10;
+			var shop = Say.It("Order beans");
+			if (Random.Next(2) == 0)
+				Ask(Spot.PurchasingDesk, Say.It("Choose the best offer"), shop, Say.It("You need {0} kg of beans. Which offer is the cheapest for one kilogram?", need), null, Item.Papers,
+					Say.It("{0} kg for {1}", need, UiKit.Money(need * price)), Say.It("{0} kg for {1}", need / 2, UiKit.Money(need / 2 * (price + 45))), Say.It("{0} kg for {1}", need + 2, UiKit.Money((need + 2) * (price + 25))));
+			else
+				Ask(Spot.PurchasingDesk, Say.It("Choose the best offer"), Say.It("Order milk"), Say.It("You use {0} l of milk in 5 days. Which offer do you take?", need * 5), Say.It("Cheap milk that goes bad is the most expensive milk."), Item.Papers,
+					Say.It("{0} l, good for 7 days, {1} a litre", need * 5, UiKit.Money(42)), Say.It("{0} l, good for 2 days, {1} a litre", need * 5, UiKit.Money(34)), Say.It("{0} l, good for 7 days, {1} a litre", need * 5, UiKit.Money(49)));
+		}
+
+		void Count(Spot spot, string text, int count)
+		{
+			var other = count > 1 ? count - 1 : count + 2;
+			Ask(spot, text, text, Say.It("How many are left on the shelf?"), null, Item.Papers, count.ToString(), (count + 1).ToString(), other.ToString());
+		}
+	}
+
+	/// <summary>Brings the papers from the till to the desk, puts each into its folder and works out the profit.</summary>
+	public sealed class AccountantJob : RoleJob
+	{
+		static readonly string[] Folders = { "Sales", "Ingredients", "Wages", "Taxes" };
+		static readonly (string Text, int Folder)[] Papers =
+		{
+			("Till report for yesterday", 0), ("Card payments of the week", 0),
+			("Invoice: 10 kg of coffee beans", 1), ("Invoice: 40 l of milk", 1), ("Receipt: paper cups and lids", 1),
+			("Pay slip of the barista", 2), ("Holiday pay of the cashier", 2),
+			("Single tax for the quarter", 3), ("Social contribution (ESV)", 3),
+		};
+
+		public AccountantJob(Business business, int seed) : base(business, seed) { }
+
+		protected override void Plan()
+		{
+			Note = Say.It("The books must be in order");
+			Add(StepKind.Do, Spot.Till, Say.It("Take the papers from the till"));
+			var used = new HashSet<int>();
+			for (var i = 1; i <= 3; i++)
+			{
+				int number;
+				do number = Random.Next(Papers.Length); while (!used.Add(number));
+				var paper = Papers[number];
+				var options = new string[Folders.Length];
+				options[0] = Say.It(Folders[paper.Folder]);
+				var next = 1;
+				for (var folder = 0; folder < Folders.Length; folder++)
+					if (folder != paper.Folder) options[next++] = Say.It(Folders[folder]);
+				Ask(Spot.AccountantDesk, Say.It("Sort paper {0} of 3", i), Say.It("Which folder?"), Say.It(paper.Text), null, Item.Papers, options);
+			}
+			var sales = 40 + Random.Next(40);
+			var costs = 20 + Random.Next(18);
+			var profit = (sales - costs) * 100;
+			Ask(Spot.AccountantDesk, Say.It("Work out the profit"), Say.It("Profit"), Say.It("Sales were {0} and all costs {1}. What is the profit?", UiKit.Money(sales * 100), UiKit.Money(costs * 100)), null, Item.Papers, UiKit.Money(profit), UiKit.Money(profit + 1000), UiKit.Money(profit - 200));
+		}
+	}
+
+	/// <summary>Walks around with the phone for a good picture, then writes the post at the desk.</summary>
+	public sealed class MarketingJob : RoleJob
+	{
+		static readonly (Spot Spot, string Text)[] Subjects =
+		{
+			(Spot.Machine, "Photograph the coffee machine"), (Spot.Display, "Photograph the desserts"),
+			(Spot.Sign, "Photograph the sign"), (Spot.Table, "Photograph a table"),
+		};
+
+		static readonly (string Who, string Right, string Wrong1, string Wrong2, string Why)[] Posts =
+		{
+			("students", "Study here: fast Wi-Fi and 10% off before noon.", "Our espresso machine has two boilers.", "We are open. Come.", "Say what these people get from it."),
+			("people on the way to work", "Your coffee is ready in two minutes, from 08:00.", "Stay with us for the whole evening.", "Our chairs are made of oak.", "In the morning people care about time."),
+			("families", "Cocoa and cake on Sunday, and room for a pram.", "Strong espresso for strong nights.", "Quiet zone: no children.", "Show families that they are welcome."),
+			("office teams nearby", "Ten coffees for your meeting: order online by 10:00.", "One coffee, one friend, one evening.", "We like offices.", "Offer something a team needs."),
+		};
+
+		public MarketingJob(Business business, int seed) : base(business, seed) { }
+
+		protected override void Plan()
+		{
+			var subject = Pick(Subjects);
+			var post = Pick(Posts);
+			Note = Say.It("A post for {0}", Say.It(post.Who));
+			Add(StepKind.Photo, subject.Spot, Say.It(subject.Text), Item.Phone, ShopSound.Shutter);
+			Ask(Spot.MarketingDesk, Say.It("Write the text"), Note, Say.It("Which text do you choose?"), Say.It(post.Why), Item.Phone, Say.It(post.Right), Say.It(post.Wrong1), Say.It(post.Wrong2));
+			Add(StepKind.Do, Spot.MarketingDesk, Say.It("Publish the post"), Item.None, ShopSound.Good);
+		}
+	}
+
+	/// <summary>Takes the right product, then goes where the dirt is.</summary>
+	public sealed class CleanerJob : RoleJob
+	{
+		public const int Stains = 8;
+		public const int Tables = 5;
+
+		static readonly (string Question, string Right, string Wrong1, string Wrong2, string Why)[] Products =
+		{
+			("Milk is spilled on the floor. What do you take?", "Warm water and floor cleaner", "Bleach and vinegar together", "A dry napkin", "Bleach and acid make a poisonous gas. Never mix them."),
+			("What do you do before you use a strong product?", "Put on gloves and open a window", "Smell it to be sure", "Mix it with another one", "Protect your skin and breathe fresh air."),
+			("What goes on a table where people eat?", "A clean cloth and a food safe product", "The cloth from the floor", "Glass cleaner, a lot of it", "Cloths for floors and tables are never the same."),
+			("The floor is wet. What do you put there?", "The sign for a wet floor", "A chair", "Nothing, it dries", "Somebody could slip and fall."),
+		};
+
+		public CleanerJob(Business business, int seed) : base(business, seed) { }
+
+		protected override void Plan()
+		{
+			Note = Say.It("Clean is {0}% of the shop now", Math.Round(Business.State.Cleanliness * 100));
+			var product = Pick(Products);
+			Ask(Spot.Cleaning, Say.It("Get ready at the cleaning corner"), Say.It("Safe cleaning"), Say.It(product.Question), Say.It(product.Why), Item.None, Say.It(product.Right), Say.It(product.Wrong1), Say.It(product.Wrong2));
+			var first = Random.Next(Stains);
+			for (var i = 0; i < 3; i++)
+			{
+				var mop = Add(StepKind.Hold, Spot.Stain, Say.It("Mop the floor, {0} of 3", i + 1), Item.Mop, ShopSound.Scrub);
+				mop.Index = (first + i * 3) % Stains;
+				mop.Seconds = 1.6;
+			}
+			var table = Add(StepKind.Hold, Spot.Table, Say.It("Wipe a table"), Item.None, ShopSound.Scrub);
+			table.Index = Random.Next(Tables);
+			table.Seconds = 1.6;
+		}
+	}
+}

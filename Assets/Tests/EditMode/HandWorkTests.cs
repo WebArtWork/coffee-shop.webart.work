@@ -1,0 +1,246 @@
+using System.Linq;
+using Newtonsoft.Json;
+using NUnit.Framework;
+
+namespace WebArtWork.CoffeeShop.Tests
+{
+	/// <summary>The player's own work: the rules of what it brings, and the tasks of every role.</summary>
+	public sealed class HandWorkTests
+	{
+		static Business NewShop(params string[] team)
+		{
+			var business = new Business(new BusinessState());
+			business.BuySoftware(SoftwareIds.Pos);
+			business.UseInterior(InteriorIds.Cozy);
+			business.OpenShop();
+			foreach (var role in team) Assert.IsNull(business.Hire(business.Candidates(role)[0]));
+			return business;
+		}
+
+		/// <summary>Plays tasks without a scene. Every press takes a second of the shop too.</summary>
+		static void Play(RoleJob job, Business business, int tasks, bool well)
+		{
+			for (var i = 0; i < 20000 && job.Done < tasks; i++)
+			{
+				job.Update(0.02);
+				if (i % 50 == 0) business.Advance(1);
+				var step = job.Step;
+				if (step == null) continue;
+				if (job.Asking)
+				{
+					if (step.Kind == StepKind.Ask) job.Answer(well ? step.Question.Right : (step.Question.Right + 1) % step.Question.Options.Length);
+					else
+					{
+						job.Pay(well ? step.Change : step.Change + 1);
+						job.GiveChange();
+					}
+				}
+				else if (job.Running)
+				{
+					if (well ? job.Progress >= (step.From + step.To) / 2 : job.Progress > 0) job.Press(step.Spot);
+				}
+				else if (step.Kind == StepKind.Hold) job.Hold(0.1);
+				else if (step.Kind == StepKind.Recipe) job.Press(step.Recipe.First(p => job.InBowl(p.Spot) < p.Count).Spot);
+				else job.Press(step.Spot, well ? 1 : 0);
+			}
+		}
+
+		[Test]
+		public void EveryRole_HasWorkThatCanBeDoneWellAndBadly()
+		{
+			foreach (var role in Catalog.Roles)
+				for (var seed = 1; seed <= 12; seed++)
+				{
+					var business = NewShop();
+					Assert.IsNull(business.StartShift(role.Id));
+					var good = Jobs.Create(role.Id, business, seed);
+					Play(good, business, 3, true);
+					Assert.AreEqual(3, good.Done, role.Id + ": " + good.Step?.Text + good.Waiting);
+					Assert.Greater(good.AverageQuality, 0.99, role.Id);
+
+					business = NewShop();
+					business.StartShift(role.Id);
+					var bad = Jobs.Create(role.Id, business, seed);
+					Play(bad, business, 3, false);
+					Assert.AreEqual(3, bad.Done, role.Id);
+					Assert.Less(bad.AverageQuality, 0.75, role.Id);
+				}
+		}
+
+		[Test]
+		public void EveryRole_HasItsOwnWay()
+		{
+			var ways = Catalog.Roles.Select(role =>
+			{
+				var business = NewShop();
+				business.StartShift(role.Id);
+				var job = Jobs.Create(role.Id, business, 5);
+				for (var i = 0; i < 2000 && job.Step == null; i++)
+				{
+					business.Advance(1);
+					job.Update(0.02);
+				}
+				return string.Join(",", job.Steps.Select(s => s.Kind + "@" + s.Spot));
+			}).ToList();
+			Assert.AreEqual(Catalog.Roles.Count, ways.Distinct().Count());
+		}
+
+		[Test]
+		public void Questions_HaveOneRightAnswer()
+		{
+			foreach (var role in Catalog.Roles)
+				for (var seed = 1; seed <= 60; seed++)
+				{
+					var business = NewShop();
+					business.StartShift(role.Id);
+					var job = Jobs.Create(role.Id, business, seed);
+					for (var i = 0; i < 2000 && job.Step == null; i++)
+					{
+						business.Advance(1);
+						job.Update(0.02);
+					}
+					foreach (var step in job.Steps)
+					{
+						if (step.Kind == StepKind.Ask) CollectionAssert.AllItemsAreUnique(step.Question.Options, role.Id + ": " + step.Text);
+						if (step.Kind == StepKind.Change) Assert.Greater(step.Change, 0);
+						if (step.Kind == StepKind.Timing) Assert.IsTrue(step.From > 0.05 && step.To < 0.97, role.Id + ": " + step.Text);
+					}
+				}
+		}
+
+		[Test]
+		public void HandMadeOrder_IsPaidOnceAndTheGuestLeavesTheQueue()
+		{
+			var business = NewShop();
+			business.StartShift(RoleIds.Barista);
+			business.WantsOrder = true;
+			while (business.MyOrder == null) business.Advance(1);
+			var state = business.State;
+			var (served, queue, sales, amount) = (state.Total.Served, state.Queue, state.Total.Sales, business.MyOrder.Amount);
+			var result = business.FinishWork(1);
+			Assert.AreEqual(served + 1, state.Total.Served);
+			Assert.AreEqual(queue - 1, state.Queue);
+			Assert.AreEqual(sales + amount + result.Tip, state.Total.Sales, 0.001);
+			Assert.Greater(result.Tip, 0);
+			Assert.IsNull(business.FinishWork(1), "Nobody is served twice");
+		}
+
+		[Test]
+		public void Guests_AreNeverLostFromTheBooks()
+		{
+			var business = NewShop(RoleIds.Barista, RoleIds.Cashier);
+			business.StartShift(RoleIds.Barista);
+			for (var i = 0; i < 3000; i++)
+			{
+				business.WantsOrder = true;
+				business.Advance(1);
+				if (i % 9 == 0) business.FinishWork(0.7);
+				var state = business.State;
+				Assert.AreEqual(state.Total.Arrived, state.Total.Served + state.Total.Lost + state.Queue);
+				Assert.IsTrue(business.MyOrder == null || state.Queue > 0);
+			}
+		}
+
+		[Test]
+		public void GoodWork_IsBetterThanOnlyManaging()
+		{
+			foreach (var role in Catalog.Roles)
+			{
+				// Four busy days with a small team; the player does a task every 25 minutes.
+				double Cash(bool works)
+				{
+					var business = NewShop(RoleIds.Barista, RoleIds.Cashier);
+					business.State.Cash = 100000;
+					business.State.Rating = 3.5;
+					business.State.Cleanliness = 0.6;
+					if (works) business.StartShift(role.Id);
+					for (var i = 0; i < Business.DayTicks * 4; i++)
+					{
+						business.WantsOrder = works;
+						business.Advance(1);
+						if (works && i % 25 == 24) business.FinishWork(1);
+					}
+					return business.State.Cash;
+				}
+				Assert.Greater(Cash(true), Cash(false), role.Id);
+			}
+		}
+
+		[Test]
+		public void PreparedWork_RunsOutTheSameAwayAsWatched()
+		{
+			Business Prepared()
+			{
+				var business = NewShop(RoleIds.Barista);
+				foreach (var role in new[] { RoleIds.Marketing, RoleIds.Purchasing, RoleIds.Accountant, RoleIds.PastryCook })
+				{
+					business.StartShift(role);
+					business.FinishWork(0.77);
+				}
+				business.EndShift();
+				return business;
+			}
+			var away = Prepared();
+			var watched = Prepared();
+			Assert.Greater(away.State.AdMinutes, 0);
+			away.Advance(1700);
+			for (var i = 0; i < 1700; i++) watched.Advance(1);
+			Assert.AreEqual(JsonConvert.SerializeObject(watched.State), JsonConvert.SerializeObject(away.State));
+			Assert.AreEqual(0, away.State.AdMinutes);
+		}
+
+		[Test]
+		public void PreparedWork_HasALimit()
+		{
+			var business = NewShop();
+			business.StartShift(RoleIds.Marketing);
+			for (var i = 0; i < 50; i++) business.FinishWork(1);
+			Assert.AreEqual(Business.MostMinutes, business.State.AdMinutes);
+			business.StartShift(RoleIds.PastryCook);
+			for (var i = 0; i < 50; i++) business.FinishWork(1);
+			Assert.AreEqual(Business.MostDesserts, business.State.FreshDesserts);
+		}
+
+		[Test]
+		public void Night_SendsThePlayersGuestHome()
+		{
+			var business = NewShop();
+			business.StartShift(RoleIds.Barista);
+			var job = Jobs.Create(RoleIds.Barista, business, 3);
+			var steps = false;
+			for (var i = 0; i < Business.OpenTicks; i++)
+			{
+				business.Advance(1);
+				job.Update(0.001);
+				steps |= job.Step != null;
+			}
+			Assert.IsTrue(steps);
+			Assert.IsTrue(business.IsNight);
+			job.Update(0.001);
+			job.Update(0.001);
+			Assert.IsNull(business.MyOrder);
+			Assert.IsNull(job.Step);
+			StringAssert.Contains("Night", job.Waiting);
+		}
+
+		[Test]
+		public void OldSave_LoadsWithoutPreparedWork()
+		{
+			var json = Newtonsoft.Json.Linq.JObject.FromObject(NewShop().State);
+			foreach (var name in new[] { "FreshDesserts", "AdMinutes", "SupplyMinutes", "BookMinutes" }) json.Remove(name);
+			var state = json.ToObject<BusinessState>();
+			Assert.AreEqual(0, state.AdMinutes);
+			Assert.IsTrue(state.Open);
+		}
+
+		[Test]
+		public void ClosedShop_HasNoShift()
+		{
+			var business = NewShop();
+			business.StartShift(RoleIds.Cleaner);
+			business.CloseShop();
+			Assert.IsNull(business.ShiftRole);
+			Assert.IsNotNull(business.StartShift(RoleIds.Cleaner));
+		}
+	}
+}

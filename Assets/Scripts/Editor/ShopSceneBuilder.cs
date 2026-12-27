@@ -16,7 +16,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 	/// Builds <c>Assets/Scenes/Main.unity</c> from scratch: the street, the shop in every interior, the people prefab, the
 	/// camera, the light and the game objects. Menu: Coffee Shop > Build Scene. Do not edit the scene by hand.
 	/// </summary>
-	public static class ShopSceneBuilder
+	public static partial class ShopSceneBuilder
 	{
 		public const string ScenePath = "Assets/Scenes/Main.unity";
 		public const string Version = "0.1.0";
@@ -63,6 +63,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			screens.Game = game;
 			screens.Lens = lens;
 			screens.Overhead = lens.GetComponent<OverheadCamera>();
+			game.Play = BuildPlay(root, game, lens);
 
 			foreach (var layout in layouts) layout.gameObject.SetActive(layout.InteriorId == "");
 			EditorSceneManager.SaveScene(scene, ScenePath);
@@ -152,7 +153,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 		}
 
 		static void Sign(Transform parent, string text, Vector3 position, float size, Color colour) =>
-			GrayboxBuilder.Text(parent, "Sign", text, position, Quaternion.identity, size, colour, ShapeKit.Folder + "/Materials");
+			GrayboxBuilder.Text(parent, "Sign", text, position, Quaternion.identity, size, colour, ShapeKit.Folder + "/Materials").gameObject.AddComponent<SignText>().English = text;
 
 		// ---- The shop ----
 
@@ -177,6 +178,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			layout.Lamps = Lamps(shop, look);
 			layout.Desks = Desks(shop, look);
 			Decorate(shop, look);
+			WorkPlaces(shop, look, layout);
 			return layout;
 		}
 

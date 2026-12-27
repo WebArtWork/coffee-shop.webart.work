@@ -33,6 +33,7 @@ namespace WebArtWork.CoffeeShop
 			if (place != GameScreens.Place.Menu) _sureToStartOver = false;
 			switch (place)
 			{
+				case GameScreens.Place.Work: return Work(panel);
 				case GameScreens.Place.Shop: return Shop(panel);
 				case GameScreens.Place.Team: return Team(panel, rebuild);
 				case GameScreens.Place.Software: return Software(panel);
@@ -46,6 +47,28 @@ namespace WebArtWork.CoffeeShop
 		{
 			_kit.Text(panel, title, Left, 18, 640, 48, 38, Palette.Brand, TextAnchor.MiddleLeft, true, false);
 			_kit.Text(panel, text, Left, 66, 660, 34, 23, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+		}
+
+		// ---- Work ----
+
+		Action Work(RectTransform panel)
+		{
+			Title(panel, "Work in the shop yourself", "Choose a role and step behind the counter.");
+			var live = new List<Action>();
+			for (var i = 0; i < Catalog.Roles.Count; i++)
+			{
+				var role = Catalog.Roles[i];
+				var card = _kit.Card("Work", panel, Left, 112 + i * 83, Inner, 76, Palette.Oat);
+				_kit.Text(card, role.Name, 20, 6, 500, 32, 26, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+				_kit.Text(card, Jobs.About(role.Id), 20, 38, 530, 32, 21, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+				var button = _kit.Button(card, "Play", Inner - 166, 11, 154, 54, UiKit.Look.Primary, () => _game.StartShift(role.Id), 26);
+				button.name = "Play " + role.Id;
+				live.Add(() => UiKit.SetState(button, Business.WhyNotWork(role.Id) == null, UiKit.Look.Primary, Business.WhyNotWork(role.Id) == null ? "Play" : "Closed"));
+			}
+			return () =>
+			{
+				foreach (var action in live) action();
+			};
 		}
 
 		// ---- Shop ----
@@ -90,11 +113,11 @@ namespace WebArtWork.CoffeeShop
 			{
 				if (state.Open) UiKit.SetState(open, true, UiKit.Look.Danger, "Close the shop");
 				else UiKit.SetState(open, Business.CanOpen, UiKit.Look.Primary, Business.CanOpen ? "Open the shop" : Business.CurrentInterior == null ? "Choose an interior first" : "Buy the till system first");
-				UiBuilder.SetText(want, "about " + UiKit.Whole(Business.CustomersPerDay));
-				UiBuilder.SetText(can, "about " + UiKit.Whole(Business.ServedPerHour));
+				UiBuilder.SetText(want, Say.It("about {0}", UiKit.Whole(Business.CustomersPerDay)));
+				UiBuilder.SetText(can, Say.It("about {0}", UiKit.Whole(Business.ServedPerHour)));
 				UiBuilder.SetText(wages, UiKit.Money(Business.WagesPerDay));
 				UiBuilder.SetText(fixedCosts, UiKit.Money(Business.FixedCostsPerDay));
-				UiBuilder.SetText(advice, Advice(Business));
+				UiBuilder.SetText(advice, Say.It(Advice(Business)));
 			};
 		}
 
@@ -128,9 +151,9 @@ namespace WebArtWork.CoffeeShop
 			if (business.Count(RoleIds.PastryCook) == 0 && state.Cash > 15000 && business.CustomersPerDay > 110) return "Many guests, no cakes of your own. A pastry cook would pay off.";
 			if (business.Count(RoleIds.Marketing) == 0 && state.Cash > 15000) return "The team has time for more guests. A marketing specialist would bring them.";
 			foreach (var software in Catalog.SoftwareList)
-				if (business.WhyNotBuySoftware(software.Id) == null && state.Cash > software.Price * 2.5) return "You can afford more software. Have a look at: " + software.Name + ".";
+				if (business.WhyNotBuySoftware(software.Id) == null && state.Cash > software.Price * 2.5) return Say.It("You can afford more software. Have a look at: {0}.", Say.It(software.Name));
 			foreach (var interior in Catalog.Interiors)
-				if (!state.OwnedInteriors.Contains(interior.Id) && state.Cash > interior.Price * 1.3 && interior.Appeal > business.CurrentInterior.Appeal) return "Time for a nicer place? " + interior.Name + " has " + interior.Seats + " seats.";
+				if (!state.OwnedInteriors.Contains(interior.Id) && state.Cash > interior.Price * 1.3 && interior.Appeal > business.CurrentInterior.Appeal) return Say.It("Time for a nicer place? {0} has {1} seats.", Say.It(interior.Name), interior.Seats);
 			return "Everything runs well. Save up for the next step.";
 		}
 
@@ -142,7 +165,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < Catalog.Roles.Count; i++)
 			{
 				var role = Catalog.Roles[i];
-				var button = _kit.Button(panel, role.Name + "\n" + Business.Count(role.Id) + " of " + role.Limit, Left, 116 + i * 82, 236, 74, role.Id == _role ? UiKit.Look.Primary : UiKit.Look.Quiet, () =>
+				var button = _kit.Button(panel, Say.It(role.Name) + "\n" + Say.It("{0} of {1}", Business.Count(role.Id), role.Limit), Left, 116 + i * 82, 236, 74, role.Id == _role ? UiKit.Look.Primary : UiKit.Look.Quiet, () =>
 				{
 					_role = role.Id;
 					rebuild();
@@ -153,10 +176,12 @@ namespace WebArtWork.CoffeeShop
 			var chosen = Catalog.Role(_role);
 			const float x = Left + 260f;
 			const float width = Inner - 260f;
-			_kit.Text(panel, chosen.Name, x, 112, width, 42, 32, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			var play = _kit.Button(panel, "Play", x + width - 128, 110, 128, 46, UiKit.Look.Accent, () => _game.StartShift(chosen.Id), 24);
+			play.name = "Play as " + chosen.Id;
+			_kit.Text(panel, chosen.Name, x, 112, width - 140, 42, 32, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			_kit.Text(panel, chosen.Duty, x, 156, width, 62, 23, Palette.Ink, TextAnchor.UpperLeft);
 			_kit.Text(panel, chosen.Effect, x, 222, width, 60, 23, Palette.Good, TextAnchor.UpperLeft, true);
-			_kit.Text(panel, "Learns: " + chosen.Subjects, x, 282, width, 32, 20, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			_kit.Text(panel, Say.It("Learns: {0}", Say.It(chosen.Subjects)), x, 282, width, 32, 20, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 
 			var y = 324f;
 			var hired = Business.State.Team.FindAll(e => e.RoleId == _role);
@@ -174,6 +199,7 @@ namespace WebArtWork.CoffeeShop
 			}
 
 			var live = new List<Action>();
+			live.Add(() => UiKit.SetState(play, Business.WhyNotWork(chosen.Id) == null, UiKit.Look.Accent, "Play"));
 			if (hired.Count < chosen.Limit)
 			{
 				_kit.Text(panel, "Looking for a job today", x, y, width, 34, 23, Palette.Brand, TextAnchor.MiddleLeft, true, false);
@@ -200,8 +226,8 @@ namespace WebArtWork.CoffeeShop
 		{
 			var card = _kit.Card("Person", panel, x, y, width, height, Palette.Oat);
 			_kit.Text(card, person.Name, 18, height / 2 - 28, 180, 30, 24, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(card, UiKit.Money(person.DayWage) + " a day", 18, height / 2 - 1, 180, 28, 20, Palette.Muted, TextAnchor.MiddleLeft, false, false);
-			_kit.Text(card, "Skill " + Math.Round(person.Skill * 100) + "%", 190, 0, 130, height, 23, person.Skill >= 1.05 ? Palette.Good : person.Skill < 0.9 ? Palette.Danger : Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(card, Say.It("{0} a day", UiKit.Money(person.DayWage)), 18, height / 2 - 1, 180, 28, 20, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			_kit.Text(card, Say.It("Skill {0}%", Math.Round(person.Skill * 100)), 190, height / 2 - 17, 144, 34, 23, person.Skill >= 1.05 ? Palette.Good : person.Skill < 0.9 ? Palette.Danger : Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			return card;
 		}
 
@@ -216,7 +242,7 @@ namespace WebArtWork.CoffeeShop
 				var software = Catalog.SoftwareList[i];
 				var card = _kit.Card("Software " + software.Id, panel, Left, 112 + i * 111, Inner, 103, Palette.Oat);
 				_kit.Text(card, software.Name, 22, 6, 300, 34, 26, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-				_kit.Text(card, UiKit.Money(software.DayFee) + " a day", 330, 6, 180, 34, 21, Palette.Muted, TextAnchor.MiddleRight, false, false);
+				_kit.Text(card, Say.It("{0} a day", UiKit.Money(software.DayFee)), 330, 6, 180, 34, 21, Palette.Muted, TextAnchor.MiddleRight, false, false);
 				_kit.Text(card, software.Does, 22, 38, 520, 30, 20, Palette.Ink, TextAnchor.MiddleLeft, false, false);
 				_kit.Text(card, software.Effect, 22, 66, 520, 30, 21, Palette.Good, TextAnchor.MiddleLeft, true, false);
 				var owned = Business.HasSoftware(software.Id);
@@ -257,7 +283,7 @@ namespace WebArtWork.CoffeeShop
 				_kit.Text(card, interior.Name, 146, 16, 380, 44, 32, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 				_kit.Text(card, interior.Look, 146, 62, 380, 66, 23, Palette.Ink, TextAnchor.UpperLeft);
 				var appeal = Math.Round((interior.Appeal - 1) * 100);
-				_kit.Text(card, interior.Seats + " seats, " + (appeal > 0 ? appeal + "% more guests" : "a good start"), 146, 140, 380, 40, 24, Palette.Good, TextAnchor.MiddleLeft, true, false);
+				_kit.Text(card, appeal > 0 ? Say.It("{0} seats, {1}% more guests", interior.Seats, appeal) : Say.It("{0} seats, a good start", interior.Seats), 146, 140, 380, 40, 24, Palette.Good, TextAnchor.MiddleLeft, true, false);
 				var button = _kit.Button(card, "", Inner - 198, 66, 176, 74, UiKit.Look.Primary, () => _game.UseInterior(interior.Id), 26);
 				button.name = "Use " + interior.Id;
 				live.Add(() =>
@@ -336,7 +362,7 @@ namespace WebArtWork.CoffeeShop
 			var first = Math.Max(0, days.Count - most);
 			if (days.Count == 0)
 			{
-				note.text = "The first bar appears when the first day ends.";
+				note.text = Say.It("The first bar appears when the first day ends.");
 				return;
 			}
 			double top = 1, bottom = 0;
@@ -345,7 +371,7 @@ namespace WebArtWork.CoffeeShop
 				top = Math.Max(top, days[i].Profit);
 				bottom = Math.Min(bottom, days[i].Profit);
 			}
-			note.text = "Best day " + UiKit.Money(top);
+			note.text = Say.It("Best day {0}", UiKit.Money(top));
 			var scale = (height - edge * 2) / (top - bottom);
 			var zero = edge + (float)(top * scale);
 			var step = (Inner - edge * 2) / most;
@@ -362,14 +388,15 @@ namespace WebArtWork.CoffeeShop
 
 		Action Menu(RectTransform panel, Action rebuild)
 		{
-			Title(panel, "Menu", "Coffee Shop Business Simulator " + Application.version);
-			_kit.Button(panel, _game.Sounds.Muted ? "Sound: off" : "Sound: on", Left, 124, Inner, 72, UiKit.Look.Quiet, () =>
+			Title(panel, "Menu", Say.It("Coffee Shop Business Simulator {0}", Application.version));
+			_kit.Button(panel, "Language / Мова: English", Left, 124, Inner, 72, UiKit.Look.Quiet, () => _game.ChooseLanguage(Say.Language == Language.English ? Language.Ukrainian : Language.English));
+			_kit.Button(panel, _game.Sounds.Muted ? "Sound: off" : "Sound: on", Left, 210, Inner, 72, UiKit.Look.Quiet, () =>
 			{
 				_game.Sounds.Mute(!_game.Sounds.Muted);
 				rebuild();
 			});
-			_kit.Button(panel, "Website", Left, 210, Inner, 72, UiKit.Look.Quiet, () => Application.OpenURL(CoffeeShopGame.Website));
-			var update = _kit.Button(panel, "", Left, 296, Inner, 72, UiKit.Look.Quiet, () =>
+			_kit.Button(panel, "Website", Left, 296, Inner, 72, UiKit.Look.Quiet, () => Application.OpenURL(CoffeeShopGame.Website));
+			var update = _kit.Button(panel, "", Left, 382, Inner, 72, UiKit.Look.Quiet, () =>
 			{
 				if (_game.Updater.Available)
 				{
@@ -378,7 +405,7 @@ namespace WebArtWork.CoffeeShop
 				}
 				else _game.Updater.Check();
 			});
-			_kit.Button(panel, _sureToStartOver ? "Yes, delete my business and start over" : "Start over", Left, 382, Inner, 72, _sureToStartOver ? UiKit.Look.Danger : UiKit.Look.Quiet, () =>
+			_kit.Button(panel, _sureToStartOver ? "Yes, delete my business and start over" : "Start over", Left, 468, Inner, 72, _sureToStartOver ? UiKit.Look.Danger : UiKit.Look.Quiet, () =>
 			{
 				if (_sureToStartOver)
 				{
@@ -389,12 +416,12 @@ namespace WebArtWork.CoffeeShop
 				_sureToStartOver = true;
 				rebuild();
 			});
-			if (!Application.isMobilePlatform) _kit.Button(panel, "Save and quit", Left, 468, Inner, 72, UiKit.Look.Primary, () =>
+			if (!Application.isMobilePlatform) _kit.Button(panel, "Save and quit", Left, 554, Inner, 72, UiKit.Look.Primary, () =>
 			{
 				_game.Save();
 				UiShapes.Quit();
 			});
-			_kit.Text(panel, "Move: W A S D, or drag. Zoom: mouse wheel, or pinch.\nThe business keeps running while the game is closed.\nRoles come from EduDB: edudb.webart.work", Left, 570, Inner, 120, 23, Palette.Muted, TextAnchor.UpperLeft);
+			_kit.Text(panel, "Move: W A S D, or drag. Zoom: mouse wheel, or pinch.\nThe business keeps running while the game is closed.\nRoles come from EduDB: edudb.webart.work", Left, 650, Inner, 120, 23, Palette.Muted, TextAnchor.UpperLeft);
 			return () => UiKit.SetState(update, _game.Updater.State != UpdateState.Checking && _game.Updater.State != UpdateState.Downloading, _game.Updater.Available ? UiKit.Look.Accent : UiKit.Look.Quiet, UpdateText(_game.Updater));
 		}
 
@@ -403,8 +430,8 @@ namespace WebArtWork.CoffeeShop
 			switch (updater.State)
 			{
 				case UpdateState.Checking: return "Looking for updates";
-				case UpdateState.Available: return "Update to " + updater.Latest.tag_name;
-				case UpdateState.Downloading: return "Downloading " + Mathf.RoundToInt(updater.Progress * 100f) + "%";
+				case UpdateState.Available: return Say.It("Update to {0}", updater.Latest.tag_name);
+				case UpdateState.Downloading: return Say.It("Downloading {0}%", Mathf.RoundToInt(updater.Progress * 100f));
 				case UpdateState.Installing: return "Installing";
 				case UpdateState.UpToDate: return "You have the newest version";
 				case UpdateState.Failed: return "Could not check for updates: try again";

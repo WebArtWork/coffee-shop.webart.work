@@ -4,6 +4,9 @@
 	"references": [
 		"WebArtWork.CoffeeShop",
 		"ITKamianets.Engine.TopDown",
+		"ITKamianets.Engine.Character",
+		"ITKamianets.Engine.CharacterView.Camera",
+		"ITKamianets.Engine.CharacterView.Controls",
 		"ITKamianets.Engine.Synth",
 		"ITKamianets.Engine.Update",
 		"ITKamianets.Engine.Graybox",

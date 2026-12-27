@@ -27,7 +27,7 @@ namespace WebArtWork.CoffeeShop
 	/// result never depends on how the time was cut into pieces: a night away gives exactly what the same night with the
 	/// game open gives. Nothing here is random; what looks random is worked out from the customer and day numbers.
 	/// </summary>
-	public sealed class Business
+	public sealed partial class Business
 	{
 		public const int OpeningHour = 8;
 		public const int OpenHours = 12;
@@ -136,6 +136,7 @@ namespace WebArtWork.CoffeeShop
 				customers *= 1 + 0.35 * Skill(RoleIds.Marketing);
 				if (HasSoftware(SoftwareIds.Loyalty)) customers *= 1.10;
 				if (HasSoftware(SoftwareIds.OnlineOrders)) customers *= 1.15;
+				if (State.AdMinutes > 0) customers *= AdsFactor;
 				return customers;
 			}
 		}
@@ -161,6 +162,9 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		public double FixedCostsPerDay => Catalog.DayRent + WagesPerDay + SoftwarePerDay;
+
+		/// <summary>Why the shop closed by itself; {0} is the day.</summary>
+		public const string OutOfMoney = "The shop ran out of money on day {0} and closed. Cut the costs and open again: working alone always pays the rent.";
 
 		// ---- The player's decisions. Each returns null when done, or why it cannot be done. ----
 
@@ -307,6 +311,7 @@ namespace WebArtWork.CoffeeShop
 			State.Open = false;
 			State.Queue = 0;
 			State.SeatsBusy = 0;
+			EndShift();
 		}
 
 		// ---- Time ----
@@ -371,13 +376,15 @@ namespace WebArtWork.CoffeeShop
 				}
 			}
 
+			TakeOrder();
+
 			// Work does not pile up while nobody waits: at most one order can be ready in advance.
-			s.ServicePart = s.Queue > 0 ? s.ServicePart + _servicePerTick : Math.Min(1, s.ServicePart + _servicePerTick);
-			while (s.ServicePart >= 1 && s.Queue > 0)
+			s.ServicePart = TeamServes ? s.ServicePart + _servicePerTick : Math.Min(1, s.ServicePart + _servicePerTick);
+			while (s.ServicePart >= 1 && TeamServes)
 			{
 				s.ServicePart -= 1;
 				s.Queue--;
-				var sale = Sell();
+				var sale = Complete(NextOrder());
 				listener?.CustomerServed(sale);
 			}
 
@@ -391,6 +398,7 @@ namespace WebArtWork.CoffeeShop
 				}
 			}
 
+			UseMinutes();
 			s.Tick++;
 			if ((tick + 1) % HourTicks == 0) EndHour();
 			if (tick + 1 == OpenTicks) EndDay(listener);
@@ -424,8 +432,10 @@ namespace WebArtWork.CoffeeShop
 			// Some milk is always spilled and some cakes always expire: 15% on top, less with somebody watching.
 			_ingredientFactor = 1.15 * (1 - 0.15 * Math.Min(1.25, Skill(RoleIds.Purchasing)));
 			if (HasSoftware(SoftwareIds.Stock)) _ingredientFactor *= 0.93;
+			if (s.SupplyMinutes > 0) _ingredientFactor *= SuppliesFactor;
 
 			var fines = (Count(RoleIds.Accountant) > 0 ? 0 : 0.025) + (HasSoftware(SoftwareIds.Accounting) ? 0 : 0.015);
+			if (s.BookMinutes > 0) fines *= BooksFactor;
 			_taxRate = SalesTax + fines;
 
 			var cook = Skill(RoleIds.PastryCook);
@@ -435,17 +445,40 @@ namespace WebArtWork.CoffeeShop
 			_ratesReady = true;
 		}
 
-		Sale Sell()
+		/// <summary>What the next guest wants. Worked out from the guest's number, so it is the same however time was cut.</summary>
+		Order NextOrder()
 		{
 			var s = State;
+			if (!_ratesReady) WorkOutRates(TickOfDay / HourTicks);
 			var luck = Mix((ulong)(++s.CustomerNumber) * 2654435761);
 			var drink = Catalog.Drinks[(int)(luck % (ulong)Catalog.Drinks.Count)];
 			var stays = s.SeatsBusy < _seats && Unit(Mix(luck + 1)) < 0.65;
-			var dessert = Unit(Mix(luck + 2)) < (stays ? 0.30 : 0.12) * _dessertFactor;
+			var chance = (stays ? 0.30 : 0.12) * _dessertFactor * (s.FreshDesserts > 0 ? FreshDessertsFactor : 1);
+			var dessert = Unit(Mix(luck + 2)) < chance;
+			return new Order
+			{
+				Drink = drink,
+				Dessert = dessert,
+				WantsToStay = stays,
+				Amount = Math.Round((drink.Price + (dessert ? Catalog.DessertPrice : 0)) * Catalog.PriceFactors[s.PriceLevel]),
+			};
+		}
+
+		Sale Complete(Order order)
+		{
+			var s = State;
+			if (!_ratesReady) WorkOutRates(TickOfDay / HourTicks);
+			var stays = order.WantsToStay && s.SeatsBusy < _seats;
 			if (stays) s.SeatsBusy++;
 
-			var amount = Math.Round((drink.Price + (dessert ? Catalog.DessertPrice : 0)) * Catalog.PriceFactors[s.PriceLevel]);
-			var ingredients = (drink.Cost + (dessert ? _dessertCost : 0)) * _ingredientFactor;
+			var dessertCost = _dessertCost;
+			if (order.Dessert && s.FreshDesserts > 0)
+			{
+				s.FreshDesserts--;
+				dessertCost = Catalog.DessertHomeCost;
+			}
+			var amount = order.Amount;
+			var ingredients = (order.Drink.Cost + (order.Dessert ? dessertCost : 0)) * _ingredientFactor;
 
 			s.Cash += amount;
 			s.Today.Sales += amount;
@@ -455,7 +488,7 @@ namespace WebArtWork.CoffeeShop
 			s.Today.Served++;
 			s.Total.Served++;
 			s.HourServed++;
-			return new Sale { Drink = drink.Name, Dessert = dessert, StaysInside = stays, Amount = amount };
+			return new Sale { Drink = order.Drink.Name, Dessert = order.Dessert, StaysInside = stays, Amount = amount };
 		}
 
 		void EndHour()
@@ -484,6 +517,7 @@ namespace WebArtWork.CoffeeShop
 			Lose(s.Queue);
 			s.HourLost = 0;
 			s.Queue = 0;
+			MyOrder = null;
 			s.SeatsBusy = 0;
 			s.ArrivalPart = s.ServicePart = s.LeavePart = 0;
 			s.Cleanliness = Math.Min(1, s.Cleanliness + 0.10);
@@ -498,7 +532,7 @@ namespace WebArtWork.CoffeeShop
 			if (s.Cash < Overdraft && day.Profit < 0)
 			{
 				s.Open = false;
-				s.ClosedReason = "The shop ran out of money on day " + day.Day + " and closed. Cut the costs and open again: working alone always pays the rent.";
+				s.ClosedReason = string.Format(OutOfMoney, day.Day);
 				listener?.ShopClosed(s.ClosedReason);
 			}
 		}

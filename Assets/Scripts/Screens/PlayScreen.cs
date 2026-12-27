@@ -1,0 +1,393 @@
+using System.Collections.Generic;
+using ITKamianets.Engine.Input;
+using ITKamianets.Engine.UI;
+using UnityEngine;
+using UnityEngine.InputSystem.OnScreen;
+using UnityEngine.UI;
+
+namespace WebArtWork.CoffeeShop
+{
+	/// <summary>What is on the screen during a shift: the steps, what a press does, the needle, questions, and sticks on a touch screen.</summary>
+	public sealed class PlayScreen
+	{
+		const float WordSeconds = 1.8f;
+
+		readonly UiKit _kit;
+		readonly CoffeeShopGame _game;
+		readonly Camera _lens;
+		readonly RectTransform _root, _safe;
+		readonly List<(RectTransform Card, Text Name)> _markers = new List<(RectTransform, Text)>();
+
+		RectTransform _steps, _question, _needleBar, _needle, _green;
+		Text _prompt, _word, _paid;
+		RectTransform _promptCard;
+		Image _flash;
+		GameObject _touch;
+		object _drawnStep, _askedStep;
+		string _drawnWaiting;
+		bool _wasPaused;
+		float _wordBorn = -10f;
+
+		RolePlay Play => _game.Play;
+		RoleJob Job => Play.Job;
+
+		public PlayScreen(UiKit kit, CoffeeShopGame game, Camera lens, Transform canvas, Transform safe)
+		{
+			_kit = kit;
+			_game = game;
+			_lens = lens;
+			_root = Layer("PlayScreen", canvas);
+			_root.SetSiblingIndex(safe.GetSiblingIndex());
+			_safe = Layer("PlaySafe", safe);
+
+			_flash = UiBuilder.Box("Flash", _root, Vector2.zero, Vector2.one, Color.clear).GetComponent<Image>();
+			_flash.raycastTarget = false;
+			var dot = UiBuilder.Box("Crosshair", _root, Vector2.one * 0.5f, Vector2.one * 0.5f, new Color(1f, 1f, 1f, 0.9f));
+			dot.GetComponent<Image>().sprite = UiShapes.Circle(true);
+			dot.GetComponent<Image>().raycastTarget = false;
+			Centre((RectTransform)dot.transform, 0f, 0f, 12f, 12f);
+
+			_promptCard = Centre(_kit.Card("Prompt", _root, 0, 0, 640, 64, Palette.BrandDark), 0f, -190f, 640f, 64f);
+			_promptCard.GetComponent<Image>().raycastTarget = false;
+			_prompt = _kit.Text(_promptCard, "", 16, 0, 608, 64, 28, Palette.Cream, TextAnchor.MiddleCenter, true, false);
+			_word = Outlined(_kit.Text(_root, "", 0, 0, 900, 90, 34, Palette.Cream, TextAnchor.MiddleCenter, true));
+			Centre(_word.rectTransform, 0f, 150f, 900f, 90f);
+
+			_needleBar = Centre(_kit.Card("Needle", _root, 0, 0, 560, 44, Palette.Cream), 0f, -110f, 560f, 44f);
+			_green = _kit.Card("Green", _needleBar, 0, 6, 10, 32, Palette.Good, 0.4f);
+			_needle = _kit.Card("Mark", _needleBar, 0, -6, 10, 56, Palette.Terracotta, 0.2f);
+
+			game.Play.Started += Open;
+			game.Play.Ended += summary => Close();
+			game.Play.TaskFinished += result => Tell(Result(result), true);
+			Close();
+		}
+
+		static RectTransform Layer(string name, Transform parent)
+		{
+			var layer = new GameObject(name, typeof(RectTransform));
+			layer.transform.SetParent(parent, false);
+			var rect = (RectTransform)layer.transform;
+			rect.anchorMin = Vector2.zero;
+			rect.anchorMax = Vector2.one;
+			rect.offsetMin = rect.offsetMax = Vector2.zero;
+			return rect;
+		}
+
+		static RectTransform Centre(RectTransform rect, float x, float y, float width, float height)
+		{
+			rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * 0.5f;
+			rect.anchoredPosition = new Vector2(x, y);
+			rect.sizeDelta = new Vector2(width, height);
+			return rect;
+		}
+
+		static Text Outlined(Text text)
+		{
+			var outline = text.gameObject.AddComponent<Outline>();
+			outline.effectColor = new Color(Palette.Ink.r, Palette.Ink.g, Palette.Ink.b, 0.85f);
+			outline.effectDistance = new Vector2(2f, -2f);
+			return text;
+		}
+
+		void Open()
+		{
+			_root.gameObject.SetActive(true);
+			_safe.gameObject.SetActive(true);
+			_word.text = "";
+			_drawnStep = _askedStep = null;
+			_drawnWaiting = null;
+			Job.Marked += (quality, word) => Tell(Say.It(word), quality >= 0.6);
+			Job.StepDone += step =>
+			{
+				if (step.Kind == StepKind.Photo) _flash.color = Color.white;
+			};
+			if (CameraPad.IsTouch) BuildTouch();
+			var leave = _kit.Button(_safe, "Finish the shift", 0, 0, 280, 64, UiKit.Look.Quiet, _game.EndShift, 25);
+			var rect = (RectTransform)leave.transform;
+			rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+			rect.anchoredPosition = new Vector2(-24f, -148f);
+			DrawSteps();
+		}
+
+		void Close()
+		{
+			_root.gameObject.SetActive(false);
+			_safe.gameObject.SetActive(false);
+			for (var i = _safe.childCount - 1; i >= 0; i--) Object.Destroy(_safe.GetChild(i).gameObject);
+			_steps = null;
+			CloseQuestion();
+			if (_touch != null) Object.Destroy(_touch);
+			_touch = null;
+		}
+
+		// ---- Touch ----
+
+		void BuildTouch()
+		{
+			// Dragging anywhere else looks around; the stick and the button lie above it.
+			_touch = UiBuilder.Box("LookArea", _root, Vector2.zero, Vector2.one, Color.clear);
+			_touch.transform.SetAsFirstSibling();
+			_touch.AddComponent<TouchLookArea>();
+
+			var pad = Corner(_kit.Card("StickPad", _safe, 0, 0, 240, 240, new Color(1f, 1f, 1f, 0.35f)), Vector2.zero, 48f, 48f, 240f);
+			pad.GetComponent<Image>().sprite = UiShapes.Circle(true);
+			var knob = Centre(_kit.Card("Stick", pad, 0, 0, 110, 110, Palette.Cream), 0f, 0f, 110f, 110f);
+			knob.GetComponent<Image>().sprite = UiShapes.Circle(true);
+			On<OnScreenStick>(knob.gameObject, EngineTouchControls.Move).movementRange = 80f;
+
+			var act = Corner(_kit.Card("Act", _safe, 0, 0, 190, 190, Palette.Amber), Vector2.right, -64f, 72f, 190f);
+			act.GetComponent<Image>().sprite = UiShapes.Circle(true);
+			_kit.Text(act, "Do it", 20, 0, 150, 190, 34, Palette.Ink, TextAnchor.MiddleCenter, true, false);
+			On<OnScreenButton>(act.gameObject, EngineTouchControls.Interact);
+		}
+
+		/// <summary>The control has to know its path before it is switched on.</summary>
+		static T On<T>(GameObject target, string control) where T : OnScreenControl
+		{
+			target.SetActive(false);
+			var part = target.AddComponent<T>();
+			part.controlPath = EngineTouchControls.Path(control);
+			target.SetActive(true);
+			return part;
+		}
+
+		static RectTransform Corner(RectTransform rect, Vector2 corner, float x, float y, float size)
+		{
+			rect.anchorMin = rect.anchorMax = rect.pivot = corner;
+			rect.anchoredPosition = new Vector2(x, y);
+			rect.sizeDelta = Vector2.one * size;
+			return rect;
+		}
+
+		// ---- The list of steps ----
+
+		void DrawSteps()
+		{
+			if (_steps != null) Object.Destroy(_steps.gameObject);
+			_drawnStep = Job.Step;
+			_drawnWaiting = Job.Waiting;
+			var steps = Job.Steps;
+			_steps = _kit.Card("Steps", _safe, 24, 148, 440, steps.Count == 0 ? 170 : 150 + steps.Count * 42, Palette.Cream);
+			_kit.Text(_steps, Catalog.Role(Play.RoleId).Name, 26, 12, 390, 42, 30, Palette.Brand, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(_steps, steps.Count == 0 ? Job.Waiting : Job.Note, 26, 56, 390, 76, 24, Palette.Ink, TextAnchor.UpperLeft, steps.Count > 0);
+			for (var i = 0; i < steps.Count; i++)
+			{
+				var y = 136 + i * 42;
+				var done = i < Job.At;
+				var now = i == Job.At;
+				var dot = UiBuilder.Box("Dot", _steps, Vector2.up, Vector2.up, done ? Palette.Good : now ? Palette.Amber : Palette.Disabled);
+				dot.GetComponent<Image>().sprite = UiShapes.Circle(done || now);
+				UiKit.Place(dot, 28, y + 9, 20, 20);
+				_kit.Text(_steps, steps[i].Text, 60, y, 360, 38, 23, now ? Palette.Ink : Palette.Muted, TextAnchor.MiddleLeft, now, false);
+			}
+		}
+
+		// ---- Questions, change and the pause ----
+
+		RectTransform Dialog(string title, string text, float height)
+		{
+			CloseQuestion();
+			_question = Centre(_kit.Card("Question", _safe, 0, 0, 820, height, Palette.Cream), 0f, -40f, 820f, height);
+			_kit.Text(_question, title, 44, 24, 732, 52, 36, Palette.Brand, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(_question, text, 44, 84, 732, 110, 28, Palette.Ink, TextAnchor.UpperLeft);
+			return _question;
+		}
+
+		void CloseQuestion()
+		{
+			if (_question != null) Object.Destroy(_question.gameObject);
+			_question = null;
+			_paid = null;
+		}
+
+		void OpenQuestion(JobStep step)
+		{
+			var question = step.Question;
+			if (step.Kind == StepKind.Change)
+			{
+				var card = Dialog(question.Title, question.Text, 560);
+				_paid = _kit.Text(card, "", 44, 190, 732, 60, 40, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+				for (var i = 0; i < CashierJob.Money.Length; i++)
+				{
+					var money = CashierJob.Money[i];
+					_kit.Button(card, UiKit.Money(money), 44 + i % 4 * 186, 262 + i / 4 * 84, 174, 72, money > 10 ? UiKit.Look.Quiet : UiKit.Look.Accent, () => Job.Pay(money), 30).name = "Money " + money;
+				}
+				_kit.Button(card, "Start again", 44, 446, 300, 76, UiKit.Look.Quiet, () => Job.Pay(0), 28);
+				_kit.Button(card, "Give the change", 360, 446, 416, 76, UiKit.Look.Primary, () => Job.GiveChange(), 30);
+			}
+			else
+			{
+				var card = Dialog(question.Title, question.Text, 226 + question.Options.Length * 86);
+				for (var i = 0; i < question.Options.Length; i++)
+				{
+					var option = i;
+					_kit.Button(card, question.Options[i], 44, 202 + i * 86, 732, 74, UiKit.Look.Quiet, () => Job.Answer(option), 27).name = "Answer " + i;
+				}
+			}
+			SelectForGamepad();
+		}
+
+		void OpenPause()
+		{
+			var card = Dialog(Say.It("Take a break?"), Say.It("The shop keeps working. What you have done so far stays."), 420);
+			_kit.Button(card, "Keep working", 44, 206, 732, 76, UiKit.Look.Primary, () => Play.Paused = false, 30);
+			_kit.Button(card, "Finish the shift", 44, 296, 732, 76, UiKit.Look.Quiet, _game.EndShift, 30);
+			SelectForGamepad();
+		}
+
+		void SelectForGamepad()
+		{
+			if (EngineInput.Default.Scheme == InputScheme.Gamepad) UiBuilder.Select(_question.gameObject);
+		}
+
+		// ---- Words ----
+
+		void Tell(string text, bool good)
+		{
+			if (string.IsNullOrEmpty(text)) return;
+			_word.text = text;
+			_word.color = good ? Palette.Cream : Palette.Amber;
+			_wordBorn = Time.unscaledTime;
+		}
+
+		public static string Result(WorkResult result)
+		{
+			if (result.Sale != null) return result.Tip > 0 ? Say.It("Sold for {0}, tip {1}", UiKit.Money(result.Sale.Value.Amount), UiKit.Money(result.Tip)) : Say.It("Sold for {0}, no tip", UiKit.Money(result.Sale.Value.Amount));
+			switch (result.RoleId)
+			{
+				case RoleIds.Manager: return Say.It(result.Quality >= 0.5 ? "Solved. The rating goes up." : "They are still upset. The rating goes down.");
+				case RoleIds.PastryCook: return Say.It("Fresh desserts: {0}", result.Desserts);
+				case RoleIds.Purchasing: return Say.It("Ingredients are 10% cheaper for {0} min more", result.Minutes);
+				case RoleIds.Accountant: return Say.It("Almost no fines for {0} min more", result.Minutes);
+				case RoleIds.Marketing: return Say.It("25% more guests for {0} min more", result.Minutes);
+				default: return Say.It("The shop is {0}% cleaner", System.Math.Round(result.Clean * 100));
+			}
+		}
+
+		string Prompt()
+		{
+			var job = Job;
+			if (job.Running) return Say.It("Stop in the green part");
+			var focus = Play.Focus;
+			if (focus == null || job.Step == null) return null;
+			var step = job.Step;
+			if (step.Kind != StepKind.Recipe) return step.Kind == StepKind.Hold ? Say.It("Hold: {0}", step.Text) : step.Text;
+			foreach (var part in step.Recipe)
+				if (part.Spot == focus.Id) return Say.It("Add {0}: {1} of {2}", Name(focus.Id), job.InBowl(focus.Id), part.Count);
+			return null;
+		}
+
+		static string Name(Spot spot)
+		{
+			switch (spot)
+			{
+				case Spot.Flour: return Say.It("flour");
+				case Spot.Eggs: return Say.It("eggs");
+				case Spot.Butter: return Say.It("butter");
+				case Spot.Sugar: return Say.It("sugar");
+				default: return "";
+			}
+		}
+
+		// ---- Every frame ----
+
+		/// <summary>Escape, or the pause button of a gamepad.</summary>
+		public void TogglePause() => Play.Paused = !Play.Paused;
+
+		public void Update()
+		{
+			if (!Play.Playing) return;
+			var job = Job;
+			if (_drawnStep != job.Step || _drawnWaiting != job.Waiting) DrawSteps();
+
+			// The dialog follows the job, never the other way round.
+			var asked = job.Asking ? job.Step : null;
+			if (Play.Paused != _wasPaused || asked != _askedStep)
+			{
+				_wasPaused = Play.Paused;
+				_askedStep = asked;
+				CloseQuestion();
+				if (Play.Paused) OpenPause();
+				else if (asked != null) OpenQuestion((JobStep)asked);
+			}
+			if (_paid != null) UiBuilder.SetText(_paid, Say.It("In your hand: {0}", UiKit.Money(job.Paid)));
+
+			var prompt = _question == null ? Prompt() : null;
+			_promptCard.gameObject.SetActive(prompt != null);
+			if (prompt != null) UiBuilder.SetText(_prompt, Key() + prompt);
+
+			var step = job.Step;
+			var bar = _question == null && step != null && (job.Running || (step.Kind == StepKind.Hold && job.Progress > 0));
+			_needleBar.gameObject.SetActive(bar);
+			if (bar)
+			{
+				var hold = step.Kind == StepKind.Hold;
+				var width = _needleBar.sizeDelta.x;
+				_green.anchoredPosition = new Vector2(hold ? 0f : (float)step.From * width, -6f);
+				_green.sizeDelta = new Vector2((float)(hold ? job.Progress : step.To - step.From) * width, 32f);
+				_needle.gameObject.SetActive(!hold);
+				_needle.anchoredPosition = new Vector2((float)job.Progress * width - 5f, 6f);
+			}
+
+			var age = Time.unscaledTime - _wordBorn;
+			_word.gameObject.SetActive(age < WordSeconds + 0.8f);
+			var fade = _word.color;
+			fade.a = Mathf.Clamp01((WordSeconds + 0.8f - age) / 0.4f);
+			_word.color = fade;
+			_flash.color = new Color(1f, 1f, 1f, Mathf.Max(0f, _flash.color.a - Time.unscaledDeltaTime * 3f));
+			ShowMarkers();
+		}
+
+		static string Key()
+		{
+			switch (EngineInput.Default.Scheme)
+			{
+				case InputScheme.KeyboardMouse: return "[E]  ";
+				default: return "";
+			}
+		}
+
+		/// <summary>Points at the next place, also when it is behind the player.</summary>
+		void ShowMarkers()
+		{
+			var count = 0;
+			if (_question == null && !Job.Running)
+				foreach (var target in Play.Targets())
+				{
+					if (target == Play.Focus) continue;
+					if (count == _markers.Count) _markers.Add(MakeMarker());
+					var (card, name) = _markers[count++];
+					card.gameObject.SetActive(true);
+					UiBuilder.SetText(name, Name(target.Id));
+					card.anchoredPosition = OnScreen(target.transform.position + Vector3.up * 0.28f);
+				}
+			for (var i = count; i < _markers.Count; i++) _markers[i].Card.gameObject.SetActive(false);
+		}
+
+		(RectTransform, Text) MakeMarker()
+		{
+			var card = Centre(_kit.Card("Marker", _root, 0, 0, 30, 30, Palette.Amber), 0f, 0f, 30f, 30f);
+			card.GetComponent<Image>().sprite = UiShapes.Circle(true);
+			card.GetComponent<Image>().raycastTarget = false;
+			card.SetAsFirstSibling();
+			if (_touch != null) _touch.transform.SetAsFirstSibling();
+			var name = Outlined(_kit.Text(card, "", 0, 0, 180, 40, 24, Palette.Cream, TextAnchor.MiddleCenter, true, false));
+			Centre(name.rectTransform, 0f, 34f, 180f, 40f);
+			return (card, name);
+		}
+
+		Vector2 OnScreen(Vector3 world)
+		{
+			var view = _lens.WorldToViewportPoint(world);
+			var at = new Vector2(view.x - 0.5f, view.y - 0.5f);
+			if (view.z < 0f) at = -at;
+			// Behind the player or outside of the picture: at the edge, on the side to turn to.
+			var over = Mathf.Max(Mathf.Abs(at.x) / 0.44f, Mathf.Abs(at.y) / 0.36f);
+			if (view.z < 0f && over < 1f) at = new Vector2(Mathf.Sign(at.x) * 0.44f, at.y);
+			else if (over > 1f) at /= over;
+			var size = _root.rect.size;
+			return new Vector2(at.x * size.x, at.y * size.y);
+		}
+	}
+}

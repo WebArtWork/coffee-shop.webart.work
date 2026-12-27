@@ -27,6 +27,10 @@ namespace WebArtWork.CoffeeShop
 		public bool Working;
 		public bool Moving => _path.Count > 0;
 
+		/// <summary>Everybody in the shop and on the street now.</summary>
+		public static IReadOnlyList<PersonView> All => Everybody;
+		static readonly List<PersonView> Everybody = new List<PersonView>();
+
 		readonly Queue<Vector3> _path = new Queue<Vector3>();
 		Action _arrived;
 		float _phase;
@@ -45,6 +49,15 @@ namespace WebArtWork.CoffeeShop
 			Cap.SetActive(staff);
 			Cup.SetActive(false);
 			_phase = number * 1.7f;
+		}
+
+		void OnEnable() => Everybody.Add(this);
+		void OnDisable() => Everybody.Remove(this);
+
+		/// <summary>Takes the body out of sight while the player stands in the same place.</summary>
+		public void Hide(bool hidden)
+		{
+			if (Body.gameObject.activeSelf == hidden) Body.gameObject.SetActive(!hidden);
 		}
 
 		static void Paint(Renderer[] parts, Material material)

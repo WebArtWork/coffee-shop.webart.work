@@ -22,6 +22,7 @@ namespace WebArtWork.CoffeeShop
 		public DayLight DayLight;
 		public ShopSounds Sounds;
 		public AutoUpdater Updater;
+		public RolePlay Play;
 
 		/// <summary>Set before the scene loads to keep tests away from the player's save.</summary>
 		public static string SaveDirectory;
@@ -30,6 +31,8 @@ namespace WebArtWork.CoffeeShop
 
 		public Business Business { get; private set; }
 		public bool IsNew { get; private set; }
+		/// <summary>The interior in the scene now.</summary>
+		public ShopLayout Layout { get; private set; }
 
 		/// <summary>Something was bought, hired or changed: screens draw themselves again.</summary>
 		public event Action Changed;
@@ -45,6 +48,7 @@ namespace WebArtWork.CoffeeShop
 		void Awake()
 		{
 			Application.targetFrameRate = 60;
+			Say.Load();
 			_save = new BusinessSave(SaveDirectory);
 			Business = new Business(_save.LoadOrNew());
 			IsNew = Business.State.CalculatedToMs == 0;
@@ -66,6 +70,8 @@ namespace WebArtWork.CoffeeShop
 			var state = Business.State;
 			if (state.Open && state.CalculatedToMs > 0 && now - state.CalculatedToMs > AwayMs)
 			{
+				// Nobody works by hand while the game sleeps.
+				Play.End();
 				var report = AwayReport.Calculate(Business, now);
 				Refresh();
 				Crowd.Rebuild(state);
@@ -120,12 +126,37 @@ namespace WebArtWork.CoffeeShop
 
 		public void CloseShop()
 		{
+			Play.End();
 			Business.CloseShop();
 			Decide(null, ShopSound.Click, true);
 		}
 
+		/// <summary>The player works in this role, in first person.</summary>
+		public void StartShift(string roleId)
+		{
+			Play.End();
+			var problem = Business.StartShift(roleId);
+			Decide(problem, ShopSound.DoorBell, false);
+			if (problem == null) Play.Begin(roleId, Layout);
+		}
+
+		/// <summary>Back to the view from above.</summary>
+		public void EndShift()
+		{
+			if (!Play.Playing) return;
+			Play.End();
+			Decide(null, ShopSound.Click, false);
+		}
+
+		public void ChooseLanguage(Language language)
+		{
+			Say.Choose(language);
+			Refresh();
+		}
+
 		public void StartOver()
 		{
+			Play.End();
 			Business = new Business(new BusinessState { CalculatedToMs = Now() });
 			Decide(null, ShopSound.Click, true);
 		}
@@ -149,7 +180,11 @@ namespace WebArtWork.CoffeeShop
 				layout.gameObject.SetActive(isCurrent);
 				if (isCurrent) current = layout;
 			}
-			Crowd.Use(current);
+			if (Layout != current)
+			{
+				Layout = current;
+				Crowd.Use(current);
+			}
 			DayLight.Use(current);
 			Staff.Refresh(Business, current);
 			Changed?.Invoke();
@@ -170,6 +205,7 @@ namespace WebArtWork.CoffeeShop
 
 		void IBusinessListener.ShopClosed(string reason)
 		{
+			Play.End();
 			Refresh();
 			Save();
 			ClosedByGame?.Invoke(reason);

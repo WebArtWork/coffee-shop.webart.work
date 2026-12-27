@@ -48,10 +48,14 @@ namespace WebArtWork.CoffeeShop
 				next[employee.RoleId] = index + 1;
 				var view = Person(employee.Id, employee.Name.Length * 5 + (int)(employee.Skill * 100), Palette.Brand);
 				Put(view, employee.RoleId, index);
-				_tags.Add(new Tag(view.transform, Catalog.Role(employee.RoleId).Name));
+				// The player took this person's place.
+				var replaced = employee.RoleId == business.ShiftRole && index == 0;
+				view.gameObject.SetActive(!replaced);
+				if (replaced) continue;
+				_tags.Add(new Tag(view.transform, Say.It(Catalog.Role(employee.RoleId).Name)));
 			}
 
-			if (business.CanOpen)
+			if (business.CanOpen && business.ShiftRole == null)
 			{
 				var owner = Person("owner", 2, Palette.Terracotta);
 				var noCashier = business.Count(RoleIds.Cashier) == 0;
@@ -59,7 +63,7 @@ namespace WebArtWork.CoffeeShop
 				if (noCashier) Stand(owner, ShopPlaces.Cashiers[0], 180f, true);
 				else if (noBarista) Stand(owner, ShopPlaces.Baristas[0], 180f, true);
 				else Stand(owner, ShopPlaces.OwnerFree, 60f, false);
-				_tags.Add(new Tag(owner.transform, "You"));
+				_tags.Add(new Tag(owner.transform, Say.It("You")));
 			}
 
 			foreach (var pair in new List<KeyValuePair<string, PersonView>>(_people))
@@ -71,7 +75,7 @@ namespace WebArtWork.CoffeeShop
 			}
 
 			var desks = new[] { RoleIds.Accountant, RoleIds.Marketing, RoleIds.Purchasing };
-			for (var i = 0; i < layout.Desks.Length; i++) layout.Desks[i].SetActive(business.Count(desks[i]) > 0);
+			for (var i = 0; i < layout.Desks.Length; i++) layout.Desks[i].SetActive(business.Count(desks[i]) > 0 || business.ShiftRole == desks[i]);
 		}
 
 		PersonView Person(string id, int look, Color apron)
@@ -112,7 +116,7 @@ namespace WebArtWork.CoffeeShop
 
 		void Update()
 		{
-			if (_cleaner == null || !_open || _cleaner.Moving || Time.time < _cleanerNext) return;
+			if (_cleaner == null || !_cleaner.gameObject.activeSelf || !_open || _cleaner.Moving || Time.time < _cleanerNext) return;
 			_cleanerStop = (_cleanerStop + 1) % CleanerStops.Length;
 			_cleaner.Working = false;
 			var cleaner = _cleaner;
