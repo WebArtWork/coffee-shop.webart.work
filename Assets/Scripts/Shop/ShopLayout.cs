@@ -12,6 +12,12 @@ namespace WebArtWork.CoffeeShop
 		public Light[] Lamps = new Light[0];
 		/// <summary>Desks that appear when the accountant, the marketing specialist and the purchasing manager are hired.</summary>
 		public GameObject[] Desks = new GameObject[0];
+		/// <summary>Where the roles work, for the first person view.</summary>
+		public WorkSpot[] Spots = new WorkSpot[0];
+		/// <summary>What stands on the stock shelf, from the first to the last.</summary>
+		public GameObject[] Beans = new GameObject[0];
+		public GameObject[] Milk = new GameObject[0];
+		public GameObject[] CupStock = new GameObject[0];
 	}
 
 	/// <summary>The places people use. The same in every interior, so only the look changes.</summary>
@@ -38,6 +44,22 @@ namespace WebArtWork.CoffeeShop
 		public static readonly Vector3 Manager = new Vector3(6.35f, 0f, 1.35f);
 		public static readonly Vector3 OwnerFree = new Vector3(-6.2f, 0f, -2.9f);
 		public static readonly Vector3[] Desks = { new Vector3(-6.0f, 0f, 4.2f), new Vector3(-4.55f, 0f, 4.2f), new Vector3(-3.1f, 0f, 4.2f) };
+
+		/// <summary>Where the player starts a shift.</summary>
+		public static Vector3 Start(string roleId)
+		{
+			switch (roleId)
+			{
+				case RoleIds.Barista: return Baristas[0];
+				case RoleIds.Cashier: return Cashiers[0];
+				case RoleIds.PastryCook: return new Vector3(4.6f, 0f, 3.6f);
+				case RoleIds.Manager: return new Vector3(5.6f, 0f, 1.2f);
+				case RoleIds.Accountant: return Desks[0];
+				case RoleIds.Marketing: return Desks[1];
+				case RoleIds.Purchasing: return Desks[2];
+				default: return new Vector3(-2f, 0f, 3.6f);
+			}
+		}
 
 		/// <summary>Where the n-th person in the queue stands: along the counter, then down towards the door.</summary>
 		public static Vector3 QueueSpot(int n)

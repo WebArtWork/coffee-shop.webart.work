@@ -146,7 +146,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			foreach (var sign in UnityEngine.Object.FindObjectsByType<TextMesh>()) texts.Add(sign.text);
 			foreach (var text in texts)
 			{
-				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|POS|EduDB|edudb\\.webart\\.work|W A S D|^X$", "");
+				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|^X$", "");
 				Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(rest, "[A-Za-z]"), where + " still shows: " + text);
 			}
 		}
@@ -182,6 +182,128 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return null;
 			yield return null;
 			AssertUkrainian("Away report");
+		}
+
+		/// <summary>Every role in first person, from its button to finished tasks, through the same places and presses as a player.</summary>
+		[UnityTest]
+		public IEnumerator EveryRole_CanBePlayedInFirstPerson([Values(Language.English, Language.Ukrainian)] Language language)
+		{
+			Say.Fixed = language;
+			yield return Load();
+			yield return StartBusiness();
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			var overhead = screens.Lens.fieldOfView;
+			foreach (var role in Catalog.Roles)
+			{
+				screens.Open(GameScreens.Place.Work);
+				yield return Press("Play " + role.Id);
+				var play = _game.Play;
+				Assert.IsTrue(play.Playing, role.Id);
+				Assert.AreEqual(1.5f, screens.Lens.transform.position.y, 0.15f, "The eyes of a person: " + role.Id);
+				Assert.Greater(screens.Lens.fieldOfView, 60f);
+
+				var frames = 0;
+				var end = Time.realtimeSinceStartup + 90f;
+				var seen = new System.Collections.Generic.HashSet<object>();
+				while (play.Job.Done < 2 && frames++ < 60000 && Time.realtimeSinceStartup < end)
+				{
+					// The guests of the barista and the cashier come with the time of the shop.
+					if (play.Job.Step == null && _game.Business.MyOrder == null) _now += 1000;
+					if (play.Job is GuestJob && play.Job.Step != null && _game.Crowd.HeldPlace is Vector3 guest)
+						Assert.Greater(guest.z, -0.5f, "The guest orders only after coming to the queue");
+					AutoWorker.Work(play);
+					yield return null;
+					if (language == Language.Ukrainian && play.Playing && play.Job.Step != null && seen.Add(play.Job.Step))
+					{
+						yield return null;
+						yield return null;
+						AssertUkrainian(role.Id + ", " + play.Job.Step?.Text);
+						if (play.Job.Asking)
+						{
+							yield return null;
+							AssertUkrainian(role.Id + " question");
+						}
+					}
+				}
+				Assert.AreEqual(2, play.Job.Done, role.Id + " is stuck at: " + play.Job.Step?.Text + " " + play.Job.Waiting);
+				Assert.Greater(play.Job.AverageQuality, 0.8, role.Id);
+
+				_game.EndShift();
+				yield return null;
+				yield return null;
+				Assert.IsFalse(play.Playing);
+				Assert.AreEqual(overhead, screens.Lens.fieldOfView, 0.01f, "Back above the shop");
+				if (language == Language.Ukrainian)
+				{
+					yield return new WaitForSecondsRealtime(0.3f);
+					AssertUkrainian("End of the shift");
+				}
+				yield return Press(FindEnd());
+			}
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		static string FindEnd() => Find("Back to the business").name;
+
+		/// <summary>The whole way on foot: the player can reach every place of every role in every interior.</summary>
+		[UnityTest]
+		public IEnumerator EveryPlace_CanBeReachedOnFoot()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.State.Cash = 1_000_000;
+			foreach (var interior in Catalog.Interiors)
+			{
+				_game.UseInterior(interior.Id);
+				// All three desks stand in the way only when somebody works there.
+				foreach (var role in new[] { RoleIds.Accountant, RoleIds.Marketing, RoleIds.Purchasing })
+					if (_game.Business.Count(role) == 0) _game.Hire(_game.Business.Candidates(role)[0]);
+				yield return null;
+				Physics.SyncTransforms();
+				const float step = 0.2f;
+				var free = new System.Collections.Generic.HashSet<Vector2Int>();
+				var open = new System.Collections.Generic.Queue<Vector2Int>();
+				bool Free(Vector2Int cell) => !Physics.CheckCapsule(new Vector3(cell.x * step, 0.35f, cell.y * step), new Vector3(cell.x * step, 1.4f, cell.y * step), 0.24f);
+				var start = new Vector2Int(-10, 18);
+				Assert.IsTrue(Free(start));
+				free.Add(start);
+				open.Enqueue(start);
+				while (open.Count > 0)
+				{
+					var cell = open.Dequeue();
+					foreach (var way in new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right })
+						if (!free.Contains(cell + way) && Free(cell + way))
+						{
+							free.Add(cell + way);
+							open.Enqueue(cell + way);
+						}
+				}
+				Assert.Less(free.Count, 4000, "Nobody can leave the shop");
+				foreach (var list in new[] { _game.Layout.Spots, _game.Play.Stains, _game.Play.Guests })
+					foreach (var spot in list)
+					{
+						var near = false;
+						foreach (var cell in free)
+							if (Vector2.Distance((Vector2)cell * step, new Vector2(spot.Stand.x, spot.Stand.z)) < spot.Reach * 0.7f) { near = true; break; }
+						Assert.IsTrue(near, interior.Id + ": nobody can get to " + spot.name);
+					}
+			}
+		}
+
+		[UnityTest]
+		public IEnumerator Shift_EndsWhenTheGameSleeps()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			_game.StartShift(RoleIds.Barista);
+			yield return null;
+			_now += 60 * Minute;
+			yield return null;
+			yield return null;
+			Assert.IsFalse(_game.Play.Playing);
+			Assert.IsNull(_game.Business.ShiftRole);
+			Assert.IsNotNull(Find("Back to work"));
+			Assert.IsTrue(ITKamianets.Engine.Input.EngineInput.Default.PlayerEnabled);
 		}
 
 		[UnityTest]

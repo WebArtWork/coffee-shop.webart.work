@@ -82,6 +82,12 @@ namespace WebArtWork.CoffeeShop
 		public int HourServed;
 		public int HourLost;
 
+		/// <summary>What the player's own work prepared: desserts in the display, and open minutes of advertising, cheaper supplies and books in order.</summary>
+		public int FreshDesserts;
+		public int AdMinutes;
+		public int SupplyMinutes;
+		public int BookMinutes;
+
 		public Ledger Today = new Ledger();
 		public Ledger Total = new Ledger();
 		public List<Ledger> Days = new List<Ledger>();

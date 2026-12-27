@@ -29,7 +29,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Ukrainian_HasEverySentenceOfTheCode()
 		{
 			var missing = new List<string>();
-			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs" })
+			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Play/RoleJob.cs" })
 			{
 				var code = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", file));
 				foreach (Match match in Regex.Matches(code, "\"((?:[^\"\\\\\r\n]|\\\\.)*)\""))
@@ -40,7 +40,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			}
 			// Prefixes of the names of objects, and a reason shown as the price; never on the screen.
-			missing.RemoveAll(t => new[] { "Role ", "Hire ", "Software ", "Buy ", "Interior ", "Use " }.Contains(t) || t == "Not enough money");
+			missing.RemoveAll(t => new[] { "Role ", "Hire ", "Software ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Unknown role: " }.Contains(t) || t == "Not enough money");
 			CollectionAssert.IsEmpty(missing);
 		}
 

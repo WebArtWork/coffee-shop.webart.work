@@ -22,6 +22,7 @@ namespace WebArtWork.CoffeeShop
 
 		public void OnPointerDown(PointerEventData data)
 		{
+			if (!Camera.enabled) return;
 			_fingers[data.pointerId] = data.position;
 			_spread = Spread();
 		}

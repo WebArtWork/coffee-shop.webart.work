@@ -6,7 +6,9 @@ Read https://3d.itkamianets.com/packages.md before adding an engine package.
 
 ## View
 
-The God / Free Camera style (`3d-constructor-free-view`), through `OverheadCamera` of `3d-unity-topdown-camera`: a fixed corner angle (pitch 40, yaw 38, field of view 26), so the shop looks like an open dollhouse. There is no player character: the player decides, people work.
+The God / Free Camera style (`3d-constructor-free-view`), through `OverheadCamera` of `3d-unity-topdown-camera`: a fixed corner angle (pitch 40, yaw 38, field of view 26), so the shop looks like an open dollhouse. From above the player decides and people work.
+
+The player can also **play any of the eight roles in first person** (`Work` at the bottom, or `Play` in the team panel). Walking and looking come from the Character View constructor (`3d-constructor-character-view-camera` and `-controls`, `3d-unity-character`); `RolePlay` switches the same camera between both views.
 
 ## Where things are
 
@@ -14,6 +16,7 @@ The God / Free Camera style (`3d-constructor-free-view`), through `OverheadCamer
 | --- | --- |
 | `Assets/Scripts/Business/` | The rules, plain C# without scene objects. `Catalog` holds every role, program, interior and price; `Business` moves the shop minute by minute; `BusinessState` is the save |
 | `Assets/Scripts/Shop/` | What you see: people, queue, light, sounds, and `CoffeeShopGame`, the root |
+| `Assets/Scripts/Play/` | Playing a role: `RoleJob` runs a task step by step (plain C#), `Jobs` has the work of each role, `RolePlay` is the player in the scene, `WorkSpot` a place of work |
 | `Assets/Scripts/Texts/` | The language of the game (`Say`) and the Ukrainian texts |
 | `Assets/Scripts/Screens/` | Numbers, panels and messages, built in code on `3d-unity-ui` |
 | `Assets/Scripts/Editor/` | `ShopSceneBuilder` builds the scene, `ReleaseBuilder` the players |
@@ -25,6 +28,8 @@ The God / Free Camera style (`3d-constructor-free-view`), through `OverheadCamer
 ## Rules
 
 - **Time away equals time watched.** `Business` is deterministic: its random numbers come from the saved state, never from `UnityEngine.Random` or the frame. Anything that changes money, people or rating goes into `Business`, not into a view. A test compares both ways.
+- **What the player does by hand** is judged by `RoleJob` (0 to 1) and counted only by `Business.FinishWork`. A shift is not saved, its results are. Playing a role must never be worse than only managing, and each role keeps its own way through the shop. Tests check all of it.
+- A new step needs a `Spot` with a `WorkSpot` in `ShopSceneBuilder.Work.cs`; a test walks to every one in every interior.
 - Views only show. They may lag or skip people, but never decide a sale.
 - A closed shop stands still: no sales and no costs. The owner alone earns a profit, so a player can always recover from debt.
 - **Every role and program must be worth its price** in a full business. A test checks it: run it after each change of a number in `Catalog` or `Business`.
@@ -37,7 +42,7 @@ The God / Free Camera style (`3d-constructor-free-view`), through `OverheadCamer
 ## Checks
 
 - Tests: Unity Test Runner, EditMode and PlayMode.
-- Look: `Coffee Shop > Build Photo Tour`, then `Builds/Tour/CoffeeShopTour.exe -shots <folder> [-ukrainian]`. It plays by itself with its own save and takes pictures of every screen and interior. Never release this player.
+- Look: `Coffee Shop > Build Photo Tour`, then `Builds/Tour/CoffeeShopTour.exe -shots <folder> [-ukrainian] [-roles]`. It plays by itself with its own save and takes pictures of every screen and interior, or with `-roles` of every step of every role. Never release this player.
 
 ## Release
 

@@ -9,7 +9,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -61,11 +61,66 @@ namespace WebArtWork.CoffeeShop
 			_speed = 1f;
 		}
 
+		/// <summary>Only the shifts: a picture of every step of every role, in the first person view.</summary>
+		IEnumerator Roles()
+		{
+			CloseMessage();
+			_game.Business.State.Cash = 400000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Cozy);
+			_game.OpenShop();
+			_screens.Open(GameScreens.Place.Work);
+			yield return Shot("00-roles");
+			var number = 0;
+			foreach (var role in Catalog.Roles)
+			{
+				_game.Business.State.Cash = 400000;
+				_game.UseInterior(Catalog.Interiors[number++ % 3].Id);
+				_game.StartShift(role.Id);
+				var play = _game.Play;
+				yield return Shot(number + "-" + role.Id + "-start", 0.3f);
+				var step = 0;
+				while (play.Playing && play.Job.Done == 0)
+				{
+					if (play.Job.Step == null)
+					{
+						yield return null;
+						continue;
+					}
+					var target = AutoWorker.Target(play);
+					if (target != null) play.GoTo(target, play.Job.Step.Kind == StepKind.Photo);
+					var at = play.Job.Step;
+					var name = number + "-" + role.Id + "-" + ++step + "-" + at.Kind;
+					yield return Shot(name, 0.15f);
+					while (play.Playing && play.Job.Step == at)
+					{
+						if (at.Kind == StepKind.Ask && play.Job.Asking) yield return Shot(name + "-open", 0.1f);
+						AutoWorker.Work(play);
+						if (play.Playing && play.Job.Running && play.Job.Progress > 0.3 && play.Job.Progress < 0.32) yield return Shot(name + "-needle", 0f);
+						yield return null;
+					}
+				}
+				yield return Shot(number + "-" + role.Id + "-end", 0.2f);
+				_game.EndShift();
+				yield return null;
+				if (number == 1) yield return Shot("9-summary", 0.2f);
+				CloseMessage();
+			}
+			yield return Shot("9-above", 0.5f);
+			Debug.Log("[CoffeeShop] Tour finished, " + Mathf.RoundToInt(1f / Time.smoothDeltaTime) + " fps");
+			Application.Quit();
+		}
+
 		IEnumerator Start()
 		{
 			yield return null;
 			_game = FindAnyObjectByType<CoffeeShopGame>();
 			_screens = FindAnyObjectByType<GameScreens>();
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-roles") >= 0)
+			{
+				yield return Roles();
+				yield break;
+			}
 			yield return Shot("01-welcome", 1.5f);
 			CloseMessage();
 			yield return Shot("02-interior-panel");

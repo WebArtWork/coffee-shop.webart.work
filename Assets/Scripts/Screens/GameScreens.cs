@@ -15,9 +15,9 @@ namespace WebArtWork.CoffeeShop
 		public OverheadCamera Overhead;
 		public Camera Lens;
 
-		public enum Place { None, Shop, Team, Software, Interior, Reports, Menu }
+		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu }
 
-		static readonly Place[] Places = { Place.Shop, Place.Team, Place.Software, Place.Interior, Place.Reports, Place.Menu };
+		static readonly Place[] Places = { Place.Work, Place.Shop, Place.Team, Place.Software, Place.Interior, Place.Reports, Place.Menu };
 
 		public Place Current { get; private set; }
 
@@ -29,6 +29,9 @@ namespace WebArtWork.CoffeeShop
 		RectTransform _message;
 		Panels _panels;
 		Floaters _floaters;
+		PlayScreen _play;
+		RectTransform _bar, _zoom;
+		bool Playing => Game.Play.Playing;
 		Action _panelLive;
 
 		Text _cash, _today, _clock, _status, _rating, _condition;
@@ -59,6 +62,9 @@ namespace WebArtWork.CoffeeShop
 			_panels = new Panels(_kit, Game);
 			BuildTop();
 			BuildPlaces(pad);
+			_play = new PlayScreen(_kit, Game, Lens, canvas.transform, _safe);
+			Game.Play.Started += () => ShowManaging(false);
+			Game.Play.Ended += ShowShift;
 
 			_shownCash = Game.Business.State.Cash;
 			Game.Changed += Rebuild;
@@ -105,9 +111,9 @@ namespace WebArtWork.CoffeeShop
 
 		void BuildPlaces(CameraPad pad)
 		{
-			const float width = 196f;
+			const float width = 180f;
 			const float gap = 10f;
-			var bar = _kit.Card("Places", _safe, 0, 0, Places.Length * (width + gap) + gap, 96, Palette.Cream);
+			var bar = _bar = _kit.Card("Places", _safe, 0, 0, Places.Length * (width + gap) + gap, 96, Palette.Cream);
 			bar.anchorMin = bar.anchorMax = bar.pivot = new Vector2(0.5f, 0f);
 			bar.anchoredPosition = new Vector2(0f, 20f);
 			for (var i = 0; i < Places.Length; i++)
@@ -118,11 +124,31 @@ namespace WebArtWork.CoffeeShop
 
 			if (!CameraPad.IsTouch) return;
 			// Pinching works too, but one thumb is often all there is.
-			var zoom = _kit.Card("Zoom", _safe, 0, 0, 88, 176, Palette.Cream);
+			var zoom = _zoom = _kit.Card("Zoom", _safe, 0, 0, 88, 176, Palette.Cream);
 			zoom.anchorMin = zoom.anchorMax = zoom.pivot = Vector2.zero;
 			zoom.anchoredPosition = new Vector2(24f, 140f);
 			_kit.Button(zoom, "+", 8, 8, 72, 76, UiKit.Look.Quiet, () => pad.Zoom(-3f), 40);
 			_kit.Button(zoom, "-", 8, 92, 72, 76, UiKit.Look.Quiet, () => pad.Zoom(3f), 40);
+		}
+
+		/// <summary>In first person the panels of the owner make room for the shop.</summary>
+		void ShowManaging(bool on)
+		{
+			_bar.gameObject.SetActive(on);
+			if (_zoom != null) _zoom.gameObject.SetActive(on);
+			Open(Place.None);
+		}
+
+		void ShowShift(ShiftSummary shift)
+		{
+			ShowManaging(true);
+			if (shift.Tasks == 0) return;
+			var lines = Say.It("Role: {0}", Say.It(Catalog.Role(shift.RoleId).Name)) + "\n" + Say.It("Tasks done: {0}", shift.Tasks) + "\n" + Say.It("Quality: {0}%", Math.Round(shift.Quality * 100));
+			if (shift.Money > 0) lines += "\n" + Say.It("Sales and tips by your hands: {0}", UiKit.Money(shift.Money));
+			if (shift.Desserts > 0) lines += "\n" + Say.It("Fresh desserts: {0}", shift.Desserts);
+			if (shift.Minutes > 0) lines += "\n" + Say.It("Your work lasts for {0} min in the shop", shift.Minutes);
+			if (shift.Clean > 0) lines += "\n" + Say.It("The shop is {0}% cleaner", Math.Round(shift.Clean * 100));
+			ShowMessage("Your shift is over", lines, "Back to the business", null);
 		}
 
 		// ---- Panels ----
@@ -160,6 +186,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (_goals != null) Destroy(_goals.gameObject);
 			_goals = null;
+			if (Playing) return;
 			var business = Game.Business;
 			var steps = new (string text, bool done, Place place)[]
 			{
@@ -269,8 +296,13 @@ namespace WebArtWork.CoffeeShop
 			if (_safe == null) return;
 			if (Screen.safeArea != _lastSafe) FitSafeArea();
 			var input = EngineInput.Default;
-			if (_message == null && input.UI.Pause.WasPressedThisFrame()) Open(Current == Place.None ? Place.Menu : Place.None);
-			Overhead.enabled = _message == null;
+			if (_message == null && input.UI.Pause.WasPressedThisFrame())
+			{
+				if (Playing) _play.TogglePause();
+				else Open(Current == Place.None ? Place.Menu : Place.None);
+			}
+			Overhead.enabled = _message == null && !Playing;
+			_play.Update();
 
 			var state = Game.Business.State;
 			// Money rolls to its new value instead of jumping.
