@@ -15,11 +15,23 @@ Single player, for Windows and Android. Built with Unity 6000.7 on the [IT Kamia
 3. Open the door. You work alone at first: at the till and at the coffee machine.
 4. Hire people when the queue gets long. The roles, their duties and the subjects they learn come from EduDB: barista, cashier, manager, pastry cook, purchasing manager, accountant, marketing specialist and cleaner.
 5. Buy more software: stock control, accounting, shift planner, loyalty cards and online orders.
-6. Close the game. The shop goes on without you, with the same rules as when you watch.
+6. Work in the shop yourself: press Work, choose any of the eight roles and do its job in first person.
+7. Close the game. The shop goes on without you, with the same rules as when you watch.
+
+| Role | What you do | What it brings |
+| --- | --- | --- |
+| Barista | Take a cup, grind, pull, steam and hand over | The sale and a tip |
+| Cashier | Enter the order, add it up, take the card or give change | The sale and a tip |
+| Manager | Listen to a guest or a colleague, answer, fix the problem | Rating |
+| Pastry cook | Follow the recipe, mix, bake, fill the display | Fresh desserts, more dessert sales |
+| Purchasing manager | Count the stock, choose the best offer | Cheaper ingredients for a while |
+| Accountant | Take the papers, sort them, work out the profit | Fewer fines for a while |
+| Marketing specialist | Photograph the shop, write and publish a post | More guests for a while |
+| Cleaner | Choose a safe product, mop, wipe a table | A cleaner shop |
 
 One real second is one minute in the shop. A business day lasts 12 and a half real minutes. Closing the shop (not the game) stops the clock.
 
-**Controls:** drag or W A S D to move, mouse wheel or pinch to zoom, Esc for the menu.
+**Controls:** drag or W A S D to move, mouse wheel or pinch to zoom, Esc for the menu. In a role: W A S D and the mouse to walk and look, E or the left button to work (hold it to mix and mop), Esc for a break. On a phone: the stick, a drag to look, and the button.
 
 ## Open the project
 

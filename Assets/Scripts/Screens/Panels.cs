@@ -33,6 +33,7 @@ namespace WebArtWork.CoffeeShop
 			if (place != GameScreens.Place.Menu) _sureToStartOver = false;
 			switch (place)
 			{
+				case GameScreens.Place.Work: return Work(panel);
 				case GameScreens.Place.Shop: return Shop(panel);
 				case GameScreens.Place.Team: return Team(panel, rebuild);
 				case GameScreens.Place.Software: return Software(panel);
@@ -46,6 +47,28 @@ namespace WebArtWork.CoffeeShop
 		{
 			_kit.Text(panel, title, Left, 18, 640, 48, 38, Palette.Brand, TextAnchor.MiddleLeft, true, false);
 			_kit.Text(panel, text, Left, 66, 660, 34, 23, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+		}
+
+		// ---- Work ----
+
+		Action Work(RectTransform panel)
+		{
+			Title(panel, "Work in the shop yourself", "Choose a role and step behind the counter.");
+			var live = new List<Action>();
+			for (var i = 0; i < Catalog.Roles.Count; i++)
+			{
+				var role = Catalog.Roles[i];
+				var card = _kit.Card("Work", panel, Left, 112 + i * 83, Inner, 76, Palette.Oat);
+				_kit.Text(card, role.Name, 20, 6, 500, 32, 26, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+				_kit.Text(card, Jobs.About(role.Id), 20, 38, 530, 32, 21, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+				var button = _kit.Button(card, "Play", Inner - 166, 11, 154, 54, UiKit.Look.Primary, () => _game.StartShift(role.Id), 26);
+				button.name = "Play " + role.Id;
+				live.Add(() => UiKit.SetState(button, Business.WhyNotWork(role.Id) == null, UiKit.Look.Primary, Business.WhyNotWork(role.Id) == null ? "Play" : "Closed"));
+			}
+			return () =>
+			{
+				foreach (var action in live) action();
+			};
 		}
 
 		// ---- Shop ----
@@ -153,7 +176,9 @@ namespace WebArtWork.CoffeeShop
 			var chosen = Catalog.Role(_role);
 			const float x = Left + 260f;
 			const float width = Inner - 260f;
-			_kit.Text(panel, chosen.Name, x, 112, width, 42, 32, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			var play = _kit.Button(panel, "Play", x + width - 128, 110, 128, 46, UiKit.Look.Accent, () => _game.StartShift(chosen.Id), 24);
+			play.name = "Play as " + chosen.Id;
+			_kit.Text(panel, chosen.Name, x, 112, width - 140, 42, 32, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			_kit.Text(panel, chosen.Duty, x, 156, width, 62, 23, Palette.Ink, TextAnchor.UpperLeft);
 			_kit.Text(panel, chosen.Effect, x, 222, width, 60, 23, Palette.Good, TextAnchor.UpperLeft, true);
 			_kit.Text(panel, Say.It("Learns: {0}", Say.It(chosen.Subjects)), x, 282, width, 32, 20, Palette.Muted, TextAnchor.MiddleLeft, false, false);
@@ -174,6 +199,7 @@ namespace WebArtWork.CoffeeShop
 			}
 
 			var live = new List<Action>();
+			live.Add(() => UiKit.SetState(play, Business.WhyNotWork(chosen.Id) == null, UiKit.Look.Accent, "Play"));
 			if (hired.Count < chosen.Limit)
 			{
 				_kit.Text(panel, "Looking for a job today", x, y, width, 34, 23, Palette.Brand, TextAnchor.MiddleLeft, true, false);

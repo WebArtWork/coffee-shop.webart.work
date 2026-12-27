@@ -1,0 +1,163 @@
+using System;
+
+namespace WebArtWork.CoffeeShop
+{
+	/// <summary>What one guest wants. The player makes it by hand, or the team does.</summary>
+	public sealed class Order
+	{
+		public Drink Drink;
+		public bool Dessert;
+		public bool WantsToStay;
+		public double Amount;
+	}
+
+	/// <summary>What one finished piece of the player's own work gave to the business.</summary>
+	public sealed class WorkResult
+	{
+		public string RoleId;
+		/// <summary>0 to 1.</summary>
+		public double Quality;
+		/// <summary>The guest who got the order; only for the barista and the cashier.</summary>
+		public Sale? Sale;
+		public double Tip;
+		/// <summary>Desserts added to the display.</summary>
+		public int Desserts;
+		/// <summary>Shop minutes added to the advertising, the cheaper supplies or the books in order.</summary>
+		public int Minutes;
+		/// <summary>Part of the shop that got clean, 0 to 1.</summary>
+		public double Clean;
+	}
+
+	/// <summary>
+	/// The player's own work: one shift in one role, in first person. The rules of what it brings are here, so the views
+	/// only report how well a task was done. A shift is not saved: closing the game ends it, what it brought stays.
+	/// </summary>
+	public sealed partial class Business
+	{
+		/// <summary>When the player does the work of an empty place, somebody still helps once more people wait than this.</summary>
+		public const int PatientQueue = 3;
+		/// <summary>The most that hands-on work can prepare in advance: one open day.</summary>
+		public const int MostMinutes = OpenTicks;
+		public const int MostDesserts = 24;
+		public const int TaskMinutes = 120;
+		public const int TaskDesserts = 6;
+		public const double AdsFactor = 1.25;
+		public const double SuppliesFactor = 0.90;
+		public const double BooksFactor = 0.25;
+		public const double FreshDessertsFactor = 1.6;
+
+		/// <summary>The role the player works in now; null when the player only manages.</summary>
+		public string ShiftRole { get; private set; }
+		/// <summary>The guest the player serves now. Still counted in the queue until the order is done.</summary>
+		public Order MyOrder { get; private set; }
+		/// <summary>The player is free: the next guest is theirs, before the team takes them.</summary>
+		public bool WantsOrder { get; set; }
+
+		public string WhyNotWork(string roleId)
+		{
+			if (Catalog.Role(roleId) == null) return "Unknown role";
+			return State.Open ? null : "Open the shop first";
+		}
+
+		public string StartShift(string roleId)
+		{
+			var problem = WhyNotWork(roleId);
+			if (problem != null) return problem;
+			EndShift();
+			ShiftRole = roleId;
+			return null;
+		}
+
+		/// <summary>The guest the player was serving goes back to the team.</summary>
+		public void EndShift()
+		{
+			ShiftRole = null;
+			MyOrder = null;
+			WantsOrder = false;
+		}
+
+		/// <summary>Guests the team may take: the player's own guest is not one of them.</summary>
+		int TeamQueue => State.Queue - (MyOrder != null ? 1 : 0);
+
+		/// <summary>True while the team, or the owner behind it, serves the queue by itself.</summary>
+		bool TeamServes
+		{
+			get
+			{
+				var alone = (ShiftRole == RoleIds.Barista || ShiftRole == RoleIds.Cashier) && Count(ShiftRole) == 0;
+				return TeamQueue > (alone ? PatientQueue : 0);
+			}
+		}
+
+		void TakeOrder()
+		{
+			if (WantsOrder && MyOrder == null && State.Queue > 0) MyOrder = NextOrder();
+		}
+
+		/// <summary>The player finished a task of the role this well (0 to 1). Null when there was nothing to finish.</summary>
+		public WorkResult FinishWork(double quality)
+		{
+			if (ShiftRole == null || !State.Open) return null;
+			quality = Clamp(quality, 0, 1);
+			var s = State;
+			var result = new WorkResult { RoleId = ShiftRole, Quality = quality };
+			switch (ShiftRole)
+			{
+				case RoleIds.Barista:
+				case RoleIds.Cashier:
+					if (MyOrder == null) return null;
+					var order = MyOrder;
+					MyOrder = null;
+					WantsOrder = false;
+					s.Queue--;
+					result.Sale = Complete(order);
+					// Good work gets a tip, and people remember a bad coffee longer than a good one.
+					result.Tip = quality < 0.6 ? 0 : Math.Round(order.Amount * 0.25 * quality);
+					s.Cash += result.Tip;
+					s.Today.Sales += result.Tip;
+					s.Total.Sales += result.Tip;
+					Rate(0.002 * (quality - 0.5));
+					break;
+				case RoleIds.Manager:
+					Rate(quality >= 0.5 ? 0.008 * quality : -0.004);
+					break;
+				case RoleIds.PastryCook:
+					result.Desserts = Math.Min(MostDesserts - s.FreshDesserts, (int)Math.Round(TaskDesserts * quality));
+					s.FreshDesserts += result.Desserts;
+					break;
+				case RoleIds.Purchasing: result.Minutes = Add(ref s.SupplyMinutes, quality); break;
+				case RoleIds.Accountant: result.Minutes = Add(ref s.BookMinutes, quality); break;
+				case RoleIds.Marketing: result.Minutes = Add(ref s.AdMinutes, quality); break;
+				case RoleIds.Cleaner:
+					var before = s.Cleanliness;
+					s.Cleanliness = Math.Min(1, before + 0.08 * quality);
+					result.Clean = s.Cleanliness - before;
+					break;
+			}
+			_ratesReady = false;
+			return result;
+		}
+
+		void Rate(double change) => State.Rating = Clamp(State.Rating + change, 1, 5);
+
+		static int Add(ref int minutes, double quality)
+		{
+			var added = Math.Min(MostMinutes - minutes, (int)Math.Round(TaskMinutes * quality));
+			minutes += added;
+			return added;
+		}
+
+		/// <summary>One open minute less of everything prepared by hand.</summary>
+		void UseMinutes()
+		{
+			UseMinute(ref State.AdMinutes);
+			UseMinute(ref State.SupplyMinutes);
+			UseMinute(ref State.BookMinutes);
+		}
+
+		void UseMinute(ref int minutes)
+		{
+			if (minutes > 0 && --minutes == 0) _ratesReady = false;
+		}
+	}
+}

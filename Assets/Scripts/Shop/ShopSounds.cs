@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {
-	public enum ShopSound { Click, Coin, Buy, Hire, No, DoorBell, DayEnd }
+	public enum ShopSound { Click, Coin, Buy, Hire, No, DoorBell, DayEnd, Grind, Pour, Scrub, Shutter, Good }
 
 	/// <summary>The sounds of the shop, made in code by 3d-unity-synth: no audio files.</summary>
 	[RequireComponent(typeof(SoundBoard))]
@@ -28,6 +28,11 @@ namespace WebArtWork.CoffeeShop
 				Notes("No", 0.12f, 0.28f, 233f, 185f),
 				Notes("DoorBell", 0.16f, 0.16f, 1568f, 1244f),
 				Notes("DayEnd", 0.2f, 0.28f, 523f, 659f, 784f, 1047f),
+				Rush("Grind", 1.5f, 0.2f, 0.55f, 38f),
+				Rush("Pour", 1.6f, 0.16f, 0.9f, 3f),
+				Rush("Scrub", 0.35f, 0.14f, 0.75f, 9f),
+				Rush("Shutter", 0.09f, 0.3f, 0.2f, 60f),
+				Notes("Good", 0.08f, 0.24f, 880f, 1175f),
 			}, 0.16f);
 			Mute(EngineStorage.Current.GetInt(MutedKey, 0) == 1);
 		}
@@ -65,6 +70,19 @@ namespace WebArtWork.CoffeeShop
 					sum += (Mathf.Sin(at * notes[i] * Mathf.PI * 2f) + 0.3f * Mathf.Sin(at * notes[i] * Mathf.PI * 4f)) * ring;
 				}
 				return sum * volume * Mathf.Clamp01((length - t) / 0.05f);
+			});
+		}
+
+		/// <summary>Noise of a machine: <paramref name="soft"/> 0 is sharp, near 1 is dull; <paramref name="beat"/> shakes it.</summary>
+		static AudioClip Rush(string name, float length, float volume, float soft, float beat)
+		{
+			var random = new System.Random(name.Length);
+			var value = 0f;
+			return Tone.Build(name, length, t =>
+			{
+				value = value * soft + Tone.Noise(random) * (1f - soft);
+				var edge = Mathf.Clamp01(Mathf.Min(t, length - t) / Mathf.Min(0.12f, length * 0.3f));
+				return value / Mathf.Sqrt(1f - soft + 0.05f) * (0.75f + 0.25f * Mathf.Sin(t * beat * Mathf.PI * 2f)) * edge * volume;
 			});
 		}
 

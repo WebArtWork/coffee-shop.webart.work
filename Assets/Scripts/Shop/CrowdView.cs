@@ -37,6 +37,8 @@ namespace WebArtWork.CoffeeShop
 		bool[] _seatTaken = new bool[0];
 		int _number;
 		float _nextHandOver;
+		/// <summary>The guest the player serves.</summary>
+		Customer _held;
 
 		public int People => _all.Count - _pool.Count;
 
@@ -70,6 +72,7 @@ namespace WebArtWork.CoffeeShop
 
 		public void Clear()
 		{
+			_held = null;
 			_queue.Clear();
 			_inside.Clear();
 			for (var i = 0; i < _seatTaken.Length; i++) _seatTaken[i] = false;
@@ -108,7 +111,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			foreach (var customer in _queue)
 			{
-				if (customer.Served) continue;
+				if (customer.Served || customer == _held) continue;
 				customer.Served = true;
 				customer.Sale = sale;
 				return;
@@ -117,9 +120,43 @@ namespace WebArtWork.CoffeeShop
 			OrderHanded?.Invoke(sale, ShopPlaces.Till);
 		}
 
+		/// <summary>The first guest who still waits is the player's: the team serves the others.</summary>
+		public void HoldFirst()
+		{
+			if (_held != null) return;
+			foreach (var customer in _queue)
+			{
+				if (customer.Served) continue;
+				_held = customer;
+				return;
+			}
+		}
+
+		/// <summary>The player's guest stands in the queue. True as well when the crowd on screen has nobody for the order.</summary>
+		public bool HeldIsHere => _held == null || !_held.View.Moving;
+
+		/// <summary>Where the player's guest is; null when there is none on screen.</summary>
+		public Vector3? HeldPlace => _held?.View.transform.position;
+
+		public void ReleaseHeld() => _held = null;
+
+		public void ServeHeld(Sale sale)
+		{
+			var customer = _held;
+			_held = null;
+			if (customer == null)
+			{
+				Serve(sale);
+				return;
+			}
+			customer.Served = true;
+			customer.Sale = sale;
+		}
+
 		/// <summary>Closing time: whoever still waits goes home; whoever has an order may still take it.</summary>
 		public void SendHome()
 		{
+			_held = null;
 			for (var i = _queue.Count - 1; i >= 0; i--)
 			{
 				if (_queue[i].Served) continue;
@@ -149,12 +186,14 @@ namespace WebArtWork.CoffeeShop
 		void HandOver()
 		{
 			if (_queue.Count == 0 || Time.time < _nextHandOver) return;
-			var first = _queue[0];
-			if (!first.Served || first.View.Moving) return;
+			var at = _queue.FindIndex(c => c.Served && !c.View.Moving);
+			// Somebody the team served may pass the guest who waits for the player, but nobody else.
+			if (at < 0 || (at > 0 && _queue[0] != _held)) return;
+			var first = _queue[at];
 
 			// Quick enough that the crowd on screen never falls behind the business.
 			_nextHandOver = Time.time + 0.45f;
-			_queue.RemoveAt(0);
+			_queue.RemoveAt(at);
 			first.View.Cup.SetActive(true);
 			OrderHanded?.Invoke(first.Sale, first.View.transform.position);
 
