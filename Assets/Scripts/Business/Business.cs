@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ITKamianets.Engine.Journal;
 using ITKamianets.Engine.Service;
 using ITKamianets.Engine.Social;
 
@@ -12,6 +13,10 @@ namespace WebArtWork.CoffeeShop
 		public bool Dessert;
 		public bool StaysInside;
 		public double Amount;
+		/// <summary>Took the order and ran.</summary>
+		public bool Unpaid;
+		/// <summary>The drink was bad and the money went back.</summary>
+		public bool Refund;
 	}
 
 	/// <summary>What happens in the shop minute by minute. Only the live shop listens; nobody does while time away is calculated.</summary>
@@ -24,6 +29,8 @@ namespace WebArtWork.CoffeeShop
 		void CustomerLeft(bool mine, Review review);
 		void ReviewWritten(Review review);
 		void Posted(SocialPost post);
+		/// <summary>Something went wrong and cost money. <paramref name="recorded"/>: a program wrote it down.</summary>
+		void Failed(Activity activity, bool recorded);
 		void DayEnded(Ledger day);
 		void ShopClosed(string reason);
 	}
@@ -59,6 +66,7 @@ namespace WebArtWork.CoffeeShop
 
 		// Worked out from the state at the start of an hour, or after the player changed something.
 		bool _ratesReady;
+		bool _arrivalsReady;
 		double _arrivalsPerTick;
 		double _servicePerTick;
 		double _wagesPerTick;
@@ -228,6 +236,8 @@ namespace WebArtWork.CoffeeShop
 			if (problem != null) return problem;
 			State.Cash -= Catalog.Software(id).Price;
 			State.Software.Add(id);
+			// From now on it is written down.
+			State.Unexplained.Remove(id);
 			_ratesReady = false;
 			return null;
 		}
@@ -373,8 +383,11 @@ namespace WebArtWork.CoffeeShop
 			}
 
 			if (!_ratesReady || tick % HourTicks == 0 || tick >= _nextChange) WorkOutRates(tick / HourTicks);
+			else if (!_arrivalsReady) WorkOutArrivals(tick / HourTicks);
 
 			if (tick == PostTick) PostOfTheDay(listener);
+			if (_failureDay != Day) PlanFailures(tick);
+			if (tick >= _nextFailure) FailuresOfTheDay(tick, listener);
 
 			Pay(ref s.Today.Wages, ref s.Total.Wages, _wagesPerTick);
 			Pay(ref s.Today.Rent, ref s.Total.Rent, _rentPerTick);
@@ -408,9 +421,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				s.ServicePart -= 1;
 				var waiter = TakeFromLine(false);
-				var sale = Complete(NextOrder());
-				listener?.CustomerServed(sale);
-				Praise(waiter, listener);
+				ServeByTeam(NextOrder(), waiter, listener);
 			}
 			LosePatience(listener);
 			Neglect(listener);
@@ -445,13 +456,19 @@ namespace WebArtWork.CoffeeShop
 			State.Cash -= amount;
 		}
 
+		void WorkOutArrivals(int hour)
+		{
+			var dayMood = 0.88 + 0.24 * Chance.Unit(Chance.Mix((ulong)Day * 104729));
+			var weekend = (Day - 1) % 7 >= 5 ? 1.2 : 1.0;
+			_arrivalsPerTick = Demand(true) * dayMood * weekend * HourWeights[hour] / OpenTicks;
+			_arrivalsReady = true;
+		}
+
 		void WorkOutRates(int hour)
 		{
 			var s = State;
 			LookAtTeam();
-			var dayMood = 0.88 + 0.24 * Chance.Unit(Chance.Mix((ulong)Day * 104729));
-			var weekend = (Day - 1) % 7 >= 5 ? 1.2 : 1.0;
-			_arrivalsPerTick = Demand(true) * dayMood * weekend * HourWeights[hour] / OpenTicks;
+			WorkOutArrivals(hour);
 			_servicePerTick = Capacity(true) / HourTicks;
 			_wagesPerTick = WagesPerDay / OpenTicks;
 			_rentPerTick = Catalog.DayRent / OpenTicks;
@@ -470,6 +487,7 @@ namespace WebArtWork.CoffeeShop
 			_dessertFactor = cook > 0 ? 1 + 0.8 * cook : 1;
 			_dessertCost = cook > 0 ? Catalog.DessertHomeCost : Catalog.DessertBoughtCost;
 			_seats = CurrentInterior?.Seats ?? 0;
+			WorkOutFailures();
 			_ratesReady = true;
 		}
 
@@ -556,6 +574,7 @@ namespace WebArtWork.CoffeeShop
 			s.Days.Add(day);
 			if (s.Days.Count > DaysKept) s.Days.RemoveAt(0);
 			s.Today = new Ledger();
+			RecordDay(day);
 			listener?.DayEnded(day);
 
 			if (s.Cash < Overdraft && day.Profit < 0)

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ITKamianets.Engine.Journal;
 using ITKamianets.Engine.Service;
 using ITKamianets.Engine.Social;
 
@@ -32,8 +33,11 @@ namespace WebArtWork.CoffeeShop
 		public double Rent;
 		public double Software;
 		public double Taxes;
+		/// <summary>Money lost by failures: theft, unpaid orders and the like, less what came back.</summary>
+		public double Losses;
+		public long Failures;
 
-		public double Costs => Ingredients + Wages + Rent + Software + Taxes;
+		public double Costs => Ingredients + Wages + Rent + Software + Taxes + Losses;
 		public double Profit => Sales - Costs;
 
 		public Ledger Copy() => (Ledger)MemberwiseClone();
@@ -51,6 +55,8 @@ namespace WebArtWork.CoffeeShop
 			Rent = Rent - before.Rent,
 			Software = Software - before.Software,
 			Taxes = Taxes - before.Taxes,
+			Losses = Losses - before.Losses,
+			Failures = Failures - before.Failures,
 		};
 	}
 
@@ -103,6 +109,10 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>What guests wrote, and the page where they write it.</summary>
 		public ReviewBook Reviews = new ReviewBook();
 		public SocialPage Page = new SocialPage();
+
+		/// <summary>What the programs of the shop recorded, and the money lost where no program looks, by the id of the missing one.</summary>
+		public ActivityBook Journal = new ActivityBook();
+		public Dictionary<string, double> Unexplained = new Dictionary<string, double>();
 
 		public Ledger Today = new Ledger();
 		public Ledger Total = new Ledger();

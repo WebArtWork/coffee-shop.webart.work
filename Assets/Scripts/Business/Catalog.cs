@@ -103,12 +103,12 @@ namespace WebArtWork.CoffeeShop
 
 		public static readonly IReadOnlyList<Software> SoftwareList = new[]
 		{
-			new Software { Id = SoftwareIds.Pos, Name = "Till system (POS)", Price = 6000, DayFee = 60, Required = true, Does = "Orders, receipts and card payments.", Effect = "Required to open the shop." },
-			new Software { Id = SoftwareIds.Stock, Name = "Stock control", Price = 4500, DayFee = 70, Does = "Counts beans, milk and cups, and warns before they run out.", Effect = "7% less spent on ingredients." },
-			new Software { Id = SoftwareIds.Accounting, Name = "Accounting", Price = 5000, DayFee = 80, Does = "Records, taxes and salaries in one place.", Effect = "Fines for mistakes drop by 1.5% of sales." },
-			new Software { Id = SoftwareIds.Shifts, Name = "Shift planner", Price = 3500, DayFee = 50, Does = "Who works when, with reminders for the team.", Effect = "5% less paid in wages (no overtime)." },
-			new Software { Id = SoftwareIds.Loyalty, Name = "Loyalty cards", Price = 7000, DayFee = 120, Does = "Every tenth coffee free, birthdays and favourites.", Effect = "10% more customers." },
-			new Software { Id = SoftwareIds.OnlineOrders, Name = "Online orders", Price = 9000, DayFee = 180, Does = "Order from the phone, pick up at the counter.", Effect = "15% more customers." },
+			new Software { Id = SoftwareIds.Pos, Name = "Till system (POS)", Price = 6000, DayFee = 60, Required = true, Does = "Orders and payments. Records who did not pay.", Effect = "Required to open the shop." },
+			new Software { Id = SoftwareIds.Stock, Name = "Stock control", Price = 4500, DayFee = 70, Does = "Counts the stock. Records theft and spoiled milk.", Effect = "7% less spent on ingredients." },
+			new Software { Id = SoftwareIds.Accounting, Name = "Accounting", Price = 5000, DayFee = 80, Does = "Taxes and salaries. Records missing and fake money.", Effect = "Fines for mistakes drop by 1.5% of sales." },
+			new Software { Id = SoftwareIds.Shifts, Name = "Shift planner", Price = 3500, DayFee = 50, Does = "Who works when. Records who comes late.", Effect = "5% less paid in wages (no overtime)." },
+			new Software { Id = SoftwareIds.Loyalty, Name = "Loyalty cards", Price = 7000, DayFee = 120, Does = "Every tenth coffee free. Records misused cards.", Effect = "10% more customers." },
+			new Software { Id = SoftwareIds.OnlineOrders, Name = "Online orders", Price = 9000, DayFee = 180, Does = "Order from the phone. Records orders left behind.", Effect = "15% more customers." },
 		};
 
 		public static readonly IReadOnlyList<Interior> Interiors = new[]

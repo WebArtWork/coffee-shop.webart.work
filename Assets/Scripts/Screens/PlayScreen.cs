@@ -89,7 +89,7 @@ namespace WebArtWork.CoffeeShop
 			};
 			game.Play.Started += Open;
 			game.Play.Ended += summary => Close();
-			game.Play.TaskFinished += result => Tell(result.Shown ? null : Result(result), true);
+			game.Play.TaskFinished += result => Tell(result.Shown ? null : Result(result), result.Failure == null);
 			Close();
 		}
 
@@ -288,6 +288,12 @@ namespace WebArtWork.CoffeeShop
 
 		public static string Result(WorkResult result)
 		{
+			switch (result.Failure?.Kind)
+			{
+				case ActivityIds.Unpaid: return Say.It("The guest ran away without paying {0}", UiKit.Money(-result.Failure.Money));
+				case ActivityIds.Refund: return Say.It("The guest gave the drink back. You return {0}", UiKit.Money(-result.Failure.Money));
+				case ActivityIds.ShortChange: return Say.It("You gave {0} too much change", UiKit.Money(-result.Failure.Money));
+			}
 			if (result.Review != null) return Say.It("Sold for {0}. The guest wrote: {1}", UiKit.Money(result.Sale.Value.Amount), Say.It(SocialTexts.Of(result.Review)));
 			if (result.Sale != null) return result.Tip > 0 ? Say.It("Sold for {0}, tip {1}", UiKit.Money(result.Sale.Value.Amount), UiKit.Money(result.Tip)) : Say.It("Sold for {0}, no tip", UiKit.Money(result.Sale.Value.Amount));
 			switch (result.RoleId)

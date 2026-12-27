@@ -199,6 +199,49 @@ namespace WebArtWork.CoffeeShop
 			Application.Quit();
 		}
 
+		/// <summary>Only what goes wrong and what the programs record.</summary>
+		IEnumerator Failures()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 400000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Cozy);
+			foreach (var id in new[] { SoftwareIds.Accounting, SoftwareIds.Shifts }) _game.BuySoftware(id);
+			_game.OpenShop();
+			_game.Hire(business.Candidates(RoleIds.Barista).First());
+			_game.Hire(business.Candidates(RoleIds.Cashier).First());
+			business.Advance(Business.DayTicks * 9 + 200);
+			_screens.Open(GameScreens.Place.None);
+			var theft = new ITKamianets.Engine.Journal.Activity { Kind = ActivityIds.DessertTheft, App = SoftwareIds.Stock, Money = -90, Count = 2, Negative = true };
+			var stolen = false;
+			_game.Crowd.Stolen += (what, place) => stolen = true;
+			_game.Crowd.Thief(ShopPlaces.Display, theft);
+			while (!stolen) yield return null;
+			yield return Shot("f1-thief", 0.4f);
+			var ran = false;
+			_game.Crowd.RanOff += (sale, place) => ran = true;
+			_game.Crowd.Serve(new Sale { Drink = "Latte", Amount = 85, Unpaid = true });
+			while (!ran) yield return null;
+			yield return Shot("f2-did-not-pay", 0.4f);
+			_screens.Open(GameScreens.Place.Software);
+			yield return Shot("f3-programs");
+			Press("Activities");
+			yield return Shot("f4-failures");
+			var claim = business.State.Journal.Latest.Last(a => business.AnswerTo(a) == FailureAnswer.Claim);
+			_game.HandleFailure(claim.Id);
+			yield return Shot("f5-claimed", 0.4f);
+			Press("Journal everything");
+			yield return Shot("f6-everything");
+			_screens.Open(GameScreens.Place.Reports);
+			yield return Shot("f7-reports");
+			_screens.Open(GameScreens.Place.None);
+			var clock = CoffeeShopGame.Now;
+			CoffeeShopGame.Now = () => clock() + 3 * 3600 * 1000;
+			yield return Shot("f8-away", 1f);
+			Application.Quit();
+		}
+
 		static void Press(string name)
 		{
 			foreach (var button in FindObjectsByType<UnityEngine.UI.Button>())
@@ -224,6 +267,11 @@ namespace WebArtWork.CoffeeShop
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-social") >= 0)
 			{
 				yield return Social();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-failures") >= 0)
+			{
+				yield return Failures();
 				yield break;
 			}
 			yield return Shot("01-welcome", 1.5f);

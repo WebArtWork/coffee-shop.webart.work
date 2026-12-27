@@ -1,4 +1,5 @@
 using System;
+using ITKamianets.Engine.Journal;
 using ITKamianets.Engine.Service;
 using ITKamianets.Engine.Social;
 using ITKamianets.Engine.Work;
@@ -31,6 +32,8 @@ namespace WebArtWork.CoffeeShop
 		public double Clean;
 		/// <summary>What the guest wrote about it; null when they wrote nothing.</summary>
 		public Review Review;
+		/// <summary>What went wrong with the guest; null when nothing did.</summary>
+		public Activity Failure;
 		/// <summary>The new post on the page; only for marketing.</summary>
 		public SocialPost Post;
 		/// <summary>What the player got better at, and whether that was the last time somebody had to help.</summary>
@@ -134,14 +137,17 @@ namespace WebArtWork.CoffeeShop
 					TakeFromLine(true);
 					MyOrder = null;
 					WantsOrder = false;
-					result.Sale = Complete(order);
+					var sale = Complete(order);
+					result.Failure = FailByHand(order, quality, ref sale);
+					result.Sale = sale;
 					// Good work gets a tip, and people remember a bad coffee longer than a good one.
-					result.Tip = quality < 0.6 ? 0 : Math.Round(order.Amount * 0.25 * quality);
+					result.Tip = quality < 0.6 || sale.Unpaid ? 0 : Math.Round(order.Amount * 0.25 * quality);
 					s.Cash += result.Tip;
 					s.Today.Sales += result.Tip;
 					s.Total.Sales += result.Tip;
 					Rate(0.002 * (quality - 0.5));
-					result.Review = TellAboutPlayer(quality, patience);
+					// Who runs away writes nothing.
+					if (!sale.Unpaid) result.Review = TellAboutPlayer(quality, patience);
 					break;
 				case RoleIds.Manager:
 					Rate(quality >= 0.5 ? 0.008 * quality : -0.004);

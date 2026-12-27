@@ -16,6 +16,8 @@
 		"ITKamianets.Engine.Work",
 		"ITKamianets.Engine.Service",
 		"ITKamianets.Engine.Social",
+		"ITKamianets.Engine.Journal",
+		"ITKamianets.Engine.Journal.UI",
 		"ITKamianets.Engine.Social.UI",
 		"Unity.InputSystem",
 		"UnityEngine.UI"

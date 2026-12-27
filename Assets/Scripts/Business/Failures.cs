@@ -1,0 +1,329 @@
+using System;
+using System.Collections.Generic;
+using ITKamianets.Engine.Journal;
+using ITKamianets.Engine.Service;
+
+namespace WebArtWork.CoffeeShop
+{
+	/// <summary>Stable ids of what the programs record. They go into the save and later into real software: never rename them.</summary>
+	public static class ActivityIds
+	{
+		// Failures.
+		public const string Unpaid = "unpaid", Refund = "refund", ShortChange = "short-change", TillTheft = "till-theft", FakeMoney = "fake-money";
+		public const string DessertTheft = "dessert-theft", Spoiled = "spoiled", ShortDelivery = "short-delivery", Broken = "broken";
+		public const string Chargeback = "chargeback", Late = "late", NotCollected = "not-collected", CardAbuse = "card-abuse";
+		// The normal day.
+		public const string DaySales = "day-sales", DaySupplies = "day-supplies", DayTaxes = "day-taxes", DayWages = "day-wages", Returned = "returned";
+	}
+
+	/// <summary>What can go wrong, which program notices it, and what the owner can do then.</summary>
+	public sealed class Failure
+	{
+		public string Id;
+		/// <summary>The program that records it. Without the program the money is simply gone.</summary>
+		public string App;
+		/// <summary>How likely the owner gets money back by asking for it, and how much of it.</summary>
+		public double Luck, Part;
+		/// <summary>It is about somebody's work: the owner can talk to them.</summary>
+		public bool Talk;
+
+		public static readonly IReadOnlyList<Failure> All = new[]
+		{
+			new Failure { Id = ActivityIds.Unpaid, App = SoftwareIds.Pos, Luck = 0.35, Part = 1 },
+			new Failure { Id = ActivityIds.Refund, App = SoftwareIds.Pos, Talk = true },
+			new Failure { Id = ActivityIds.ShortChange, App = SoftwareIds.Pos, Talk = true },
+			new Failure { Id = ActivityIds.TillTheft, App = SoftwareIds.Accounting, Luck = 0.4, Part = 0.7 },
+			new Failure { Id = ActivityIds.FakeMoney, App = SoftwareIds.Accounting },
+			new Failure { Id = ActivityIds.Chargeback, App = SoftwareIds.Accounting, Luck = 0.6, Part = 1 },
+			new Failure { Id = ActivityIds.DessertTheft, App = SoftwareIds.Stock },
+			new Failure { Id = ActivityIds.Spoiled, App = SoftwareIds.Stock },
+			new Failure { Id = ActivityIds.ShortDelivery, App = SoftwareIds.Stock, Luck = 0.9, Part = 1 },
+			new Failure { Id = ActivityIds.Broken, App = SoftwareIds.Stock },
+			new Failure { Id = ActivityIds.Late, App = SoftwareIds.Shifts, Talk = true },
+			new Failure { Id = ActivityIds.NotCollected, App = SoftwareIds.OnlineOrders, Luck = 0.6, Part = 0.5 },
+			new Failure { Id = ActivityIds.CardAbuse, App = SoftwareIds.Loyalty },
+		};
+
+		public static Failure Of(string id)
+		{
+			foreach (var failure in All)
+				if (failure.Id == id) return failure;
+			return null;
+		}
+	}
+
+	public enum FailureAnswer { None, Claim, Talk }
+
+	/// <summary>
+	/// What goes wrong in a real shop: guests who do not pay, theft, spoiled milk, a wrong banknote. It always costs money. The
+	/// program of that part of the business records it as a negative activity; without the program the owner only sees that
+	/// money is missing. Like everything here it follows from the numbers of guests and days, never from a random generator.
+	/// </summary>
+	public sealed partial class Business
+	{
+		// One of so many orders goes wrong when an average person works; owners who do everything alone miss more.
+		const double UnpaidChance = 0.014;
+		const double RefundChance = 0.010;
+		const double ShortChangeChance = 0.007;
+		const double CardAbuseChance = 0.007;
+		const double OwnerCare = 1.6;
+		/// <summary>The player in a shift sees the guest, but some still run.</summary>
+		const double UnpaidByHand = 0.02;
+		/// <summary>A drink made worse than this is given back.</summary>
+		public const double RefundQuality = 0.4;
+
+		/// <summary>What can happen once a day, and how likely.</summary>
+		static readonly (string Id, double Chance)[] OfTheDay =
+		{
+			(ActivityIds.TillTheft, 0.05), (ActivityIds.FakeMoney, 0.06), (ActivityIds.Chargeback, 0.08), (ActivityIds.DessertTheft, 0.20),
+			(ActivityIds.Spoiled, 0.22), (ActivityIds.ShortDelivery, 0.12), (ActivityIds.Broken, 0.18), (ActivityIds.Late, 0.05), (ActivityIds.NotCollected, 0.35),
+		};
+		readonly int[] _failureTicks = new int[OfTheDay.Length];
+		long _failureDay;
+		int _nextFailure = int.MaxValue;
+
+		double _unpaidChance, _refundChance, _changeChance, _abuseChance;
+
+		/// <summary>1 for an average person; more for a careless one, less for a good one or after a talk.</summary>
+		double Care(string roleId)
+		{
+			var sum = 0.0;
+			var count = 0;
+			foreach (var employee in State.Team)
+			{
+				if (employee.RoleId != roleId) continue;
+				sum += CareOf(employee);
+				count++;
+			}
+			return count == 0 ? OwnerCare : sum / count;
+		}
+
+		double CareOf(Employee employee) => (1.7 - employee.Skill) / 0.7 * (Day - employee.TalkedDay < TalkDays ? 0.6 : 1);
+
+		/// <summary>Somebody who watches over everything: a manager, or the player who works in the shop.</summary>
+		double Watch => Skill(RoleIds.Manager, true) > 0 || (ShiftRole == RoleIds.Manager && !_attention.Idle) ? 0.7 : ShiftRole != null && !_attention.Idle ? 0.85 : 1;
+
+		void WorkOutFailures()
+		{
+			var watch = Watch;
+			_unpaidChance = UnpaidChance * Care(RoleIds.Cashier) * watch;
+			_changeChance = ShortChangeChance * Care(RoleIds.Cashier) * watch;
+			_refundChance = RefundChance * Care(RoleIds.Barista) * watch;
+			_abuseChance = HasSoftware(SoftwareIds.Loyalty) ? CardAbuseChance * watch : 0;
+		}
+
+		// ---- With a guest ----
+
+		/// <summary>The team serves a guest, and sometimes it goes wrong.</summary>
+		void ServeByTeam(Order order, Waiter waiter, IBusinessListener listener)
+		{
+			var number = State.CustomerNumber;
+			var unpaid = Chance.Of(number, 101) < _unpaidChance;
+			// Nobody sits down after that.
+			if (unpaid) order.WantsToStay = false;
+			var sale = Complete(order);
+			sale.Unpaid = unpaid;
+			sale.Refund = !unpaid && Chance.Of(number, 102) < _refundChance;
+			listener?.CustomerServed(sale);
+			if (unpaid) Fail(ActivityIds.Unpaid, order.Amount, 1, RoleIds.Cashier, listener);
+			else if (sale.Refund) GiveBack(order, number, listener);
+			else
+			{
+				if (Chance.Of(number, 103) < _changeChance) Fail(ActivityIds.ShortChange, 20 + 10 * (int)(Chance.Of(number, 104) * 9), 1, RoleIds.Cashier, listener);
+				if (Chance.Of(number, 105) < _abuseChance) Fail(ActivityIds.CardAbuse, order.Drink.Price, 1, null, listener);
+				Praise(waiter, listener);
+			}
+		}
+
+		void GiveBack(Order order, long number, IBusinessListener listener)
+		{
+			var activity = Fail(ActivityIds.Refund, order.Amount, 1, RoleIds.Barista, listener);
+			if (Chance.Of(number, 106) < 0.5) Write(Chance.Of(number, 107) < 0.5 ? 1 : 2, ReasonIds.BadCoffee, activity.PersonId, activity.PersonName, RoleIds.Barista, listener);
+		}
+
+		/// <summary>What went wrong with the guest the player served; null when nothing did.</summary>
+		Activity FailByHand(Order order, double quality, ref Sale sale)
+		{
+			var number = State.Total.Served;
+			if (Chance.Of(number, 108) < UnpaidByHand)
+			{
+				sale.Unpaid = true;
+				return FailOfPlayer(ActivityIds.Unpaid, order.Amount);
+			}
+			if (ShiftRole == RoleIds.Barista && quality < RefundQuality)
+			{
+				sale.Refund = true;
+				return FailOfPlayer(ActivityIds.Refund, order.Amount);
+			}
+			return ShiftRole == RoleIds.Cashier && quality < 0.5 ? FailOfPlayer(ActivityIds.ShortChange, 20 + 10 * (int)(Chance.Of(number, 109) * 4)) : null;
+		}
+
+		Activity FailOfPlayer(string id, double money) => Record(Failure.Of(id), money, 1, OwnerId, null, ShiftRole, null);
+
+		// ---- Once a day ----
+
+		/// <summary>When each of these things would happen today. Only the day decides about the time; how likely it is depends on the shop at that minute.</summary>
+		void PlanFailures(int tick)
+		{
+			if (_failureDay != Day)
+			{
+				_failureDay = Day;
+				for (var i = 0; i < OfTheDay.Length; i++) _failureTicks[i] = 90 + (int)(Chance.Of(Day, 120 + (ulong)i) * (OpenTicks - 120));
+			}
+			_nextFailure = int.MaxValue;
+			foreach (var at in _failureTicks)
+				if (at >= tick) _nextFailure = Math.Min(_nextFailure, at);
+		}
+
+		void FailuresOfTheDay(int tick, IBusinessListener listener)
+		{
+			for (var i = 0; i < OfTheDay.Length; i++)
+				if (_failureTicks[i] == tick) MayFail(OfTheDay[i].Id, OfTheDay[i].Chance, Chance.Of(Day, 140 + (ulong)i), Chance.Of(Day, 160 + (ulong)i), listener);
+			PlanFailures(tick + 1);
+		}
+
+		void MayFail(string id, double chance, double roll, double size, IBusinessListener listener)
+		{
+			var s = State;
+			chance *= Watch;
+			// A thief waits until nobody looks.
+			var asleep = _idle.Count > 0 || (ShiftRole != null && _attention.Idle);
+			switch (id)
+			{
+				case ActivityIds.TillTheft:
+					var stolen = Math.Round(s.Today.Sales * (0.05 + 0.10 * size));
+					if (roll < chance * (asleep ? 4 : 1) && stolen >= 50) FailAsleep(id, stolen, 1, listener);
+					break;
+				case ActivityIds.DessertTheft:
+					if (roll >= chance * (asleep ? 3 : 1)) break;
+					var cakes = 1 + (int)(size * 3);
+					// Cakes made by the player are gone from the display too; the others are paid for again.
+					s.FreshDesserts = Math.Max(0, s.FreshDesserts - cakes);
+					FailAsleep(id, cakes * _dessertCost, cakes, listener);
+					break;
+				case ActivityIds.FakeMoney:
+					if (roll < chance * Care(RoleIds.Cashier) && s.Today.Sales > 500) Fail(id, size < 0.7 ? 200 : 500, 1, RoleIds.Cashier, listener);
+					break;
+				case ActivityIds.Chargeback:
+					if (roll < chance && s.Total.Served > 50) Fail(id, Math.Round(85 + 260 * size), 1, null, listener);
+					break;
+				case ActivityIds.Spoiled:
+					var milk = 2 + (int)(size * 5);
+					if (roll < chance * (s.SupplyMinutes > 0 ? 0.4 : Care(RoleIds.Purchasing)) * (HasSoftware(SoftwareIds.Stock) ? 0.6 : 1)) Fail(id, milk * 45, milk, RoleIds.Purchasing, listener);
+					break;
+				case ActivityIds.ShortDelivery:
+					if (roll < chance) Fail(id, Math.Round(120 + 240 * size), 1, null, listener);
+					break;
+				case ActivityIds.Broken:
+					var cups = 1 + (int)(size * 5);
+					if (roll < chance) Fail(id, cups * 35, cups, null, listener);
+					break;
+				case ActivityIds.Late:
+					if (s.Team.Count == 0) break;
+					var late = s.Team[(int)(size * s.Team.Count)];
+					if (roll < chance * s.Team.Count * CareOf(late) * (HasSoftware(SoftwareIds.Shifts) ? 0.7 : 1)) Record(Failure.Of(id), Math.Round(late.DayWage * 0.15), 1, late.Id, late.Name, late.RoleId, listener);
+					break;
+				case ActivityIds.NotCollected:
+					if (HasSoftware(SoftwareIds.OnlineOrders) && roll < chance) Fail(id, Math.Round(90 + 160 * size), 1, null, listener);
+					break;
+			}
+		}
+
+		// ---- Counting and recording ----
+
+		/// <summary>It happened because somebody did not look; when everybody worked it is nobody's fault.</summary>
+		void FailAsleep(string id, double money, int count, IBusinessListener listener)
+		{
+			if (_idle.Count > 0) Record(Failure.Of(id), money, count, _idle[0].Id, _idle[0].Name, _idle[0].RoleId, listener);
+			else if (ShiftRole != null && _attention.Idle) Record(Failure.Of(id), money, count, OwnerId, null, ShiftRole, listener);
+			else Record(Failure.Of(id), money, count, null, null, null, listener);
+		}
+
+		Activity Fail(string id, double money, int count, string role, IBusinessListener listener)
+		{
+			string person = null, name = null;
+			if (role != null) OneOf(role, State.Total.Served + State.Tick, out person, out name);
+			return Record(Failure.Of(id), money, count, person, name, role, listener);
+		}
+
+		Activity Record(Failure failure, double money, int count, string personId, string personName, string roleId, IBusinessListener listener)
+		{
+			var s = State;
+			Pay(ref s.Today.Losses, ref s.Total.Losses, money);
+			s.Today.Failures++;
+			s.Total.Failures++;
+			var activity = new Activity { Tick = s.Tick, App = failure.App, Kind = failure.Id, Negative = true, Money = -money, Count = count, PersonId = personId, PersonName = personName, RoleId = roleId };
+			var recorded = HasSoftware(failure.App);
+			if (recorded) s.Journal.Add(activity);
+			else s.Unexplained[failure.App] = MissingFor(failure.App) + money;
+			listener?.Failed(activity, recorded);
+			return activity;
+		}
+
+		/// <summary>At closing time each program writes down the normal day.</summary>
+		void RecordDay(Ledger day)
+		{
+			RecordNormal(SoftwareIds.Pos, ActivityIds.DaySales, day.Sales, (int)day.Served);
+			RecordNormal(SoftwareIds.Stock, ActivityIds.DaySupplies, -day.Ingredients, 0);
+			RecordNormal(SoftwareIds.Accounting, ActivityIds.DayTaxes, -day.Taxes, 0);
+			if (State.Team.Count > 0) RecordNormal(SoftwareIds.Shifts, ActivityIds.DayWages, -day.Wages, State.Team.Count);
+		}
+
+		void RecordNormal(string app, string kind, double money, int count)
+		{
+			if (HasSoftware(app)) State.Journal.Add(new Activity { Tick = State.Tick, App = app, Kind = kind, Money = Math.Round(money), Count = count });
+		}
+
+		// ---- The owner ----
+
+		/// <summary>Money that disappeared where no program looks.</summary>
+		public double MissingFor(string app) => State.Unexplained.TryGetValue(app, out var money) ? money : 0;
+
+		/// <summary>The program that would explain the most missing money; null when nothing is missing.</summary>
+		public Software BlindSpot(out double missing)
+		{
+			missing = 0;
+			Software worst = null;
+			foreach (var software in Catalog.SoftwareList)
+			{
+				var money = MissingFor(software.Id);
+				if (money <= missing) continue;
+				missing = money;
+				worst = software;
+			}
+			return worst;
+		}
+
+		/// <summary>What the owner can still do about a failure.</summary>
+		public FailureAnswer AnswerTo(Activity activity)
+		{
+			var failure = Failure.Of(activity.Kind);
+			if (failure == null || activity.Handled) return FailureAnswer.None;
+			if (failure.Luck > 0) return FailureAnswer.Claim;
+			return failure.Talk && State.Team.Exists(e => e.Id == activity.PersonId) ? FailureAnswer.Talk : FailureAnswer.None;
+		}
+
+		/// <summary>Asks for the money back, or talks to the person. False when there is nothing to do.</summary>
+		public bool Handle(long activityId, out double returned)
+		{
+			returned = 0;
+			var activity = State.Journal.Find(activityId);
+			if (activity == null) return false;
+			switch (AnswerTo(activity))
+			{
+				case FailureAnswer.Talk:
+					activity.Handled = true;
+					return Talk(activity.PersonId);
+				case FailureAnswer.Claim:
+					activity.Handled = true;
+					var failure = Failure.Of(activity.Kind);
+					if (Chance.Of(activity.Id, 181) >= failure.Luck) return true;
+					returned = Math.Round(-activity.Money * failure.Part);
+					Pay(ref State.Today.Losses, ref State.Total.Losses, -returned);
+					State.Journal.Add(new Activity { Tick = State.Tick, App = activity.App, Kind = ActivityIds.Returned, Money = returned, About = activity.Id });
+					return true;
+				default: return false;
+			}
+		}
+	}
+}

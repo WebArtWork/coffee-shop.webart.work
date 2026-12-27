@@ -476,6 +476,52 @@ namespace WebArtWork.CoffeeShop.Tests
 			LogAssert.NoUnexpectedReceived();
 		}
 
+		/// <summary>A guest runs away without paying, a thief comes in, and the journal of the programs shows it all in red.</summary>
+		[UnityTest]
+		public IEnumerator Failures_AreSeenAndCanBeHandled()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.State.Cash = 1_000_000;
+			_game.Hire(_game.Business.Candidates(RoleIds.Barista)[0]);
+			_game.Hire(_game.Business.Candidates(RoleIds.Cashier)[0]);
+			var (ran, stolen) = (0, 0);
+			_game.Crowd.RanOff += (sale, place) => ran++;
+			_game.Crowd.Stolen += (what, place) => stolen++;
+			var people = _game.Crowd.People;
+			_game.Crowd.Thief(ShopPlaces.Display, new ITKamianets.Engine.Journal.Activity { Kind = ActivityIds.DessertTheft, Money = -60, Count = 2, Negative = true });
+			Assert.AreEqual(people + 1, _game.Crowd.People);
+			_game.Crowd.Serve(new Sale { Drink = "Latte", Amount = 85, Unpaid = true });
+			var end = Time.realtimeSinceStartup + 40f;
+			while ((ran == 0 || stolen == 0) && Time.realtimeSinceStartup < end) yield return null;
+			Assert.AreEqual(1, ran);
+			Assert.AreEqual(1, stolen);
+			yield return null;
+			AssertUkrainian("Thief");
+
+			var business = _game.Business;
+			ITKamianets.Engine.Journal.Activity Claimable() => business.State.Journal.Latest.Find(a => business.AnswerTo(a) == FailureAnswer.Claim);
+			for (var i = 0; i < Business.DayTicks * 60 && (Claimable() == null || business.BlindSpot(out _) == null); i++) business.Advance(1);
+			var failure = Claimable();
+			Assert.Greater(business.State.Journal.UnseenFailures, 0);
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Software);
+			yield return null;
+			AssertUkrainian("Programs");
+			yield return Press("Activities");
+			Assert.AreEqual(0, business.State.Journal.UnseenFailures);
+			AssertUkrainian("Failures");
+			yield return Press("Handle activity " + failure.Id);
+			Assert.IsTrue(failure.Handled);
+			Assert.IsNull(Find("Handle activity " + failure.Id));
+			yield return Press("Journal everything");
+			AssertUkrainian("Everything");
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Reports);
+			yield return null;
+			AssertUkrainian("Reports");
+			LogAssert.NoUnexpectedReceived();
+		}
+
 		static string FindEnd() => Find("Back to the business").name;
 
 		/// <summary>The whole way on foot: the player can reach every place of every role in every interior.</summary>

@@ -20,7 +20,8 @@ namespace WebArtWork.CoffeeShop.Tests
 				.Concat(Learning.Skills.Select(s => s.Name))
 				.Concat(Catalog.PriceNames)
 				.Concat(Catalog.FirstNames)
-				.Concat(SocialTexts.All());
+				.Concat(SocialTexts.All())
+				.Concat(JournalTexts.All());
 
 		[Test]
 		public void Ukrainian_HasEveryTextOfTheCatalog() =>
@@ -31,7 +32,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Ukrainian_HasEverySentenceOfTheCode()
 		{
 			var missing = new List<string>();
-			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Screens/PagePanel.cs", "Shop/StaffView.cs", "Play/Mentor.cs", "Business/Learning.cs", "../../Packages/com.itkamianets.3d-unity-work/Runtime/WorkRun.cs" })
+			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Screens/PagePanel.cs", "Screens/JournalPanel.cs", "Shop/StaffView.cs", "Play/Mentor.cs", "Business/Learning.cs", "../../Packages/com.itkamianets.3d-unity-work/Runtime/WorkRun.cs" })
 			{
 				var code = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", file));
 				foreach (Match match in Regex.Matches(code, "\"((?:[^\"\\\\\r\n]|\\\\.)*)\""))
@@ -42,7 +43,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			}
 			// Prefixes of the names of objects, and a reason shown as the price; never on the screen.
-			missing.RemoveAll(t => new[] { "Role ", "Hire ", "Software ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Talk ", "Call back", "About: Olena, barista", "Unknown role: " }.Contains(t) || t == "Not enough money");
+			missing.RemoveAll(t => new[] { "Role ", "Hire ", "Software ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Talk ", "Handle activity ", "Call back", "About: Olena, barista", "Unknown role: " }.Contains(t) || t == "Not enough money");
 			CollectionAssert.IsEmpty(missing);
 		}
 

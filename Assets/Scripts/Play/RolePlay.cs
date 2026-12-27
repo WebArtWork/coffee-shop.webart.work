@@ -298,7 +298,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			Mentor.TaskFinished(result);
 			if (result.Mastered) _summary.Mastered.Add(result.Skill);
-			if (!result.Shown) _summary.Money += (result.Sale?.Amount ?? 0) + result.Tip;
+			if (!result.Shown) _summary.Money += (result.Sale?.Amount ?? 0) + result.Tip + (result.Failure?.Money ?? 0);
 			_summary.Minutes += result.Minutes;
 			_summary.Desserts += result.Desserts;
 			_summary.Clean += result.Clean;

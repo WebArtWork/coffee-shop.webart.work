@@ -39,6 +39,23 @@ One real second is one minute in the shop. A business day lasts 12 and a half re
 
 **Controls:** drag or W A S D to move, mouse wheel or pinch to zoom, Esc for the menu. In a role: W A S D and the mouse to walk and look, E or the left button to work (hold it to mix and mop), Esc for a break. On a phone: the stick, a drag to look, and the button.
 
+## What goes wrong
+
+Every shop loses some money. Good people, a manager and the right programs make it less, and each program records the failures of its own part as negative activities (`Software`, then `Activities`). Without the program the money is still gone, and nobody knows why.
+
+| Program | Records |
+| --- | --- |
+| Till system | A guest left without paying, money back for a bad drink, too much change given |
+| Stock control | Desserts stolen, milk spoiled, a delivery that was too small, broken cups |
+| Accounting | Money stolen from the till, a fake banknote, a payment the bank took back |
+| Shift planner | Somebody came late |
+| Loyalty cards | A free coffee taken twice |
+| Online orders | An order nobody picked up |
+
+At closing time the programs also record the normal day: sales, ingredients, taxes, wages. The owner can ask for some of the money back, or talk to the person. How often things go wrong and what they cost are game numbers, not statistics.
+
+**For the next version:** real software connects through `IActivitySink` of [3d-unity-journal](Packages/com.itkamianets.3d-unity-journal/README.md). Every activity has a stable id, a program, an amount and a person, and the outbox repeats what did not arrive. Nothing is sent anywhere yet.
+
 ## How long things take
 
 The green part of a bar is the time a real coffee shop needs. The game runs work at the counter 2.75 times faster, and waiting for tea or the oven much faster.

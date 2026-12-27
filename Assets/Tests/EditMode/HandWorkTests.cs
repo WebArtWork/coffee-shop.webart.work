@@ -148,12 +148,13 @@ namespace WebArtWork.CoffeeShop.Tests
 			foreach (var role in Catalog.Roles)
 			{
 				// Four busy days with a small team; the player does a task every 25 minutes.
-				double Cash(bool works)
+				double Cash(bool works, int from)
 				{
 					var business = NewShop(RoleIds.Barista, RoleIds.Cashier);
 					business.State.Cash = 100000;
 					business.State.Rating = 3.5;
 					business.State.Cleanliness = 0.6;
+					business.State.Tick = Business.DayTicks * from;
 					if (works) business.StartShift(role.Id);
 					for (var i = 0; i < Business.DayTicks * 4; i++)
 					{
@@ -163,7 +164,10 @@ namespace WebArtWork.CoffeeShop.Tests
 					}
 					return business.State.Cash;
 				}
-				Assert.Greater(Cash(true), Cash(false), role.Id);
+				// Several starts: what goes wrong on one day must not decide.
+				double Sum(bool works) => Enumerable.Range(0, 8).Sum(i => Cash(works, i * 7));
+				TestContext.WriteLine($"{role.Id}: {(Sum(true) - Sum(false)) / 32:0} more a day");
+				Assert.Greater(Sum(true), Sum(false), role.Id);
 			}
 		}
 

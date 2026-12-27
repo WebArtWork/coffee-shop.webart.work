@@ -158,7 +158,9 @@ namespace WebArtWork.CoffeeShop
 					MyOrder = null;
 					WantsOrder = false;
 					Lose(1);
-					listener?.CustomerLeft(true, Write(1, idle ? ReasonIds.Forgotten : ReasonIds.Wait, OwnerId, null, ShiftRole, listener));
+					// Written first: behind the question mark it would only happen while somebody watches.
+					var angry = Write(1, idle ? ReasonIds.Forgotten : ReasonIds.Wait, OwnerId, null, ShiftRole, listener);
+					listener?.CustomerLeft(true, angry);
 				}
 			}
 			for (int at; (at = WaitingLine.WhoLeaves(s.Line, s.Tick, MyOrder != null ? 1 : 0)) >= 0;)
@@ -167,7 +169,8 @@ namespace WebArtWork.CoffeeShop
 				s.Line.RemoveAt(at);
 				s.Queue--;
 				Lose(1);
-				listener?.CustomerLeft(false, Complain(number, false, listener));
+				var review = Complain(number, false, listener);
+				listener?.CustomerLeft(false, review);
 			}
 		}
 
@@ -297,6 +300,8 @@ namespace WebArtWork.CoffeeShop
 			});
 			// Every star that people read moves the rating a little towards it, and some start or stop to follow the page.
 			s.Rating = Clamp(s.Rating + (stars - s.Rating) * 0.01, 1, 5);
+			// The next minute counts with the new rating, also when the game is loaded in between.
+			_arrivalsReady = false;
 			s.Page.Follow(review.Good ? 0.5 : review.Bad ? -0.003 * s.Page.Followers : 0);
 			listener?.ReviewWritten(review);
 			return review;

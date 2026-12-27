@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ITKamianets.Engine.Journal;
 using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
@@ -21,6 +22,14 @@ namespace WebArtWork.CoffeeShop
 		public event Action<Vector3> TurnedAway;
 		/// <summary>Somebody waited too long and leaves from this place.</summary>
 		public event Action<Vector3> GaveUp;
+
+		/// <summary>Somebody took the order and runs without paying.</summary>
+		public event Action<Sale, Vector3> RanOff;
+		/// <summary>A thief has just taken something here.</summary>
+		public event Action<Activity, Vector3> Stolen;
+
+		const float RunSpeed = 4.8f;
+		float _walkSpeed;
 
 		sealed class Customer
 		{
@@ -119,7 +128,8 @@ namespace WebArtWork.CoffeeShop
 				return;
 			}
 			// More sales than people on screen: the money still shows at the till.
-			OrderHanded?.Invoke(sale, ShopPlaces.Till);
+			if (sale.Unpaid) RanOff?.Invoke(sale, ShopPlaces.Till);
+			else OrderHanded?.Invoke(sale, ShopPlaces.Till);
 		}
 
 		/// <summary>The first guest who still waits is the player's: the team serves the others.</summary>
@@ -168,6 +178,24 @@ namespace WebArtWork.CoffeeShop
 			MoveUp();
 		}
 
+		/// <summary>Walks in like a guest, takes something at this place and runs.</summary>
+		public void Thief(Vector3 place, Activity what)
+		{
+			if (People >= MostPeople)
+			{
+				Stolen?.Invoke(what, place);
+				return;
+			}
+			var view = Take();
+			view.Place(StreetEnd(), 0f);
+			view.Walk(() =>
+			{
+				Stolen?.Invoke(what, place);
+				view.Speed = RunSpeed;
+				Leave(view, place, new Vector3(place.x, 0f, ShopPlaces.AisleZ));
+			}, ShopPlaces.DoorOutside, ShopPlaces.DoorInside, new Vector3(ShopPlaces.DoorInside.x, 0f, ShopPlaces.AisleZ), new Vector3(place.x, 0f, ShopPlaces.AisleZ), place);
+		}
+
 		/// <summary>Closing time: whoever still waits goes home; whoever has an order may still take it.</summary>
 		public void SendHome()
 		{
@@ -210,7 +238,12 @@ namespace WebArtWork.CoffeeShop
 			_nextHandOver = Time.time + 0.45f;
 			_queue.RemoveAt(at);
 			first.View.Cup.SetActive(true);
-			OrderHanded?.Invoke(first.Sale, first.View.transform.position);
+			if (first.Sale.Unpaid)
+			{
+				RanOff?.Invoke(first.Sale, first.View.transform.position);
+				first.View.Speed = RunSpeed;
+			}
+			else OrderHanded?.Invoke(first.Sale, first.View.transform.position);
 
 			var away = ShopPlaces.Till + new Vector3(0.75f, 0f, -0.45f);
 			var aisle = new Vector3(ShopPlaces.Till.x + 0.75f, 0f, ShopPlaces.AisleZ);
@@ -290,6 +323,8 @@ namespace WebArtWork.CoffeeShop
 				view = Instantiate(PersonPrefab, transform);
 				_all.Add(view);
 			}
+			if (_walkSpeed <= 0f) _walkSpeed = view.Speed;
+			view.Speed = _walkSpeed;
 			view.Working = false;
 			view.Dress(Basis, _number++, false, Palette.Brand);
 			return view;

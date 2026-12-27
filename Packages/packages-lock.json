@@ -61,6 +61,14 @@
       },
       "hash": "f550a972dbd0a78e11b834781093f1bdc0181ebf"
     },
+    "com.itkamianets.3d-unity-journal": {
+      "version": "file:com.itkamianets.3d-unity-journal",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.unity.ugui": "2.7.0"
+      }
+    },
     "com.itkamianets.3d-unity-save": {
       "version": "https://github.com/IT-Kamianets/3d-unity-save.git#v0.2.0",
       "depth": 0,
