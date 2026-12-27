@@ -50,10 +50,10 @@ namespace WebArtWork.CoffeeShop
 				card.gameObject.SetActive(false);
 			}
 
-			_banner = Centered(_kit.Card("Banner", _root, 0, 0, 560, 84, Palette.Brand), new Vector2(0.5f, 1f));
+			_banner = Centered(_kit.Card("Banner", _root, 0, 0, 760, 84, Palette.Brand), new Vector2(0.5f, 1f));
 			_banner.anchoredPosition = new Vector2(0f, -196f);
 			_banner.GetComponent<Image>().raycastTarget = false;
-			_bannerText = _kit.Text(_banner, "", 0, 0, 560, 84, 32, Palette.Cream, TextAnchor.MiddleCenter, true, false);
+			_bannerText = _kit.Text(_banner, "", 20, 0, 720, 84, 32, Palette.Cream, TextAnchor.MiddleCenter, true, false);
 			_banner.gameObject.SetActive(false);
 		}
 
@@ -107,7 +107,9 @@ namespace WebArtWork.CoffeeShop
 				var tag = _tags[i];
 				var shown = i < tags.Count && tags[i].Who != null && Put(tag.rectTransform, tags[i].Who.position + Vector3.up * 2.05f);
 				tag.enabled = shown;
-				if (shown) UiBuilder.SetText(tag, tags[i].Text);
+				if (!shown) continue;
+				UiBuilder.SetText(tag, tags[i].Text);
+				tag.color = tags[i].Alert ? Palette.Amber : Palette.Cream;
 			}
 
 			if (!_banner.gameObject.activeSelf) return;

@@ -70,6 +70,20 @@
       },
       "hash": "528f16128cf6f0c888155924e58f839979b877e4"
     },
+    "com.itkamianets.3d-unity-service": {
+      "version": "file:com.itkamianets.3d-unity-service",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {}
+    },
+    "com.itkamianets.3d-unity-social": {
+      "version": "file:com.itkamianets.3d-unity-social",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.unity.ugui": "2.7.0"
+      }
+    },
     "com.itkamianets.3d-unity-synth": {
       "version": "https://github.com/IT-Kamianets/3d-unity-synth.git#v0.1.0",
       "depth": 0,
@@ -106,6 +120,12 @@
         "com.unity.modules.jsonserialize": "1.0.0"
       },
       "hash": "aca6168d878a305cadc383824b2127a8ebb463b4"
+    },
+    "com.itkamianets.3d-unity-work": {
+      "version": "file:com.itkamianets.3d-unity-work",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {}
     },
     "com.unity.burst": {
       "version": "2.0.0",

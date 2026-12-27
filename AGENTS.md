@@ -16,13 +16,14 @@ The player can also **play any of the eight roles in first person** (`Work` at t
 | --- | --- |
 | `Assets/Scripts/Business/` | The rules, plain C# without scene objects. `Catalog` holds every role, program, interior and price; `Business` moves the shop minute by minute; `BusinessState` is the save |
 | `Assets/Scripts/Shop/` | What you see: people, queue, light, sounds, and `CoffeeShopGame`, the root |
-| `Assets/Scripts/Play/` | Playing a role: `RoleJob` runs a task step by step (plain C#), `Jobs` has the work of each role, `RolePlay` is the player in the scene, `WorkSpot` a place of work, `Mentor` the colleague who teaches |
+| `Assets/Scripts/Play/` | Playing a role: `RoleJob` runs a task step by step (plain C#), `Jobs` has the work of each role, `RolePlay` is the player in the scene, `WorkSpot` a place of work, `Mentor` the colleague who teaches, `Timings` how long everything takes |
 | `Assets/Scripts/Texts/` | The language of the game (`Say`) and the Ukrainian texts |
 | `Assets/Scripts/Screens/` | Numbers, panels and messages, built in code on `3d-unity-ui` |
 | `Assets/Scripts/Editor/` | `ShopSceneBuilder` builds the scene, `ReleaseBuilder` the players |
 | `Assets/Generated/`, `Assets/Scenes/` | Made by `ShopSceneBuilder`. Never edit by hand |
 | `Assets/Tests/` | `EditMode`: the rules. `PlayMode`: the real scene through its real buttons |
 | `docs/` | The website, GitHub Pages from `master` |
+| `Packages/com.itkamianets.3d-unity-*` | Our new engine packages, embedded until they get their own repositories: `work` (steps and judging), `service` (patience, pauses, reviews), `social` (the page) |
 | `installer/` | The Inno Setup script |
 
 ## Rules
@@ -32,6 +33,10 @@ The player can also **play any of the eight roles in first person** (`Work` at t
 - **Help gets less.** `Learning` lists what there is to learn (each drink, each dessert, one skill for the calm roles) and how many good tasks it takes. A `Mentor` (the person hired for the role, or a trainer) shows the first task of a role, then tells, then only checks; a player who knows the work gets no list, no markers and no colleague. Skill names are ids in saves: keep them.
 - Every step has a `Tip`: what a colleague would say about it, in one or two short sentences. A test checks it.
 - A new step needs a `Spot` with a `WorkSpot` in `ShopSceneBuilder.Work.cs`; a test walks to every one in every interior.
+- **Real times.** A step that takes time gets a `WorkTime` in `Timings`: the real good range and a pace. Look the real time up, and add it to "How long things take" in `README.md`.
+- **Doing nothing costs guests.** `Business/Service.cs` has patience, pauses of the team and reviews; a bad review names the person (`owner` is the player). Reason ids are in saves.
+- **The page** is `Business/Page.cs` with `SocialTexts`. A post keeps where the camera stood, and `PhotoBooth` draws the photo again. Never name a real social network in the game.
+- **Reusable first.** What another business game would need too goes into a package without words, prices or places of the coffee shop. The game fills it.
 - Views only show. They may lag or skip people, but never decide a sale.
 - A closed shop stands still: no sales and no costs. The owner alone earns a profit, so a player can always recover from debt.
 - **Every role and program must be worth its price** in a full business. A test checks it: run it after each change of a number in `Catalog` or `Business`.
@@ -44,7 +49,7 @@ The player can also **play any of the eight roles in first person** (`Work` at t
 ## Checks
 
 - Tests: Unity Test Runner, EditMode and PlayMode.
-- Look: `Coffee Shop > Build Photo Tour`, then `Builds/Tour/CoffeeShopTour.exe -shots <folder> [-ukrainian] [-roles]`. It plays by itself with its own save and takes pictures of every screen and interior, or with `-roles` of every step of every role. Never release this player.
+- Look: `Coffee Shop > Build Photo Tour`, then `Builds/Tour/CoffeeShopTour.exe -shots <folder> [-ukrainian] [-roles] [-social]`. It plays by itself with its own save and takes pictures of every screen and interior, or with `-roles` of every step of every role, or with `-social` of the page, the reviews and idle people. Never release this player.
 
 ## Release
 

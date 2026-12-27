@@ -13,7 +13,9 @@ namespace WebArtWork.CoffeeShop
 		{
 			public readonly Transform Who;
 			public readonly string Text;
-			public Tag(Transform who, string text) { Who = who; Text = text; }
+			/// <summary>Something is wrong with this person.</summary>
+			public readonly bool Alert;
+			public Tag(Transform who, string text, bool alert = false) { Who = who; Text = text; Alert = alert; }
 		}
 
 		/// <summary>Who is in the shop and what to write above them.</summary>
@@ -26,6 +28,7 @@ namespace WebArtWork.CoffeeShop
 		int _cleanerStop;
 		float _cleanerNext;
 		bool _open;
+		bool _cleanerIdle;
 
 		static readonly Vector3[] CleanerStops =
 		{
@@ -47,12 +50,16 @@ namespace WebArtWork.CoffeeShop
 				next.TryGetValue(employee.RoleId, out var index);
 				next[employee.RoleId] = index + 1;
 				var view = Person(employee.Id, Look(employee), Palette.Brand);
+				var idle = business.IsIdle(employee);
 				Put(view, employee.RoleId, index);
+				if (idle) view.Working = false;
+				view.Texting = idle;
+				if (_cleaner == view) _cleanerIdle = idle;
 				// The player took this person's place; a new player has them as the Mentor.
 				var replaced = employee.RoleId == business.ShiftRole && index == 0;
 				view.gameObject.SetActive(!replaced);
 				if (replaced) continue;
-				_tags.Add(new Tag(view.transform, Say.It(Catalog.Role(employee.RoleId).Name)));
+				_tags.Add(new Tag(view.transform, idle ? Say.It("{0}: on the phone", Say.It(employee.Name)) : Say.It(Catalog.Role(employee.RoleId).Name), idle));
 			}
 
 			if (business.CanOpen && business.ShiftRole == null)
@@ -119,7 +126,7 @@ namespace WebArtWork.CoffeeShop
 
 		void Update()
 		{
-			if (_cleaner == null || !_cleaner.gameObject.activeSelf || !_open || _cleaner.Moving || Time.time < _cleanerNext) return;
+			if (_cleaner == null || _cleanerIdle || !_cleaner.gameObject.activeSelf || !_open || _cleaner.Moving || Time.time < _cleanerNext) return;
 			_cleanerStop = (_cleanerStop + 1) % CleanerStops.Length;
 			_cleaner.Working = false;
 			var cleaner = _cleaner;
