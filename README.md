@@ -18,6 +18,10 @@ Single player, for Windows and Android. Built with Unity 6000.7 on the [IT Kamia
 6. Work in the shop yourself: press Work, choose any of the eight roles and do its job in first person.
 7. Close the game. The shop goes on without you, with the same rules as when you watch.
 
+**Guests do not wait for ever.** Each one has their own patience. If you stand still in a shift, or somebody of the team sits in the phone, guests leave, and bad reviews name the person they are about. Talk to that person, or let them go. Good service brings good reviews.
+
+**The shop has its own page** (press Page): your posts with the photos you took, followers and likes, and what guests write. You can answer each review. It lives only inside the game.
+
 A new player is not alone. The person you hired for the role (or a trainer) shows the first task, then tells you what to do, then only checks. After ten good lattes you make a latte by heart: no colleague, no markers, no list. Every drink and dessert is learned by itself.
 
 | Role | What you do | What it brings |
@@ -34,6 +38,40 @@ A new player is not alone. The person you hired for the role (or a trainer) show
 One real second is one minute in the shop. A business day lasts 12 and a half real minutes. Closing the shop (not the game) stops the clock.
 
 **Controls:** drag or W A S D to move, mouse wheel or pinch to zoom, Esc for the menu. In a role: W A S D and the mouse to walk and look, E or the left button to work (hold it to mix and mop), Esc for a break. On a phone: the stick, a drag to look, and the button.
+
+## What goes wrong
+
+Every shop loses some money. Good people, a manager and the right programs make it less, and each program records the failures of its own part as negative activities (`Software`, then `Activities`). Without the program the money is still gone, and nobody knows why.
+
+| Program | Records |
+| --- | --- |
+| Till system | A guest left without paying, money back for a bad drink, too much change given |
+| Stock control | Desserts stolen, milk spoiled, a delivery that was too small, broken cups |
+| Accounting | Money stolen from the till, a fake banknote, a payment the bank took back |
+| Shift planner | Somebody came late |
+| Loyalty cards | A free coffee taken twice |
+| Online orders | An order nobody picked up |
+
+At closing time the programs also record the normal day: sales, ingredients, taxes, wages. The owner can ask for some of the money back, or talk to the person. How often things go wrong and what they cost are game numbers, not statistics.
+
+**For the next version:** real software connects through `IActivitySink` of [3d-unity-journal](Packages/com.itkamianets.3d-unity-journal/README.md). Every activity has a stable id, a program, an amount and a person, and the outbox repeats what did not arrive. Nothing is sent anywhere yet.
+
+## How long things take
+
+The green part of a bar is the time a real coffee shop needs. The game runs work at the counter 2.75 times faster, and waiting for tea or the oven much faster.
+
+| Work | Real time | In the game |
+| --- | --- | --- |
+| Espresso, 18 g in and 36 g out | 25-30 s ([Clive Coffee](https://clivecoffee.com), [Home-Barista](https://www.home-barista.com)) | 10 s |
+| Milk for a flat white, latte, cappuccino | 15-19, 20-24, 25-30 s (15 to 30 s to 60-65 °C, [Clive Coffee](https://clivecoffee.com)) | 6, 8, 10 s |
+| Black tea | 3-5 min ([Healthline](https://www.healthline.com)) | 10 s |
+| Contactless payment | 8-16 s ([Fraser Institute](https://www.fraserinstitute.org)) | 4 s |
+| Croissants | 14-18 min ([The Fresh Loaf](https://www.thefreshloaf.com)) | 7 s |
+| Muffins | 18-22 min ([Thermador manual](https://tv.manualsonline.com/manuals/mfg/thermador/cm302_1.html?p=18)) | 9 s |
+| Small cheesecakes | 22-26 min ([Eat Healthy 365](https://eathealthy365.com/how-long-to-bake-your-mini-cake/)) | 10 s |
+| Brownies | 25-30 min ([KitchPrep](https://kitchprep.com/?p=98359)) | 12 s |
+
+Grinding (8-11 s), hot water, listening, orders, papers and cleaning are our own estimates. All numbers are in `Assets/Scripts/Play/Timings.cs`.
 
 ## Open the project
 

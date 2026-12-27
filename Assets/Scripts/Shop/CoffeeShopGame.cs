@@ -1,4 +1,7 @@
 using System;
+using ITKamianets.Engine.Journal;
+using ITKamianets.Engine.Service;
+using ITKamianets.Engine.Social;
 using ITKamianets.Engine.Update;
 using UnityEngine;
 
@@ -39,8 +42,16 @@ namespace WebArtWork.CoffeeShop
 		public event Action<AwayReport> CameBack;
 		public event Action<Ledger> DayFinished;
 		public event Action<string> ClosedByGame;
+		/// <summary>A guest wrote about the shop while we watch.</summary>
+		public event Action<Review> Reviewed;
+		public event Action PagePosted;
+		/// <summary>Something went wrong while we watch; true when a program recorded it.</summary>
+		public event Action<Activity, bool> FailureHappened;
+		/// <summary>The owner asked for money back: how much came.</summary>
+		public event Action<double> Claimed;
 
 		BusinessSave _save;
+		int _idleVersion;
 		float _nextSave;
 
 		public static long RealNow() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -83,6 +94,8 @@ namespace WebArtWork.CoffeeShop
 				Business.AdvanceTo(now, this);
 			}
 
+			// Somebody started or ended a pause.
+			if (_idleVersion != Business.IdleVersion) ShowTeam();
 			DayLight.Show(Business.ClockHours);
 			if (Time.unscaledTime >= _nextSave) Save();
 		}
@@ -115,6 +128,19 @@ namespace WebArtWork.CoffeeShop
 		public void CancelSoftware(string id) => Decide(Business.CancelSoftware(id) ? null : "Cannot cancel", ShopSound.Click, false);
 		public void Hire(Employee candidate) => Decide(Business.Hire(candidate), ShopSound.Hire, false);
 		public void LetGo(string id) => Decide(Business.LetGo(id) ? null : "Not here", ShopSound.Click, false);
+
+		/// <summary>Back to work, and fewer pauses for some days.</summary>
+		public void Talk(string employeeId) => Decide(Business.Talk(employeeId) ? null : "Not here", ShopSound.Hire, false);
+		public void AnswerReview(long id) => Decide(Business.Answer(id) ? null : "Answered", ShopSound.Good, false);
+
+		/// <summary>Asks for the money of a failure, or talks to the person behind it.</summary>
+		public void HandleFailure(long id)
+		{
+			var claim = Business.State.Journal.Find(id) is Activity activity && Business.AnswerTo(activity) == FailureAnswer.Claim;
+			if (!Business.Handle(id, out var returned)) { Decide("Handled", ShopSound.No, false); return; }
+			if (claim) Claimed?.Invoke(returned);
+			Decide(null, claim && returned <= 0 ? ShopSound.Click : ShopSound.Good, false);
+		}
 
 		public void SetPriceLevel(int level)
 		{
@@ -186,8 +212,14 @@ namespace WebArtWork.CoffeeShop
 				Crowd.Use(current);
 			}
 			DayLight.Use(current);
-			Staff.Refresh(Business, current);
+			ShowTeam();
 			Changed?.Invoke();
+		}
+
+		void ShowTeam()
+		{
+			_idleVersion = Business.IdleVersion;
+			Staff.Refresh(Business, Layout);
 		}
 
 		// ---- What the business reports while we watch ----
@@ -195,6 +227,23 @@ namespace WebArtWork.CoffeeShop
 		void IBusinessListener.CustomerJoined() => Crowd.Join();
 		void IBusinessListener.CustomerLost() => Crowd.TurnAway();
 		void IBusinessListener.CustomerServed(Sale sale) => Crowd.Serve(sale);
+
+		void IBusinessListener.CustomerLeft(bool mine, Review review)
+		{
+			Crowd.GiveUp(mine);
+			if (mine) Sounds.Play(ShopSound.No);
+		}
+
+		void IBusinessListener.ReviewWritten(Review review) => Reviewed?.Invoke(review);
+		void IBusinessListener.Posted(SocialPost post) => PagePosted?.Invoke();
+
+		void IBusinessListener.Failed(Activity activity, bool recorded)
+		{
+			// Who does not pay runs away with the order: the crowd shows it at the counter.
+			if (activity.Kind == ActivityIds.TillTheft) Crowd.Thief(ShopPlaces.Till + new Vector3(0.75f, 0f, 0f), activity);
+			else if (activity.Kind == ActivityIds.DessertTheft) Crowd.Thief(ShopPlaces.Display, activity);
+			FailureHappened?.Invoke(activity, recorded);
+		}
 
 		void IBusinessListener.DayEnded(Ledger day)
 		{

@@ -1,4 +1,5 @@
 using System.Linq;
+using ITKamianets.Engine.Work;
 using Newtonsoft.Json;
 using NUnit.Framework;
 
@@ -20,7 +21,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		/// <summary>Plays tasks without a scene. Every press takes a second of the shop too.</summary>
 		static void Play(RoleJob job, Business business, int tasks, bool well)
 		{
-			for (var i = 0; i < 20000 && job.Done < tasks; i++)
+			for (var i = 0; i < 60000 && job.Done < tasks; i++)
 			{
 				job.Update(0.02);
 				if (i % 50 == 0) business.Advance(1);
@@ -37,7 +38,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 				else if (job.Running)
 				{
-					if (well ? job.Progress >= (step.From + step.To) / 2 : job.Progress > 0) job.Press(step.Spot);
+					if (step.Kind != StepKind.Wait && (well ? job.Progress >= (step.From + step.To) / 2 : job.Progress > 0)) job.Press(step.Spot);
 				}
 				else if (step.Kind == StepKind.Hold) job.Hold(0.1);
 				else if (step.Kind == StepKind.Recipe) job.Press(step.Recipe.First(p => job.InBowl(p.Spot) < p.Count).Spot);
@@ -147,12 +148,13 @@ namespace WebArtWork.CoffeeShop.Tests
 			foreach (var role in Catalog.Roles)
 			{
 				// Four busy days with a small team; the player does a task every 25 minutes.
-				double Cash(bool works)
+				double Cash(bool works, int from)
 				{
 					var business = NewShop(RoleIds.Barista, RoleIds.Cashier);
 					business.State.Cash = 100000;
 					business.State.Rating = 3.5;
 					business.State.Cleanliness = 0.6;
+					business.State.Tick = Business.DayTicks * from;
 					if (works) business.StartShift(role.Id);
 					for (var i = 0; i < Business.DayTicks * 4; i++)
 					{
@@ -162,7 +164,10 @@ namespace WebArtWork.CoffeeShop.Tests
 					}
 					return business.State.Cash;
 				}
-				Assert.Greater(Cash(true), Cash(false), role.Id);
+				// Several starts: what goes wrong on one day must not decide.
+				double Sum(bool works) => Enumerable.Range(0, 8).Sum(i => Cash(works, i * 7));
+				TestContext.WriteLine($"{role.Id}: {(Sum(true) - Sum(false)) / 32:0} more a day");
+				Assert.Greater(Sum(true), Sum(false), role.Id);
 			}
 		}
 

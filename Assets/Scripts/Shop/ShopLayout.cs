@@ -32,6 +32,8 @@ namespace WebArtWork.CoffeeShop
 		public const float QueueZ = 1.7f;
 
 		public static readonly Vector3 Till = new Vector3(0.2f, 0f, QueueZ);
+		/// <summary>In front of the desserts, on the side of the guests.</summary>
+		public static readonly Vector3 Display = new Vector3(5.2f, 0f, QueueZ);
 		public static readonly Vector3 DoorOutside = new Vector3(DoorX, 0f, -6.3f);
 		public static readonly Vector3 DoorInside = new Vector3(DoorX - 0.35f, 0f, -4.2f);
 		public static readonly Vector3 DoorLeaving = new Vector3(DoorX + 0.45f, 0f, -4.2f);

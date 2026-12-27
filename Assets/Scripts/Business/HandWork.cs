@@ -1,4 +1,8 @@
 using System;
+using ITKamianets.Engine.Journal;
+using ITKamianets.Engine.Service;
+using ITKamianets.Engine.Social;
+using ITKamianets.Engine.Work;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -26,6 +30,12 @@ namespace WebArtWork.CoffeeShop
 		public int Minutes;
 		/// <summary>Part of the shop that got clean, 0 to 1.</summary>
 		public double Clean;
+		/// <summary>What the guest wrote about it; null when they wrote nothing.</summary>
+		public Review Review;
+		/// <summary>What went wrong with the guest; null when nothing did.</summary>
+		public Activity Failure;
+		/// <summary>The new post on the page; only for marketing.</summary>
+		public SocialPost Post;
 		/// <summary>What the player got better at, and whether that was the last time somebody had to help.</summary>
 		public Skill Skill;
 		public bool Mastered;
@@ -70,6 +80,9 @@ namespace WebArtWork.CoffeeShop
 			if (problem != null) return problem;
 			EndShift();
 			ShiftRole = roleId;
+			PlayerWorks();
+			_ratesReady = false;
+			LookAtTeam();
 			return null;
 		}
 
@@ -79,6 +92,10 @@ namespace WebArtWork.CoffeeShop
 			ShiftRole = null;
 			MyOrder = null;
 			WantsOrder = false;
+			GuestIsCalm = false;
+			Draft = null;
+			_ratesReady = false;
+			LookAtTeam();
 		}
 
 		/// <summary>Guests the team may take: the player's own guest is not one of them.</summary>
@@ -96,7 +113,10 @@ namespace WebArtWork.CoffeeShop
 
 		void TakeOrder()
 		{
-			if (WantsOrder && MyOrder == null && State.Queue > 0) MyOrder = NextOrder();
+			if (!WantsOrder || MyOrder != null || State.Queue == 0 || (ShiftRole != RoleIds.Barista && ShiftRole != RoleIds.Cashier)) return;
+			MyOrder = NextOrder();
+			_myPatienceAtStart = (int)(LearnedPart(ShiftRole) < 0.34 ? ServedPatience * BeginnerTime : ServedPatience);
+			_myPatience = _myPatienceAtStart;
 		}
 
 		/// <summary>The player finished a task of the role this well (0 to 1). Null when there was nothing to finish.</summary>
@@ -104,6 +124,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (ShiftRole == null || !State.Open) return null;
 			quality = Clamp(quality, 0, 1);
+			PlayerWorks();
 			var s = State;
 			var result = new WorkResult { RoleId = ShiftRole, Quality = quality };
 			switch (ShiftRole)
@@ -112,16 +133,21 @@ namespace WebArtWork.CoffeeShop
 				case RoleIds.Cashier:
 					if (MyOrder == null) return null;
 					var order = MyOrder;
+					var patience = MyGuestPatience;
+					TakeFromLine(true);
 					MyOrder = null;
 					WantsOrder = false;
-					s.Queue--;
-					result.Sale = Complete(order);
+					var sale = Complete(order);
+					result.Failure = FailByHand(order, quality, ref sale);
+					result.Sale = sale;
 					// Good work gets a tip, and people remember a bad coffee longer than a good one.
-					result.Tip = quality < 0.6 ? 0 : Math.Round(order.Amount * 0.25 * quality);
+					result.Tip = quality < 0.6 || sale.Unpaid ? 0 : Math.Round(order.Amount * 0.25 * quality);
 					s.Cash += result.Tip;
 					s.Today.Sales += result.Tip;
 					s.Total.Sales += result.Tip;
 					Rate(0.002 * (quality - 0.5));
+					// Who runs away writes nothing.
+					if (!sale.Unpaid) result.Review = TellAboutPlayer(quality, patience);
 					break;
 				case RoleIds.Manager:
 					Rate(quality >= 0.5 ? 0.008 * quality : -0.004);
@@ -132,7 +158,11 @@ namespace WebArtWork.CoffeeShop
 					break;
 				case RoleIds.Purchasing: result.Minutes = Add(ref s.SupplyMinutes, quality); break;
 				case RoleIds.Accountant: result.Minutes = Add(ref s.BookMinutes, quality); break;
-				case RoleIds.Marketing: result.Minutes = Add(ref s.AdMinutes, quality); break;
+				case RoleIds.Marketing:
+					result.Minutes = Add(ref s.AdMinutes, quality);
+					if (Draft != null) result.Post = Publish(Draft, quality, OwnerId, null, null);
+					Draft = null;
+					break;
 				case RoleIds.Cleaner:
 					var before = s.Cleanliness;
 					s.Cleanliness = Math.Min(1, before + 0.08 * quality);
@@ -153,9 +183,9 @@ namespace WebArtWork.CoffeeShop
 			{
 				if (MyOrder == null) return null;
 				var order = MyOrder;
+				TakeFromLine(true);
 				MyOrder = null;
 				WantsOrder = false;
-				State.Queue--;
 				result.Sale = Complete(order);
 				_ratesReady = false;
 			}

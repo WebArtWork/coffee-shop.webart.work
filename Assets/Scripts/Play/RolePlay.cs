@@ -4,6 +4,7 @@ using ITKamianets.Engine.Character;
 using ITKamianets.Engine.CharacterView;
 using ITKamianets.Engine.Input;
 using ITKamianets.Engine.TopDown;
+using ITKamianets.Engine.Work;
 using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
@@ -161,8 +162,9 @@ namespace WebArtWork.CoffeeShop
 			}
 			if (Focus == null || Job.Step == null) return;
 			var step = Job.Step;
+			if (step.Kind == StepKind.Photo && Job is MarketingJob marketing) marketing.Draft.View = PhotoBooth.ViewOf(Lens);
 			Job.Press(Focus.Id, step.Kind == StepKind.Photo ? PhotoAim(Focus) : 1);
-			if (step.Kind == StepKind.Timing) Game.Sounds.Play(step.Sound);
+			if (step.Kind == StepKind.Timing) Hear(step);
 			else if (step.Kind == StepKind.Recipe) Game.Sounds.Play(ShopSound.Click);
 		}
 
@@ -214,6 +216,8 @@ namespace WebArtWork.CoffeeShop
 				_idleStep = Job.Step;
 				_idle += Time.deltaTime;
 				Mentor.Update();
+				// A machine is heard as long as it runs.
+				if (Job.Running && Time.time >= _nextSound) Hear(Job.Step);
 			}
 
 			var input = EngineInput.Default;
@@ -240,6 +244,13 @@ namespace WebArtWork.CoffeeShop
 			}
 			_pressed = _held = false;
 			Show();
+		}
+
+		void Hear(JobStep step)
+		{
+			if (step.Sound != ShopSound.Pour && step.Sound != ShopSound.Grind) return;
+			_nextSound = Time.time + 1.35f;
+			Game.Sounds.Play(step.Sound);
 		}
 
 		/// <summary>The player has seen enough and does the rest.</summary>
@@ -287,7 +298,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			Mentor.TaskFinished(result);
 			if (result.Mastered) _summary.Mastered.Add(result.Skill);
-			if (!result.Shown) _summary.Money += (result.Sale?.Amount ?? 0) + result.Tip;
+			if (!result.Shown) _summary.Money += (result.Sale?.Amount ?? 0) + result.Tip + (result.Failure?.Money ?? 0);
 			_summary.Minutes += result.Minutes;
 			_summary.Desserts += result.Desserts;
 			_summary.Clean += result.Clean;

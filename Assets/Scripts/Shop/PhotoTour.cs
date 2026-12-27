@@ -3,13 +3,14 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using ITKamianets.Engine.Work;
 using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-from number]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-from number]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -151,6 +152,102 @@ namespace WebArtWork.CoffeeShop
 			Application.Quit();
 		}
 
+		/// <summary>Only the page, the reviews and people who do nothing.</summary>
+		IEnumerator Social()
+		{
+			CloseMessage();
+			_game.Business.State.Cash = 400000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Cozy);
+			_game.OpenShop();
+			foreach (var role in Catalog.Roles)
+				if (role.Id != RoleIds.Manager) _game.Hire(_game.Business.Candidates(role.Id).First());
+			_game.StartShift(RoleIds.Marketing);
+			_game.Business.MarkShown(RoleIds.Marketing);
+			_game.Play.TakeOver();
+			while (_game.Play.Job.Done < 2)
+			{
+				AutoWorker.Work(_game.Play);
+				yield return null;
+			}
+			_game.EndShift();
+			CloseMessage();
+			_game.Business.Advance(Business.DayTicks * 3);
+			_game.UseInterior(InteriorIds.Garden);
+			_game.Business.Advance(Business.DayTicks * 3);
+			_game.UseInterior(InteriorIds.Loft);
+			for (var i = 0; i < 20000 && _game.Business.Idle.Count == 0; i++) _game.Business.Advance(1);
+			yield return Shot("s1-idle", 3f);
+			_screens.Open(GameScreens.Place.Team);
+			yield return Shot("s2-team");
+			_screens.Open(GameScreens.Place.Page);
+			yield return Shot("s3-page");
+			Press("Post " + _game.Business.State.Page.Posts[1].Id);
+			yield return Shot("s4-post");
+			Press("Page feedback");
+			yield return Shot("s5-feedback");
+			Press("Page posts");
+			_screens.Open(GameScreens.Place.None);
+			_game.Business.MarkShown(RoleIds.Barista);
+			_game.StartShift(RoleIds.Barista);
+			while (_game.Play.Job.Step == null) yield return null;
+			_game.Play.GoTo(_game.Play.NextSpot());
+			yield return Shot("s6-guest-waits", 4f);
+			yield return Shot("s7-angry", 14f);
+			while (_game.Business.MyOrder != null) yield return null;
+			yield return Shot("s8-left", 0.3f);
+			Application.Quit();
+		}
+
+		/// <summary>Only what goes wrong and what the programs record.</summary>
+		IEnumerator Failures()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 400000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Cozy);
+			foreach (var id in new[] { SoftwareIds.Accounting, SoftwareIds.Shifts }) _game.BuySoftware(id);
+			_game.OpenShop();
+			_game.Hire(business.Candidates(RoleIds.Barista).First());
+			_game.Hire(business.Candidates(RoleIds.Cashier).First());
+			business.Advance(Business.DayTicks * 9 + 200);
+			_screens.Open(GameScreens.Place.None);
+			var theft = new ITKamianets.Engine.Journal.Activity { Kind = ActivityIds.DessertTheft, App = SoftwareIds.Stock, Money = -90, Count = 2, Negative = true };
+			var stolen = false;
+			_game.Crowd.Stolen += (what, place) => stolen = true;
+			_game.Crowd.Thief(ShopPlaces.Display, theft);
+			while (!stolen) yield return null;
+			yield return Shot("f1-thief", 0.4f);
+			var ran = false;
+			_game.Crowd.RanOff += (sale, place) => ran = true;
+			_game.Crowd.Serve(new Sale { Drink = "Latte", Amount = 85, Unpaid = true });
+			while (!ran) yield return null;
+			yield return Shot("f2-did-not-pay", 0.4f);
+			_screens.Open(GameScreens.Place.Software);
+			yield return Shot("f3-programs");
+			Press("Activities");
+			yield return Shot("f4-failures");
+			var claim = business.State.Journal.Latest.Last(a => business.AnswerTo(a) == FailureAnswer.Claim);
+			_game.HandleFailure(claim.Id);
+			yield return Shot("f5-claimed", 0.4f);
+			Press("Journal everything");
+			yield return Shot("f6-everything");
+			_screens.Open(GameScreens.Place.Reports);
+			yield return Shot("f7-reports");
+			_screens.Open(GameScreens.Place.None);
+			var clock = CoffeeShopGame.Now;
+			CoffeeShopGame.Now = () => clock() + 3 * 3600 * 1000;
+			yield return Shot("f8-away", 1f);
+			Application.Quit();
+		}
+
+		static void Press(string name)
+		{
+			foreach (var button in FindObjectsByType<UnityEngine.UI.Button>())
+				if (button.name == name) { button.onClick.Invoke(); return; }
+		}
+
 		static IEnumerator Next(RolePlay play)
 		{
 			while (play.Playing && play.Job.Step == null) yield return null;
@@ -165,6 +262,16 @@ namespace WebArtWork.CoffeeShop
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-roles") >= 0)
 			{
 				yield return Roles();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-social") >= 0)
+			{
+				yield return Social();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-failures") >= 0)
+			{
+				yield return Failures();
 				yield break;
 			}
 			yield return Shot("01-welcome", 1.5f);

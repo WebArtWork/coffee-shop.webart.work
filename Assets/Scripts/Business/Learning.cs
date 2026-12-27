@@ -1,31 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ITKamianets.Engine.Work;
 
 namespace WebArtWork.CoffeeShop
 {
-	/// <summary>How much a colleague helps with the task now. It gets less with every good task of the same kind.</summary>
-	public enum Help
-	{
-		/// <summary>Says what to do at every step, and how.</summary>
-		Tell,
-		/// <summary>Watches; speaks only after a mistake or when the player stands still.</summary>
-		Check,
-		/// <summary>The player knows it by heart.</summary>
-		Alone,
-	}
-
-	/// <summary>Something to learn in a role, for example a latte.</summary>
-	public sealed class Skill
-	{
-		public string Id;
-		public string RoleId;
-		/// <summary>English, the key of the translation.</summary>
-		public string Name;
-		/// <summary>Good tasks until nobody has to help any more.</summary>
-		public int Needed;
-	}
-
 	/// <summary>What there is to learn. The player learns each drink and each dessert by itself, as people do.</summary>
 	public static class Learning
 	{
@@ -59,12 +38,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>0 to 1 for the whole role.</summary>
 		public double LearnedPart(string roleId) => Learning.Of(roleId).Average(s => Learned(s) / (double)s.Needed);
 
-		/// <summary>The first third is told, then only checked.</summary>
-		public Help HelpWith(Skill skill)
-		{
-			var learned = Learned(skill);
-			return learned >= skill.Needed ? Help.Alone : learned * 3 < skill.Needed ? Help.Tell : Help.Check;
-		}
+		public Help HelpWith(Skill skill) => skill.HelpAfter(Learned(skill));
 
 		/// <summary>A colleague has shown the work of this role once.</summary>
 		public bool WasShown(string roleId) => State.Shown.Contains(roleId);

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using ITKamianets.Engine.Input;
 using ITKamianets.Engine.UI;
+using ITKamianets.Engine.Work;
 using UnityEngine;
 using UnityEngine.InputSystem.OnScreen;
 using UnityEngine.UI;
@@ -21,7 +22,9 @@ namespace WebArtWork.CoffeeShop
 		RectTransform _steps, _question, _needleBar, _needle, _green;
 		Text _prompt, _word, _paid;
 		RectTransform _promptCard, _speechCard;
-		Text _speech, _speaker;
+		Text _speech, _speaker, _time, _mood;
+		RectTransform _moodCard, _moodBar;
+		float _moodWidth;
 		bool _drawnGuided;
 		Image _flash;
 		GameObject _touch;
@@ -67,9 +70,26 @@ namespace WebArtWork.CoffeeShop
 			_green = _kit.Card("Green", _needleBar, 0, 6, 10, 32, Palette.Good, 0.4f);
 			_needle = _kit.Card("Mark", _needleBar, 0, -6, 10, 56, Palette.Terracotta, 0.2f);
 
+			_time = Outlined(_kit.Text(_root, "", 0, 0, 560, 44, 30, Palette.Cream, TextAnchor.MiddleCenter, true, false));
+			Centre(_time.rectTransform, 0f, -62f, 560f, 44f);
+
+			// How long the guest still waits.
+			_moodCard = _kit.Card("Patience", _root, 0, 0, 400, 62, Palette.Cream);
+			_moodCard.anchorMin = _moodCard.anchorMax = _moodCard.pivot = new Vector2(0.5f, 1f);
+			_moodCard.anchoredPosition = new Vector2(0f, -148f);
+			_moodCard.GetComponent<Image>().raycastTarget = false;
+			_mood = _kit.Text(_moodCard, "", 20, 4, 360, 32, 22, Palette.Ink, TextAnchor.MiddleCenter, true, false);
+			_moodWidth = 360f;
+			_kit.Card("Back", _moodCard, 20, 40, _moodWidth, 12, Palette.Line, 0.25f);
+			_moodBar = _kit.Card("Bar", _moodCard, 20, 40, _moodWidth, 12, Palette.Good, 0.25f);
+
+			game.Reviewed += review =>
+			{
+				if (Play.Playing && review.StaffId == Business.OwnerId && review.Bad) Tell(Say.It("Bad review: {0}", Say.It(SocialTexts.Of(review))), false);
+			};
 			game.Play.Started += Open;
 			game.Play.Ended += summary => Close();
-			game.Play.TaskFinished += result => Tell(result.Shown ? null : Result(result), true);
+			game.Play.TaskFinished += result => Tell(result.Shown ? null : Result(result), result.Failure == null);
 			Close();
 		}
 
@@ -268,6 +288,13 @@ namespace WebArtWork.CoffeeShop
 
 		public static string Result(WorkResult result)
 		{
+			switch (result.Failure?.Kind)
+			{
+				case ActivityIds.Unpaid: return Say.It("The guest ran away without paying {0}", UiKit.Money(-result.Failure.Money));
+				case ActivityIds.Refund: return Say.It("The guest gave the drink back. You return {0}", UiKit.Money(-result.Failure.Money));
+				case ActivityIds.ShortChange: return Say.It("You gave {0} too much change", UiKit.Money(-result.Failure.Money));
+			}
+			if (result.Review != null) return Say.It("Sold for {0}. The guest wrote: {1}", UiKit.Money(result.Sale.Value.Amount), Say.It(SocialTexts.Of(result.Review)));
 			if (result.Sale != null) return result.Tip > 0 ? Say.It("Sold for {0}, tip {1}", UiKit.Money(result.Sale.Value.Amount), UiKit.Money(result.Tip)) : Say.It("Sold for {0}, no tip", UiKit.Money(result.Sale.Value.Amount));
 			switch (result.RoleId)
 			{
@@ -275,7 +302,7 @@ namespace WebArtWork.CoffeeShop
 				case RoleIds.PastryCook: return Say.It("Fresh desserts: {0}", result.Desserts);
 				case RoleIds.Purchasing: return Say.It("Ingredients are 10% cheaper for {0} min more", result.Minutes);
 				case RoleIds.Accountant: return Say.It("Almost no fines for {0} min more", result.Minutes);
-				case RoleIds.Marketing: return Say.It("25% more guests for {0} min more", result.Minutes);
+				case RoleIds.Marketing: return Say.It("Posted. 25% more guests for {0} min more", result.Minutes);
 				default: return Say.It("The shop is {0}% cleaner", System.Math.Round(result.Clean * 100));
 			}
 		}
@@ -284,7 +311,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var job = Job;
 			if (job.Showing) return job.Running ? null : Say.It("Let me try");
-			if (job.Running) return Say.It("Stop in the green part");
+			if (job.Running) return job.Step.Kind == StepKind.Wait ? null : Say.It("Stop in the green part");
 			var focus = Play.Focus;
 			if (focus == null || job.Step == null) return null;
 			var step = job.Step;
@@ -346,12 +373,28 @@ namespace WebArtWork.CoffeeShop
 			_needleBar.gameObject.SetActive(bar);
 			if (bar)
 			{
-				var hold = step.Kind == StepKind.Hold;
+				var hold = step.Kind == StepKind.Hold || step.Kind == StepKind.Wait;
 				var width = _needleBar.sizeDelta.x;
 				_green.anchoredPosition = new Vector2(hold ? 0f : (float)step.From * width, -6f);
 				_green.sizeDelta = new Vector2((float)(hold ? job.Progress : step.To - step.From) * width, 32f);
 				_needle.gameObject.SetActive(!hold);
 				_needle.anchoredPosition = new Vector2((float)job.Progress * width - 5f, 6f);
+			}
+
+			_time.gameObject.SetActive(bar && step.RealSeconds > 0);
+			if (_time.gameObject.activeSelf) UiBuilder.SetText(_time, UiKit.Stopwatch(job.Progress * step.RealSeconds, step.RealSeconds >= 100));
+
+			var business = _game.Business;
+			var waits = business.MyOrder != null && !business.GuestIsCalm;
+			var ignored = business.PlayerIsIdle && job.Step != null;
+			_moodCard.gameObject.SetActive(waits || ignored);
+			if (waits || ignored)
+			{
+				var part = waits ? (float)business.MyGuestPatience : 0f;
+				UiBuilder.SetText(_mood, Say.It(!ignored ? "The guest is waiting" : waits ? "You do nothing: the guest gets angry" : "You do nothing: guests notice it"));
+				_mood.color = ignored ? Palette.Danger : Palette.Ink;
+				_moodBar.sizeDelta = new Vector2(_moodWidth * part, 12f);
+				_moodBar.GetComponent<Image>().color = part > 0.5f ? Palette.Good : part > 0.25f ? Palette.Amber : Palette.Danger;
 			}
 
 			var age = Time.unscaledTime - _wordBorn;

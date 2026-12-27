@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ITKamianets.Engine.Work;
 using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
@@ -130,7 +131,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (!Here || _leaving) return;
 			var step = Job.Step;
-			if (_polite && !Job.Showing && ((step != _step && _step != null) || Job.Asking)) _lineUntil = 0f;
+			if (_polite && !Job.Showing && ((step != _step && _step != null && step != null) || Job.Asking)) _lineUntil = 0f;
 			if (step != _step || Job.Showing != _wasShowing)
 			{
 				_step = step;
@@ -217,6 +218,9 @@ namespace WebArtWork.CoffeeShop
 						_play.Game.Sounds.Play(step.Sound);
 					}
 					else if (Job.Progress >= (step.From + step.To) / 2) Job.Press(step.Spot);
+					break;
+				case StepKind.Wait:
+					if (!Job.Running) Job.Press(step.Spot);
 					break;
 				case StepKind.Hold:
 					Job.Hold(Time.deltaTime);

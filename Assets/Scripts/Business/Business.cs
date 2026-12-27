@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using ITKamianets.Engine.Journal;
+using ITKamianets.Engine.Service;
+using ITKamianets.Engine.Social;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -10,6 +13,10 @@ namespace WebArtWork.CoffeeShop
 		public bool Dessert;
 		public bool StaysInside;
 		public double Amount;
+		/// <summary>Took the order and ran.</summary>
+		public bool Unpaid;
+		/// <summary>The drink was bad and the money went back.</summary>
+		public bool Refund;
 	}
 
 	/// <summary>What happens in the shop minute by minute. Only the live shop listens; nobody does while time away is calculated.</summary>
@@ -18,6 +25,12 @@ namespace WebArtWork.CoffeeShop
 		void CustomerJoined();
 		void CustomerLost();
 		void CustomerServed(Sale sale);
+		/// <summary>Somebody in the queue lost patience. <paramref name="mine"/>: it was the guest of the player. The review is null when they wrote nothing.</summary>
+		void CustomerLeft(bool mine, Review review);
+		void ReviewWritten(Review review);
+		void Posted(SocialPost post);
+		/// <summary>Something went wrong and cost money. <paramref name="recorded"/>: a program wrote it down.</summary>
+		void Failed(Activity activity, bool recorded);
 		void DayEnded(Ledger day);
 		void ShopClosed(string reason);
 	}
@@ -53,6 +66,7 @@ namespace WebArtWork.CoffeeShop
 
 		// Worked out from the state at the start of an hour, or after the player changed something.
 		bool _ratesReady;
+		bool _arrivalsReady;
 		double _arrivalsPerTick;
 		double _servicePerTick;
 		double _wagesPerTick;
@@ -67,6 +81,9 @@ namespace WebArtWork.CoffeeShop
 		public Business(BusinessState state)
 		{
 			State = state ?? throw new ArgumentNullException(nameof(state));
+			// A save from before guests had patience knows only how many wait.
+			while (state.Line.Count < state.Queue) state.Line.Add(new Waiter { Number = state.Line.Count, Since = state.Tick, Patience = MostPatience });
+			LookAtTeam();
 		}
 
 		// ---- Reading ----
@@ -99,46 +116,47 @@ namespace WebArtWork.CoffeeShop
 			return count;
 		}
 
-		double Skill(string roleId)
+		/// <summary>The skill of everybody in the role; <paramref name="now"/> leaves out who is on a pause.</summary>
+		double Skill(string roleId, bool now)
 		{
 			var sum = 0.0;
 			foreach (var employee in State.Team)
-				if (employee.RoleId == roleId) sum += employee.Skill;
+				if (employee.RoleId == roleId && !(now && IsIdle(employee))) sum += employee.Skill;
 			return sum;
 		}
 
 		/// <summary>Customers the team can serve in an hour. Missing baristas and cashiers are covered by the owner, more slowly.</summary>
-		public double ServedPerHour
+		public double ServedPerHour => Capacity(false);
+
+		/// <summary>While somebody is on a pause nobody jumps in: the queue simply stands.</summary>
+		double Capacity(bool now)
 		{
-			get
-			{
-				var baristas = Skill(RoleIds.Barista);
-				var cashiers = Skill(RoleIds.Cashier);
-				double capacity;
-				if (baristas <= 0 && cashiers <= 0) capacity = 6;
-				else capacity = Math.Min(baristas > 0 ? baristas * 11 : 7, cashiers > 0 ? cashiers * 22 : 10);
-				var manager = Skill(RoleIds.Manager);
-				// A small team arranges itself; a big one without a manager gets in its own way.
-				if (manager > 0) capacity *= 1 + 0.10 * manager;
-				else if (State.Team.Count >= BigTeam) capacity *= 0.70;
-				return capacity;
-			}
+			var noBarista = Count(RoleIds.Barista) == 0;
+			var noCashier = Count(RoleIds.Cashier) == 0;
+			double capacity;
+			if (noBarista && noCashier) capacity = 5.8;
+			else capacity = Math.Min(noBarista ? 7 : Skill(RoleIds.Barista, now) * 11, noCashier ? 10 : Skill(RoleIds.Cashier, now) * 22);
+			var manager = Skill(RoleIds.Manager, now);
+			// A small team arranges itself; a big one without a manager gets in its own way.
+			if (manager > 0) capacity *= 1 + 0.10 * manager;
+			else if (State.Team.Count >= BigTeam) capacity *= 0.70;
+			return capacity;
 		}
 
 		/// <summary>Customers who want to come in on an average day with the business as it is now.</summary>
-		public double CustomersPerDay
+		public double CustomersPerDay => Demand(false);
+
+		double Demand(bool now)
 		{
-			get
-			{
-				var customers = 72 * (0.5 + (State.Rating - 1) / 4 * 1.5);
-				customers *= CurrentInterior?.Appeal ?? 1;
-				customers *= Catalog.PriceDemand[State.PriceLevel];
-				customers *= 1 + 0.35 * Skill(RoleIds.Marketing);
-				if (HasSoftware(SoftwareIds.Loyalty)) customers *= 1.10;
-				if (HasSoftware(SoftwareIds.OnlineOrders)) customers *= 1.15;
-				if (State.AdMinutes > 0) customers *= AdsFactor;
-				return customers;
-			}
+			var customers = 72 * (0.5 + (State.Rating - 1) / 4 * 1.5);
+			customers *= CurrentInterior?.Appeal ?? 1;
+			customers *= Catalog.PriceDemand[State.PriceLevel];
+			customers *= 1 + 0.35 * Skill(RoleIds.Marketing, now);
+			customers *= FollowersFactor;
+			if (HasSoftware(SoftwareIds.Loyalty)) customers *= 1.10;
+			if (HasSoftware(SoftwareIds.OnlineOrders)) customers *= 1.15;
+			if (State.AdMinutes > 0) customers *= AdsFactor;
+			return customers;
 		}
 
 		public double WagesPerDay
@@ -191,7 +209,9 @@ namespace WebArtWork.CoffeeShop
 				State.Cash -= Catalog.Interior(id).Price;
 				State.OwnedInteriors.Add(id);
 			}
+			var isNew = State.InteriorId != null && State.InteriorId != id;
 			State.InteriorId = id;
+			if (isNew && State.Total.Served > 0) News(SocialTexts.NewLook, "Table");
 			State.SeatsBusy = Math.Min(State.SeatsBusy, Catalog.Interior(id).Seats);
 			_ratesReady = false;
 			return null;
@@ -216,6 +236,8 @@ namespace WebArtWork.CoffeeShop
 			if (problem != null) return problem;
 			State.Cash -= Catalog.Software(id).Price;
 			State.Software.Add(id);
+			// From now on it is written down.
+			State.Unexplained.Remove(id);
 			_ratesReady = false;
 			return null;
 		}
@@ -237,16 +259,16 @@ namespace WebArtWork.CoffeeShop
 			if (role == null) return list;
 			for (var i = 0; i < 3; i++)
 			{
-				var seed = Mix(StableHash(roleId) + (ulong)Day * 31 + (ulong)i * 7919);
+				var seed = Chance.Mix(Chance.Hash(roleId) + (ulong)Day * 31 + (ulong)i * 7919);
 				var candidate = new Employee
 				{
 					Id = roleId + "-" + Day + "-" + i,
 					RoleId = roleId,
-					Name = FreeName(StableHash(roleId) + (ulong)Day * 5 + (ulong)i * 7, list),
-					Skill = Math.Round(0.80 + 0.45 * Unit(seed), 2),
+					Name = FreeName(Chance.Hash(roleId) + (ulong)Day * 5 + (ulong)i * 7, list),
+					Skill = Math.Round(0.80 + 0.45 * Chance.Unit(seed), 2),
 				};
 				// Better people ask for more, but some are a bargain.
-				var ask = role.DayWage * (0.35 + 0.65 * candidate.Skill) * (0.92 + 0.16 * Unit(Mix(seed)));
+				var ask = role.DayWage * (0.35 + 0.65 * candidate.Skill) * (0.92 + 0.16 * Chance.Unit(Chance.Mix(seed)));
 				candidate.DayWage = (int)(Math.Round(ask / 10) * 10);
 				if (!State.Team.Exists(e => e.Id == candidate.Id)) list.Add(candidate);
 			}
@@ -278,7 +300,10 @@ namespace WebArtWork.CoffeeShop
 			var problem = WhyNotHire(candidate.RoleId);
 			if (problem != null) return problem;
 			if (State.Team.Exists(e => e.Id == candidate.Id)) return "Already hired";
+			// Nobody takes a pause in the first hour.
+			candidate.AwakeHour = HourNumber;
 			State.Team.Add(candidate);
+			LookAtTeam();
 			_ratesReady = false;
 			return null;
 		}
@@ -286,6 +311,8 @@ namespace WebArtWork.CoffeeShop
 		public bool LetGo(string employeeId)
 		{
 			if (State.Team.RemoveAll(e => e.Id == employeeId) == 0) return false;
+			State.Reviews.Forget(employeeId);
+			LookAtTeam();
 			_ratesReady = false;
 			return true;
 		}
@@ -302,6 +329,8 @@ namespace WebArtWork.CoffeeShop
 			State.Open = true;
 			State.ClosedReason = null;
 			_ratesReady = false;
+			LookAtTeam();
+			if (State.Page.Published == 0) News(SocialTexts.Opened, "Sign");
 			return true;
 		}
 
@@ -310,8 +339,10 @@ namespace WebArtWork.CoffeeShop
 		{
 			State.Open = false;
 			State.Queue = 0;
+			State.Line.Clear();
 			State.SeatsBusy = 0;
 			EndShift();
+			LookAtTeam();
 		}
 
 		// ---- Time ----
@@ -351,7 +382,12 @@ namespace WebArtWork.CoffeeShop
 				return;
 			}
 
-			if (!_ratesReady || tick % HourTicks == 0) WorkOutRates(tick / HourTicks);
+			if (!_ratesReady || tick % HourTicks == 0 || tick >= _nextChange) WorkOutRates(tick / HourTicks);
+			else if (!_arrivalsReady) WorkOutArrivals(tick / HourTicks);
+
+			if (tick == PostTick) PostOfTheDay(listener);
+			if (_failureDay != Day) PlanFailures(tick);
+			if (tick >= _nextFailure) FailuresOfTheDay(tick, listener);
 
 			Pay(ref s.Today.Wages, ref s.Total.Wages, _wagesPerTick);
 			Pay(ref s.Today.Rent, ref s.Total.Rent, _rentPerTick);
@@ -366,13 +402,14 @@ namespace WebArtWork.CoffeeShop
 				s.HourArrived++;
 				if (s.Queue < QueueLimit)
 				{
-					s.Queue++;
+					Join();
 					listener?.CustomerJoined();
 				}
 				else
 				{
 					Lose(1);
 					listener?.CustomerLost();
+					Complain(s.Total.Arrived, true, listener);
 				}
 			}
 
@@ -383,10 +420,11 @@ namespace WebArtWork.CoffeeShop
 			while (s.ServicePart >= 1 && TeamServes)
 			{
 				s.ServicePart -= 1;
-				s.Queue--;
-				var sale = Complete(NextOrder());
-				listener?.CustomerServed(sale);
+				var waiter = TakeFromLine(false);
+				ServeByTeam(NextOrder(), waiter, listener);
 			}
+			LosePatience(listener);
+			Neglect(listener);
 
 			if (s.SeatsBusy > 0)
 			{
@@ -418,30 +456,38 @@ namespace WebArtWork.CoffeeShop
 			State.Cash -= amount;
 		}
 
+		void WorkOutArrivals(int hour)
+		{
+			var dayMood = 0.88 + 0.24 * Chance.Unit(Chance.Mix((ulong)Day * 104729));
+			var weekend = (Day - 1) % 7 >= 5 ? 1.2 : 1.0;
+			_arrivalsPerTick = Demand(true) * dayMood * weekend * HourWeights[hour] / OpenTicks;
+			_arrivalsReady = true;
+		}
+
 		void WorkOutRates(int hour)
 		{
 			var s = State;
-			var dayMood = 0.88 + 0.24 * Unit(Mix((ulong)Day * 104729));
-			var weekend = (Day - 1) % 7 >= 5 ? 1.2 : 1.0;
-			_arrivalsPerTick = CustomersPerDay * dayMood * weekend * HourWeights[hour] / OpenTicks;
-			_servicePerTick = ServedPerHour / HourTicks;
+			LookAtTeam();
+			WorkOutArrivals(hour);
+			_servicePerTick = Capacity(true) / HourTicks;
 			_wagesPerTick = WagesPerDay / OpenTicks;
 			_rentPerTick = Catalog.DayRent / OpenTicks;
 			_softwarePerTick = SoftwarePerDay / OpenTicks;
 
 			// Some milk is always spilled and some cakes always expire: 15% on top, less with somebody watching.
-			_ingredientFactor = 1.15 * (1 - 0.15 * Math.Min(1.25, Skill(RoleIds.Purchasing)));
+			_ingredientFactor = 1.15 * (1 - 0.15 * Math.Min(1.25, Skill(RoleIds.Purchasing, true)));
 			if (HasSoftware(SoftwareIds.Stock)) _ingredientFactor *= 0.93;
 			if (s.SupplyMinutes > 0) _ingredientFactor *= SuppliesFactor;
 
-			var fines = (Count(RoleIds.Accountant) > 0 ? 0 : 0.025) + (HasSoftware(SoftwareIds.Accounting) ? 0 : 0.015);
+			var fines = (Skill(RoleIds.Accountant, true) > 0 ? 0 : 0.025) + (HasSoftware(SoftwareIds.Accounting) ? 0 : 0.015);
 			if (s.BookMinutes > 0) fines *= BooksFactor;
 			_taxRate = SalesTax + fines;
 
-			var cook = Skill(RoleIds.PastryCook);
+			var cook = Skill(RoleIds.PastryCook, true);
 			_dessertFactor = cook > 0 ? 1 + 0.8 * cook : 1;
 			_dessertCost = cook > 0 ? Catalog.DessertHomeCost : Catalog.DessertBoughtCost;
 			_seats = CurrentInterior?.Seats ?? 0;
+			WorkOutFailures();
 			_ratesReady = true;
 		}
 
@@ -450,11 +496,11 @@ namespace WebArtWork.CoffeeShop
 		{
 			var s = State;
 			if (!_ratesReady) WorkOutRates(TickOfDay / HourTicks);
-			var luck = Mix((ulong)(++s.CustomerNumber) * 2654435761);
+			var luck = Chance.Mix((ulong)(++s.CustomerNumber) * 2654435761);
 			var drink = Catalog.Drinks[(int)(luck % (ulong)Catalog.Drinks.Count)];
-			var stays = s.SeatsBusy < _seats && Unit(Mix(luck + 1)) < 0.65;
+			var stays = s.SeatsBusy < _seats && Chance.Unit(Chance.Mix(luck + 1)) < 0.65;
 			var chance = (stays ? 0.30 : 0.12) * _dessertFactor * (s.FreshDesserts > 0 ? FreshDessertsFactor : 1);
-			var dessert = Unit(Mix(luck + 2)) < chance;
+			var dessert = Chance.Unit(Chance.Mix(luck + 2)) < chance;
 			return new Order
 			{
 				Drink = drink,
@@ -495,13 +541,13 @@ namespace WebArtWork.CoffeeShop
 		{
 			var s = State;
 			// The owner wipes the tables too, but cannot keep up with a full shop.
-			s.Cleanliness = Clamp(s.Cleanliness - s.HourServed * 0.004 + 0.02 + 0.10 * Skill(RoleIds.Cleaner), 0.2, 1);
+			s.Cleanliness = Clamp(s.Cleanliness - s.HourServed * 0.004 + 0.02 + 0.10 * Skill(RoleIds.Cleaner, true), 0.2, 1);
 
 			if (s.HourServed + s.HourLost > 0)
 			{
 				var served = s.HourServed / (double)(s.HourServed + s.HourLost);
 				var baristas = Count(RoleIds.Barista);
-				var coffee = baristas > 0 ? Clamp((Skill(RoleIds.Barista) / baristas - 0.6) / 0.65, 0, 1) : 0.4;
+				var coffee = baristas > 0 ? Clamp((Skill(RoleIds.Barista, false) / baristas - 0.6) / 0.65, 0, 1) : 0.4;
 				var score = 0.50 * served * served + 0.20 * s.Cleanliness + 0.15 * (CurrentInterior?.Comfort ?? 0) + 0.15 * coffee;
 				var target = 1 + 4 * score;
 				s.Rating = Clamp(s.Rating + (target - s.Rating) * 0.02, 1, 5);
@@ -517,6 +563,7 @@ namespace WebArtWork.CoffeeShop
 			Lose(s.Queue);
 			s.HourLost = 0;
 			s.Queue = 0;
+			s.Line.Clear();
 			MyOrder = null;
 			s.SeatsBusy = 0;
 			s.ArrivalPart = s.ServicePart = s.LeavePart = 0;
@@ -527,6 +574,7 @@ namespace WebArtWork.CoffeeShop
 			s.Days.Add(day);
 			if (s.Days.Count > DaysKept) s.Days.RemoveAt(0);
 			s.Today = new Ledger();
+			RecordDay(day);
 			listener?.DayEnded(day);
 
 			if (s.Cash < Overdraft && day.Profit < 0)
@@ -538,30 +586,5 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		static double Clamp(double value, double min, double max) => value < min ? min : value > max ? max : value;
-
-		// ---- Numbers that look random and are the same on every device ----
-
-		static ulong Mix(ulong x)
-		{
-			unchecked
-			{
-				x += 0x9E3779B97F4A7C15UL;
-				x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9UL;
-				x = (x ^ (x >> 27)) * 0x94D049BB133111EBUL;
-				return x ^ (x >> 31);
-			}
-		}
-
-		static double Unit(ulong x) => (x >> 11) / (double)(1UL << 53);
-
-		static ulong StableHash(string text)
-		{
-			unchecked
-			{
-				var hash = 14695981039346656037UL;
-				foreach (var c in text) hash = (hash ^ c) * 1099511628211UL;
-				return hash % 1000003;
-			}
-		}
 	}
 }
