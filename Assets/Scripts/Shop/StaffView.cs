@@ -47,6 +47,8 @@ namespace WebArtWork.CoffeeShop
 			var next = new Dictionary<string, int>();
 			foreach (var employee in business.State.Team)
 			{
+				// The others have a free shift or are ill.
+				if (!business.IsHere(employee)) continue;
 				next.TryGetValue(employee.RoleId, out var index);
 				next[employee.RoleId] = index + 1;
 				var view = Person(employee.Id, Look(employee), Palette.Brand);
@@ -54,6 +56,7 @@ namespace WebArtWork.CoffeeShop
 				Put(view, employee.RoleId, index);
 				if (idle) view.Working = false;
 				view.Texting = idle;
+				view.Tired = Business.LooksTired(employee);
 				if (_cleaner == view) _cleanerIdle = idle;
 				// The player took this person's place; a new player has them as the Mentor.
 				var replaced = employee.RoleId == business.ShiftRole && index == 0;
@@ -65,8 +68,8 @@ namespace WebArtWork.CoffeeShop
 			if (business.CanOpen && business.ShiftRole == null)
 			{
 				var owner = Person("owner", 2, Palette.Terracotta);
-				var noCashier = business.Count(RoleIds.Cashier) == 0;
-				var noBarista = business.Count(RoleIds.Barista) == 0;
+				var noCashier = business.Here(RoleIds.Cashier) == 0;
+				var noBarista = business.Here(RoleIds.Barista) == 0;
 				if (noCashier) Stand(owner, ShopPlaces.Cashiers[0], 180f, true);
 				else if (noBarista) Stand(owner, ShopPlaces.Baristas[0], 180f, true);
 				else Stand(owner, ShopPlaces.OwnerFree, 60f, false);

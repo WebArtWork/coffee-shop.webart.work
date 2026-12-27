@@ -67,7 +67,23 @@ namespace WebArtWork.CoffeeShop
 		void SeeWhoIsHere()
 		{
 			var slot = SlotNow;
-			foreach (var employee in State.Team) employee.Here = (employee.Week >> slot & 1) != 0 && CanWork(employee, Day);
+			foreach (var employee in State.Team)
+			{
+				var here = (employee.Week >> slot & 1) != 0 && CanWork(employee, Day);
+				if (here == employee.Here) continue;
+				employee.Here = here;
+				// People come and go: the shop has to show it.
+				IdleVersion++;
+			}
+		}
+
+		/// <summary>The shifts of the week in which nobody of the role is planned: the owner works then.</summary>
+		public int EmptyShifts(string roleId)
+		{
+			var empty = 0;
+			for (var slot = 0; slot < WeekSlots; slot++)
+				if (PlannedIn(roleId, slot) <= 0) empty++;
+			return empty;
 		}
 
 		/// <summary>New people are slower in their first days.</summary>
@@ -424,6 +440,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Baristas needed tomorrow in the busiest hour, and how many guests come then.</summary>
 		public int BaristasNeeded(out int guests)
 		{
+			WorkOutNeeds();
 			var tomorrow = Day + 1;
 			guests = Math.Max(1, (int)Math.Round(GuestsWanted(tomorrow) * HourWeights[1] / OpenHours));
 			return Math.Max(1, (int)Math.Ceiling(guests / 11.0));

@@ -10,7 +10,7 @@ Written 2026-12-28 from a review of version 0.1.0 on `master`. Status: see the t
 | --- | --- | --- | --- | --- |
 | 1 | [Stock and suppliers](#1-stock-and-suppliers) | | Large | [x] 2026-12-28 |
 | 2 | [Receipts, payments and the till](#2-receipts-payments-and-the-till) | 1 | Large | [x] 2026-12-28 |
-| 3 | [Staff as people](#3-staff-as-people) | | Large | [ ] |
+| 3 | [Staff as people](#3-staff-as-people) | | Large | [x] 2026-12-28 |
 | 4 | [Taxes, contracts and bills](#4-taxes-contracts-and-bills) | 2, 3 | Medium | [ ] |
 | 5 | [Menu and prices](#5-menu-and-prices) | 1, 2 | Medium | [ ] |
 | 6 | [Location and competitors](#6-location-and-competitors) | 4, 5 | Large | [ ] |
@@ -185,6 +185,18 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 **Recorded by the shift planner:** `shift-worked`, `overtime` (negative), `sick`, `resigned` (negative), `wages-paid`.
 
 **Tests:** nobody is planned twice or while sick; wages paid equal shifts worked; a well treated team stays 120 days; a badly treated one does not; old saves put everybody into a plan automatically.
+
+**Done 2026-12-28. What is different from the plan:**
+- A day has two halves of six hours. The front (barista, cashier) is planned in halves, the other roles in whole days of eight hours. There is no separate `Plan` in the state: each `Employee` has `Shifts` (every week) and `Week` (this week, with who steps in). Overtime follows from the plan, so `OvertimeHours` is not saved.
+- `DayWage` stays the wage of a full open day. Overtime is paid double.
+- The shift planner saves the overtime of a normal week, and people are late less often.
+- One person at the front takes the weekend and three mornings. The owner stands there the rest of the week.
+- The first person for an empty place starts today, so the first steps of a new player do not wait. Everybody else needs one to five days.
+- "Find a replacement" and raises are one setting, on from the start.
+- Cakes last over the days off of the pastry cook, and posts are prepared before. Only an illness stops them.
+- The manager's shift board asks for tomorrow's guests from the real rules.
+- The wage of a barista went from 1,100 to 1,050, the daily fee of stock control from 70 to 45, and stock control now makes theft of desserts rarer: these three did not earn their price any more.
+- Books: wages that are earned and not paid are a debt, so `Worth` is less by `WagesOwed`.
 
 ## 4. Taxes, contracts and bills
 

@@ -31,6 +31,8 @@ namespace WebArtWork.CoffeeShop
 		public bool Texting;
 		/// <summary>Both hands hold a box.</summary>
 		public bool Carrying;
+		/// <summary>The head hangs and the hands are slow.</summary>
+		public bool Tired;
 		public bool Moving => _path.Count > 0;
 
 		/// <summary>Everybody in the shop and on the street now.</summary>
@@ -118,14 +120,14 @@ namespace WebArtWork.CoffeeShop
 			RightLeg.localRotation = Quaternion.Euler(leg - swing, 0f, 0f);
 
 			var carrying = Cup.activeSelf;
-			var work = Working ? Mathf.Sin(_phase * 9f) * 16f : 0f;
+			var work = Working ? Mathf.Sin(_phase * (Tired ? 4.5f : 9f)) * (Tired ? 9f : 16f) : 0f;
 			LeftArm.localRotation = Quaternion.Euler(Carrying ? -70f : Working ? -58f + work : -swing * 0.8f, 0f, 0f);
 			RightArm.localRotation = Quaternion.Euler(Carrying ? -70f : Texting ? -72f + Mathf.Sin(_phase * 14f) * 1.5f : Pointing ? -78f + Mathf.Sin(_phase * 3f) * 4f : Working ? -58f - work : carrying ? -62f + Mathf.Sin(_phase * 0.9f) * 8f : swing * 0.8f, 0f, 0f);
 
 			// Nobody is a statue: breathing when still, a small bounce when walking.
 			var bob = Moving ? Mathf.Abs(Mathf.Sin(_phase * 11f)) * 0.035f : Mathf.Sin(_phase * 3f) * 0.008f;
 			Body.localPosition = new Vector3(0f, bob, 0f);
-			Head.localRotation = Quaternion.Euler(Texting ? 28f : 0f, Moving || Texting ? 0f : Mathf.Sin(_phase * 0.7f) * 14f, 0f);
+			Head.localRotation = Quaternion.Euler(Texting ? 28f : Tired ? 20f : 0f, Moving || Texting ? 0f : Mathf.Sin(_phase * 0.7f) * 14f, 0f);
 		}
 
 		void Step(float dt)

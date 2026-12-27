@@ -68,6 +68,14 @@ Prices, dates and pack sizes are game numbers close to a wholesale shop, not a p
 
 Every sale is a receipt with its lines, the payment and the person who served. Four of five guests pay by card ([an owner of coffee shops](https://kosht.media/yak-pratsiuie-kav-iarnia-rozbir-pro-prymishchennia-personal-i-bukhhalteriiu-z-keruiuchym-partnerom-escobar/)). The bank keeps 1.3% ([monobank](https://www.monobank.ua/acquiring), read on 2026-12-28) and sends the rest the next morning. Cash lies in the drawer, which starts with 1,000 hryvnia of change and is counted in the evening. The last receipts, the average receipt, best sellers and sales by hour are in `Reports`, then `Receipts`.
 
+## The team
+
+People work in shifts: baristas and cashiers in the morning or in the evening, the others a working day of eight hours, five days a week. Two people share one place over the week, and where nobody is planned you stand yourself. Above 40 hours a week every hour is paid twice, as the Labour Code of Ukraine says. Wages are paid twice a month.
+
+Everybody has a mood. Days off, fair pay, a manager and a talk make it better; long weeks and guests who leave make it worse. Unhappy people make more mistakes, look tired, and in the end leave with two weeks of notice. People grow with every day at work, and then ask for more money. Sometimes somebody is ill.
+
+The plan is made by itself every Monday, a colleague steps in for the ill, raises are given and who leaves is replaced. In `Team`, then `Week`, you can do all of that yourself.
+
 ## How long things take
 
 The green part of a bar is the time a real coffee shop needs. The game runs work at the counter 2.75 times faster, and waiting for tea or the oven much faster.

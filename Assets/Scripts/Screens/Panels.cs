@@ -17,11 +17,11 @@ namespace WebArtWork.CoffeeShop
 
 		readonly UiKit _kit;
 		readonly CoffeeShopGame _game;
-		string _role = RoleIds.Barista;
 		bool _sureToStartOver;
 		readonly PagePanel _page;
 		readonly JournalPanel _journal;
 		readonly StockPanel _stock;
+		readonly TeamPanel _team;
 		bool _goods;
 		readonly ReceiptsPanel _receipts;
 		bool _till;
@@ -36,6 +36,7 @@ namespace WebArtWork.CoffeeShop
 			_game = game;
 			_journal = new JournalPanel(kit, game);
 			_stock = new StockPanel(kit, game);
+			_team = new TeamPanel(kit, game);
 			_receipts = new ReceiptsPanel(kit, game);
 		}
 
@@ -50,7 +51,7 @@ namespace WebArtWork.CoffeeShop
 				case GameScreens.Place.Work: return Work(panel);
 				case GameScreens.Place.Shop: return Shop(panel, rebuild);
 				case GameScreens.Place.Page: return _page.Fill(panel, rebuild);
-				case GameScreens.Place.Team: return Team(panel, rebuild);
+				case GameScreens.Place.Team: return _team.Fill(panel, rebuild);
 				case GameScreens.Place.Software: return Software(panel, rebuild);
 				case GameScreens.Place.Interior: return Interior(panel);
 				case GameScreens.Place.Reports: return Reports(panel, rebuild);
@@ -174,19 +175,23 @@ namespace WebArtWork.CoffeeShop
 			var last = state.Days.Count > 0 ? state.Days[state.Days.Count - 1] : null;
 			// The busiest hour brings about 1.6 times the average.
 			var rush = business.CustomersPerDay / Business.OpenHours * 1.6;
-			if (state.Team.Count >= Business.BigTeam && business.Count(RoleIds.Manager) == 0) return "The team is big now and gets in its own way. A manager would plan the shifts.";
+			if (business.PeopleHere >= Business.BigTeam && business.Count(RoleIds.Manager) == 0) return "The team is big now and gets in its own way. A manager would plan the shifts.";
 			if (rush > business.ServedPerHour * 1.1 || (last != null && last.Lost > last.Arrived * 0.08))
 			{
 				if (business.Count(RoleIds.Barista) == 0) return "People leave because the queue is slow. Hire a barista.";
 				if (business.Count(RoleIds.Cashier) == 0) return "You cannot take orders fast enough yourself. Hire a cashier.";
-				if (business.Count(RoleIds.Barista) < Catalog.Role(RoleIds.Barista).Limit) return "The rush hour is too much for the team. Hire one more barista.";
-				if (business.Count(RoleIds.Cashier) < Catalog.Role(RoleIds.Cashier).Limit) return "The till is the slow part. Hire a second cashier.";
+				if (business.Count(RoleIds.Barista) < Business.TeamLimit(Catalog.Role(RoleIds.Barista))) return "The rush hour is too much for the team. Hire one more barista.";
+				if (business.Count(RoleIds.Cashier) < Business.TeamLimit(Catalog.Role(RoleIds.Cashier))) return "The till is the slow part. Hire a second cashier.";
 				return "The team works at its limit. Higher prices would bring fewer people, but more money.";
 			}
 			foreach (var goods in Catalog.Ingredients)
 				if (business.RunsOutToday(goods.Id)) return Say.It("{0}: not enough for today. A courier brings it in an hour, look into Stock.", Say.It(goods.Name));
 			var trouble = business.Troublemaker();
 			if (trouble != null) return Say.It("Guests complain about one person: {0}. Talk to them, or find somebody else.", Say.It(trouble.Name));
+			var leaving = state.Team.Find(e => e.LeavingDay > 0);
+			if (leaving != null) return Say.It("{0} leaves on day {1}. People stay when they are paid well and have days off.", Say.It(leaving.Name), leaving.LeavingDay);
+			foreach (var role in new[] { RoleIds.Barista, RoleIds.Cashier })
+				if (business.Count(role) == 1 && business.EmptyShifts(role) > 0) return Say.It("{0}: {1} shifts of the week are empty and you stand there yourself. A second person would take them.", Say.It(Catalog.Role(role).Name), business.EmptyShifts(role));
 			var blind = business.BlindSpot(out var missing);
 			if (missing > 300 && business.WhyNotBuySoftware(blind.Id) == null) return Say.It("{0} disappeared and no program knows why. This one would record it: {1}.", UiKit.Money(missing), Say.It(blind.Name));
 			if (last != null && last.Waste > 150 && last.Waste > last.Ingredients * 0.1 && business.WhyNotBuySoftware(SoftwareIds.Stock) == null) return Say.It("Goods for {0} were thrown away yesterday. Stock control orders only what you need.", UiKit.Money(last.Waste));
@@ -199,86 +204,6 @@ namespace WebArtWork.CoffeeShop
 			foreach (var interior in Catalog.Interiors)
 				if (!state.OwnedInteriors.Contains(interior.Id) && state.Cash > interior.Price * 1.3 && interior.Appeal > business.CurrentInterior.Appeal) return Say.It("Time for a nicer place? {0} has {1} seats.", Say.It(interior.Name), interior.Seats);
 			return "Everything runs well. Save up for the next step.";
-		}
-
-		// ---- Team ----
-
-		Action Team(RectTransform panel, Action rebuild)
-		{
-			Title(panel, "Team", "While a place is empty, you do that work yourself.");
-			for (var i = 0; i < Catalog.Roles.Count; i++)
-			{
-				var role = Catalog.Roles[i];
-				var button = _kit.Button(panel, Say.It(role.Name) + "\n" + Say.It("{0} of {1}", Business.Count(role.Id), role.Limit), Left, 116 + i * 82, 236, 74, role.Id == _role ? UiKit.Look.Primary : UiKit.Look.Quiet, () =>
-				{
-					_role = role.Id;
-					rebuild();
-				}, 21);
-				button.name = "Role " + role.Id;
-			}
-
-			var chosen = Catalog.Role(_role);
-			const float x = Left + 260f;
-			const float width = Inner - 260f;
-			var play = _kit.Button(panel, "Play", x + width - 128, 110, 128, 46, UiKit.Look.Accent, () => _game.StartShift(chosen.Id), 24);
-			play.name = "Play as " + chosen.Id;
-			_kit.Text(panel, chosen.Name, x, 112, width - 140, 42, 32, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(panel, chosen.Duty, x, 156, width, 62, 23, Palette.Ink, TextAnchor.UpperLeft);
-			_kit.Text(panel, chosen.Effect, x, 222, width, 60, 23, Palette.Good, TextAnchor.UpperLeft, true);
-			_kit.Text(panel, Say.It("Learns: {0}", Say.It(chosen.Subjects)), x, 282, width, 32, 20, Palette.Muted, TextAnchor.MiddleLeft, false, false);
-
-			var y = 324f;
-			var live = new List<Action>();
-			var hired = Business.State.Team.FindAll(e => e.RoleId == _role);
-			if (hired.Count > 0)
-			{
-				_kit.Text(panel, "Works here", x, y, width, 34, 23, Palette.Brand, TextAnchor.MiddleLeft, true, false);
-				y += 38f;
-				foreach (var employee in hired)
-				{
-					var card = Person(panel, employee, x, y, width, 74f, true);
-					var talk = _kit.Button(card, "Talk", width - 218, 15, 100, 44, UiKit.Look.Quiet, () => _game.Talk(employee.Id), 20);
-					talk.name = "Talk " + employee.Id;
-					live.Add(() => UiKit.SetState(talk, Business.TalkHelps(employee), Business.IsIdle(employee) ? UiKit.Look.Accent : UiKit.Look.Quiet, Business.TalkHelps(employee) ? "Talk" : "Talked"));
-					_kit.Button(card, "Let go", width - 110, 15, 100, 44, UiKit.Look.Quiet, () => _game.LetGo(employee.Id), 20);
-					y += 80f;
-				}
-				y += 6f;
-			}
-
-			live.Add(() => UiKit.SetState(play, Business.WhyNotWork(chosen.Id) == null, UiKit.Look.Accent, "Play"));
-			if (hired.Count < chosen.Limit)
-			{
-				_kit.Text(panel, "Looking for a job today", x, y, width, 34, 23, Palette.Brand, TextAnchor.MiddleLeft, true, false);
-				y += 38f;
-				foreach (var candidate in Business.Candidates(_role))
-				{
-					var card = Person(panel, candidate, x, y, width, 66f, false);
-					var button = _kit.Button(card, "Hire", width - 138, 8, 128, 50, UiKit.Look.Primary, () => _game.Hire(candidate), 25);
-					button.name = "Hire " + candidate.Id;
-					live.Add(() => UiKit.SetState(button, Business.WhyNotHire(candidate.RoleId) == null, UiKit.Look.Primary, "Hire"));
-					y += 72f;
-				}
-			}
-			var day = Business.Day;
-			return () =>
-			{
-				// Tomorrow other people look for a job.
-				if (Business.Day != day) rebuild();
-				else foreach (var action in live) action();
-			};
-		}
-
-		RectTransform Person(RectTransform panel, Employee person, float x, float y, float width, float height, bool hired)
-		{
-			var card = _kit.Card("Person", panel, x, y, width, height, Palette.Oat);
-			_kit.Text(card, person.Name, 18, height / 2 - 28, 126, 30, 24, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(card, Say.It("{0} a day", UiKit.Money(person.DayWage)), 18, height / 2 - 1, 126, 28, 20, Palette.Muted, TextAnchor.MiddleLeft, false, false);
-			_kit.Text(card, Say.It("Skill {0}%", Math.Round(person.Skill * 100)), 150, hired ? height / 2 - 28 : height / 2 - 17, hired ? 106 : 170, hired ? 30 : 34, hired ? 20 : 23, person.Skill >= 1.05 ? Palette.Good : person.Skill < 0.9 ? Palette.Danger : Palette.Ink, TextAnchor.MiddleLeft, true, false);
-			if (!hired) return card;
-			var score = Business.State.Reviews.ScoreOf(person.Id);
-			_kit.Text(card, Business.IsIdle(person) ? Say.It("On the phone") : score.Count == 0 ? Say.It("No reviews") : Say.It("Reviews: +{0} -{1}", score.Good, score.Bad), 150, height / 2 - 1, 106, 28, 19, Business.IsIdle(person) || score.Bad > score.Good ? Palette.Danger : Palette.Muted, TextAnchor.MiddleLeft, true, false);
-			return card;
 		}
 
 		// ---- Software ----

@@ -60,7 +60,7 @@ namespace WebArtWork.CoffeeShop
 
 			Employee colleague = null;
 			foreach (var employee in business.State.Team)
-				if (employee.RoleId == roleId) { colleague = employee; break; }
+				if (business.IsHere(employee) && employee.RoleId == roleId) { colleague = employee; break; }
 			Name = Say.It(colleague?.Name ?? "Trainer");
 			if (_view == null) _view = Object.Instantiate(_play.Game.Crowd.PersonPrefab, _play.transform);
 			_view.gameObject.SetActive(true);

@@ -529,6 +529,49 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[UnityTest]
+		public IEnumerator Week_CanBePlannedByHandAndByItself()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			var business = _game.Business;
+			business.State.Cash = 1_000_000;
+			for (var i = 0; i < 2; i++)
+				foreach (var role in Catalog.Roles)
+				{
+					var candidate = business.Candidates(role.Id)[0];
+					candidate.StartDay = business.Day;
+					_game.Hire(candidate);
+				}
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Team);
+			yield return null;
+			AssertUkrainian("People");
+			yield return Press("Team week");
+			AssertUkrainian("Week");
+			var person = business.State.Team[0];
+			var works = (person.Week & 1) != 0;
+			yield return Press("Shift " + person.Id + " 0");
+			Assert.AreEqual(!works, (person.Week & 1) != 0);
+			Assert.IsTrue(business.OwnPlan);
+			AssertUkrainian("Own plan");
+			yield return Press("Team page");
+			AssertUkrainian("Second page");
+			yield return Press("Plan it for me");
+			Assert.IsFalse(business.OwnPlan);
+			yield return Press("Care for the team");
+			Assert.IsFalse(business.State.CareForTeam);
+
+			// Only those who have a shift now stand in the shop.
+			business.Advance(Business.HalfTicks + 1);
+			yield return null;
+			yield return null;
+			Assert.AreEqual(business.PeopleHere + 1, _game.Staff.Tags.Count);
+			yield return Press("Team people");
+			AssertUkrainian("People again");
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		[UnityTest]
 		public IEnumerator Receipts_AreShownAndTheTillIsClosedByHand()
 		{
 			Say.Fixed = Language.Ukrainian;

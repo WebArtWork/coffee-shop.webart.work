@@ -218,9 +218,9 @@ namespace WebArtWork.CoffeeShop
 			answer.Tip = Say.It(chosen.Why);
 			if (chosen.Where == Spot.ShiftBoard)
 			{
-				var baristas = 2 + Random.Next(3);
-				var guests = baristas * 11 - Random.Next(1, 8);
-				Ask(Spot.ShiftBoard, Say.It(chosen.Then), Say.It("Shift plan"), Say.It("Tomorrow {0} guests an hour are expected at noon. One barista makes 11 drinks an hour. How many baristas do you need?", guests), null, Item.None, baristas.ToString(), (baristas - 1).ToString(), (baristas + 2).ToString()).Tip = Say.It("Divide the guests by 11 and round up.");
+				// The real plan: what the shop expects tomorrow.
+				var baristas = Business.BaristasNeeded(out var guests);
+				Ask(Spot.ShiftBoard, Say.It(chosen.Then), Say.It("Shift plan"), Say.It("Tomorrow {0} guests an hour are expected at noon. One barista makes 11 drinks an hour. How many baristas do you need?", guests), null, Item.None, baristas.ToString(), (baristas > 1 ? baristas - 1 : 3).ToString(), (baristas > 1 ? baristas + 2 : 2).ToString()).Tip = Say.It("Divide the guests by 11 and round up.");
 			}
 			else
 			{
