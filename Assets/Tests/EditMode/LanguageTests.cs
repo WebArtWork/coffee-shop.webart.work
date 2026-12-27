@@ -17,6 +17,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				.Concat(Catalog.SoftwareList.SelectMany(s => new[] { s.Name, s.Does, s.Effect }))
 				.Concat(Catalog.Interiors.SelectMany(i => new[] { i.Name, i.Look }))
 				.Concat(Catalog.Drinks.Select(d => d.Name))
+				.Concat(Learning.Skills.Select(s => s.Name))
 				.Concat(Catalog.PriceNames)
 				.Concat(Catalog.FirstNames);
 
@@ -29,7 +30,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Ukrainian_HasEverySentenceOfTheCode()
 		{
 			var missing = new List<string>();
-			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Play/RoleJob.cs" })
+			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Play/RoleJob.cs", "Play/Mentor.cs", "Business/Learning.cs" })
 			{
 				var code = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", file));
 				foreach (Match match in Regex.Matches(code, "\"((?:[^\"\\\\\r\n]|\\\\.)*)\""))

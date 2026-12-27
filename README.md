@@ -18,6 +18,8 @@ Single player, for Windows and Android. Built with Unity 6000.7 on the [IT Kamia
 6. Work in the shop yourself: press Work, choose any of the eight roles and do its job in first person.
 7. Close the game. The shop goes on without you, with the same rules as when you watch.
 
+A new player is not alone. The person you hired for the role (or a trainer) shows the first task, then tells you what to do, then only checks. After ten good lattes you make a latte by heart: no colleague, no markers, no list. Every drink and dessert is learned by itself.
+
 | Role | What you do | What it brings |
 | --- | --- | --- |
 | Barista | Take a cup, grind, pull, steam and hand over | The sale and a tip |

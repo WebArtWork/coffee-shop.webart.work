@@ -16,7 +16,7 @@ The player can also **play any of the eight roles in first person** (`Work` at t
 | --- | --- |
 | `Assets/Scripts/Business/` | The rules, plain C# without scene objects. `Catalog` holds every role, program, interior and price; `Business` moves the shop minute by minute; `BusinessState` is the save |
 | `Assets/Scripts/Shop/` | What you see: people, queue, light, sounds, and `CoffeeShopGame`, the root |
-| `Assets/Scripts/Play/` | Playing a role: `RoleJob` runs a task step by step (plain C#), `Jobs` has the work of each role, `RolePlay` is the player in the scene, `WorkSpot` a place of work |
+| `Assets/Scripts/Play/` | Playing a role: `RoleJob` runs a task step by step (plain C#), `Jobs` has the work of each role, `RolePlay` is the player in the scene, `WorkSpot` a place of work, `Mentor` the colleague who teaches |
 | `Assets/Scripts/Texts/` | The language of the game (`Say`) and the Ukrainian texts |
 | `Assets/Scripts/Screens/` | Numbers, panels and messages, built in code on `3d-unity-ui` |
 | `Assets/Scripts/Editor/` | `ShopSceneBuilder` builds the scene, `ReleaseBuilder` the players |
@@ -29,6 +29,8 @@ The player can also **play any of the eight roles in first person** (`Work` at t
 
 - **Time away equals time watched.** `Business` is deterministic: its random numbers come from the saved state, never from `UnityEngine.Random` or the frame. Anything that changes money, people or rating goes into `Business`, not into a view. A test compares both ways.
 - **What the player does by hand** is judged by `RoleJob` (0 to 1) and counted only by `Business.FinishWork`. A shift is not saved, its results are. Playing a role must never be worse than only managing, and each role keeps its own way through the shop. Tests check all of it.
+- **Help gets less.** `Learning` lists what there is to learn (each drink, each dessert, one skill for the calm roles) and how many good tasks it takes. A `Mentor` (the person hired for the role, or a trainer) shows the first task of a role, then tells, then only checks; a player who knows the work gets no list, no markers and no colleague. Skill names are ids in saves: keep them.
+- Every step has a `Tip`: what a colleague would say about it, in one or two short sentences. A test checks it.
 - A new step needs a `Spot` with a `WorkSpot` in `ShopSceneBuilder.Work.cs`; a test walks to every one in every interior.
 - Views only show. They may lag or skip people, but never decide a sale.
 - A closed shop stands still: no sales and no costs. The owner alone earns a profit, so a player can always recover from debt.

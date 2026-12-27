@@ -18,6 +18,8 @@ namespace WebArtWork.CoffeeShop
 		public int Minutes;
 		public int Desserts;
 		public double Clean;
+		/// <summary>What the player can do alone since this shift.</summary>
+		public readonly List<Skill> Mastered = new List<Skill>();
 	}
 
 	/// <summary>
@@ -51,6 +53,12 @@ namespace WebArtWork.CoffeeShop
 		public WorkSpot Focus { get; private set; }
 		/// <summary>A menu is open over the shift.</summary>
 		public bool Paused { get; set; }
+		/// <summary>The colleague who helps while the player is new.</summary>
+		public Mentor Mentor { get; private set; }
+		/// <summary>Nothing was done for a while: the player may have forgotten what comes next.</summary>
+		public bool Stuck => Playing && Job.Step != null && !Job.Running && !Job.Asking && _idle > (Job.Help == Help.Alone ? 15f : 8f);
+		/// <summary>The next place is marked and the step is written in the list.</summary>
+		public bool Guided => Playing && (Job.Showing || Job.Help == Help.Tell || Stuck);
 
 		public event Action Started;
 		public event Action<ShiftSummary> Ended;
@@ -63,6 +71,8 @@ namespace WebArtWork.CoffeeShop
 		float _overheadView, _overheadNear;
 		float _nextSound;
 		bool _pressed, _held;
+		float _idle;
+		JobStep _idleStep;
 
 		/// <summary>Called by the game after the business accepted the shift.</summary>
 		public void Begin(string roleId, ShopLayout layout)
@@ -70,6 +80,9 @@ namespace WebArtWork.CoffeeShop
 			RoleId = roleId;
 			_summary = new ShiftSummary { RoleId = roleId };
 			Job = Jobs.Create(roleId, Game.Business, unchecked((int)Game.Business.State.Tick * 397 ^ (int)Game.Business.State.CustomerNumber));
+			_idle = 0f;
+			if (Mentor == null) Mentor = new Mentor(this);
+			Job.Marked += Mentor.Judged;
 			if (Job is GuestJob guests) guests.GuestIsHere = () => Game.Crowd.HeldIsHere;
 			Job.StepDone += OnStepDone;
 			Job.Finished += OnFinished;
@@ -89,7 +102,16 @@ namespace WebArtWork.CoffeeShop
 			Motor.Teleport(start, 180f);
 			View.Target = Motor;
 			View.enabled = true;
-			View.SetLook(180f, 12f);
+			Mentor.Begin(roleId, start);
+			Job.CanBeShown = Mentor.Here;
+			if (Mentor.Here && !Game.Business.WasShown(roleId))
+			{
+				// Out of the way of the colleague, who works at the counter first.
+				if (start.z > 3f && start.x > -1f) Motor.Teleport(roleId == RoleIds.PastryCook ? new Vector3(start.x, 0f, 3.25f) : new Vector3(start.x - 0.55f, 0f, 4.1f), 180f);
+				else if (roleId == RoleIds.Cleaner) Motor.Teleport(new Vector3(-2.4f, 0f, 2.6f), 0f);
+				LookAt(Mentor.Place + Vector3.up * 1.3f);
+			}
+			else View.SetLook(180f, 12f);
 			Paused = false;
 			Started?.Invoke();
 			Show();
@@ -105,6 +127,7 @@ namespace WebArtWork.CoffeeShop
 			RoleId = null;
 			Focus = null;
 			Paused = false;
+			Mentor.End();
 			Game.Business.EndShift();
 			Game.Crowd.ReleaseHeld();
 
@@ -129,7 +152,8 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>One press on what the player looks at, or stops the running needle.</summary>
 		public void Act()
 		{
-			if (!Playing) return;
+			if (!Playing || Job.Showing) return;
+			_idle = 0f;
 			if (Job.Running)
 			{
 				Job.Press(Job.Step.Spot);
@@ -148,9 +172,13 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Puts the player in front of a place, looking at it.</summary>
 		public void GoTo(WorkSpot spot, bool photo = false)
 		{
-			var stand = photo ? new Vector3(spot.transform.position.x, 0f, Mathf.Min(spot.transform.position.z - 2.2f, 0.9f)) : spot.Stand;
-			Motor.Teleport(stand, 0f);
-			var to = spot.transform.position - (stand + Vector3.up * Motor.Settings.StandingEyeHeight);
+			Motor.Teleport(photo ? Mentor.PhotoStand(spot) : spot.Stand, 0f);
+			LookAt(spot.transform.position);
+		}
+
+		public void LookAt(Vector3 point)
+		{
+			var to = point - (Motor.transform.position + Vector3.up * Motor.Settings.StandingEyeHeight);
 			var turn = Quaternion.LookRotation(to).eulerAngles;
 			View.SetLook(turn.y, Mathf.DeltaAngle(0f, turn.x));
 		}
@@ -163,11 +191,30 @@ namespace WebArtWork.CoffeeShop
 				if (Job.Uses(spot.Id, spot.Index)) yield return spot;
 		}
 
+		/// <summary>The one place to work at next: of a recipe, what is still missing in the bowl.</summary>
+		public WorkSpot NextSpot()
+		{
+			foreach (var spot in Targets())
+			{
+				if (Job.Step.Kind != StepKind.Recipe) return spot;
+				foreach (var part in Job.Step.Recipe)
+					if (part.Spot == spot.Id && Job.InBowl(spot.Id) < part.Count) return spot;
+			}
+			return null;
+		}
+
 		void Update()
 		{
 			if (!Playing) return;
 			if (Game.Business.MyOrder != null) Game.Crowd.HoldFirst();
-			if (!Paused) Job.Update(Time.deltaTime);
+			if (!Paused)
+			{
+				Job.Update(Time.deltaTime);
+				if (_idleStep != Job.Step) _idle = 0f;
+				_idleStep = Job.Step;
+				_idle += Time.deltaTime;
+				Mentor.Update();
+			}
 
 			var input = EngineInput.Default;
 			var walking = !Paused && !Job.Asking;
@@ -177,8 +224,10 @@ namespace WebArtWork.CoffeeShop
 				_pressed = input.Player.Interact.WasPressedThisFrame() || input.Player.Primary.WasPressedThisFrame();
 				_held |= input.Player.Interact.IsPressed() || input.Player.Primary.IsPressed();
 			}
-			Focus = walking ? Find() : null;
-			if (_pressed) Act();
+			Focus = walking && !Job.Showing ? Find() : null;
+			// A click only looks around while the colleague shows; the key means "let me try".
+			if (_pressed && Job.Showing && input.Player.Interact.WasPressedThisFrame()) TakeOver();
+			else if (_pressed) Act();
 			if (Playing && _held && Focus != null && Job.Step?.Kind == StepKind.Hold)
 			{
 				if (Time.time >= _nextSound)
@@ -187,9 +236,16 @@ namespace WebArtWork.CoffeeShop
 					Game.Sounds.Play(ShopSound.Scrub);
 				}
 				Job.Hold(Time.deltaTime);
+				_idle = 0f;
 			}
 			_pressed = _held = false;
 			Show();
+		}
+
+		/// <summary>The player has seen enough and does the rest.</summary>
+		public void TakeOver()
+		{
+			if (Playing) Job.TakeOver();
 		}
 
 		WorkSpot Find()
@@ -229,7 +285,9 @@ namespace WebArtWork.CoffeeShop
 
 		void OnFinished(WorkResult result)
 		{
-			_summary.Money += (result.Sale?.Amount ?? 0) + result.Tip;
+			Mentor.TaskFinished(result);
+			if (result.Mastered) _summary.Mastered.Add(result.Skill);
+			if (!result.Shown) _summary.Money += (result.Sale?.Amount ?? 0) + result.Tip;
 			_summary.Minutes += result.Minutes;
 			_summary.Desserts += result.Desserts;
 			_summary.Clean += result.Clean;
@@ -242,7 +300,7 @@ namespace WebArtWork.CoffeeShop
 
 		void Show()
 		{
-			var hand = Job.Step?.Hand ?? Item.None;
+			var hand = Job.Showing ? Item.None : Job.Step?.Hand ?? Item.None;
 			for (var i = 0; i < Items.Length; i++)
 				if (Items[i] != null && Items[i].activeSelf != (i == (int)hand)) Items[i].SetActive(i == (int)hand);
 

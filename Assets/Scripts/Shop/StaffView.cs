@@ -46,9 +46,9 @@ namespace WebArtWork.CoffeeShop
 			{
 				next.TryGetValue(employee.RoleId, out var index);
 				next[employee.RoleId] = index + 1;
-				var view = Person(employee.Id, employee.Name.Length * 5 + (int)(employee.Skill * 100), Palette.Brand);
+				var view = Person(employee.Id, Look(employee), Palette.Brand);
 				Put(view, employee.RoleId, index);
-				// The player took this person's place.
+				// The player took this person's place; a new player has them as the Mentor.
 				var replaced = employee.RoleId == business.ShiftRole && index == 0;
 				view.gameObject.SetActive(!replaced);
 				if (replaced) continue;
@@ -77,6 +77,9 @@ namespace WebArtWork.CoffeeShop
 			var desks = new[] { RoleIds.Accountant, RoleIds.Marketing, RoleIds.Purchasing };
 			for (var i = 0; i < layout.Desks.Length; i++) layout.Desks[i].SetActive(business.Count(desks[i]) > 0 || business.ShiftRole == desks[i]);
 		}
+
+		/// <summary>The same person looks the same everywhere.</summary>
+		public static int Look(Employee employee) => employee.Name.Length * 5 + (int)(employee.Skill * 100);
 
 		PersonView Person(string id, int look, Color apron)
 		{
