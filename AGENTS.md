@@ -4,6 +4,8 @@ A single player business game by Web Art Work on the **IT Kamianets 3D Engine**,
 
 Read https://3d.itkamianets.com/packages.md before adding an engine package.
 
+**What to build next is in [roadmap.md](roadmap.md)**: ten phases towards a real coffee shop, with rules, traps and tests. Build one phase in one pull request, and tick it there when it is done.
+
 ## View
 
 The God / Free Camera style (`3d-constructor-free-view`), through `OverheadCamera` of `3d-unity-topdown-camera`: a fixed corner angle (pitch 40, yaw 38, field of view 26), so the shop looks like an open dollhouse. From above the player decides and people work.
