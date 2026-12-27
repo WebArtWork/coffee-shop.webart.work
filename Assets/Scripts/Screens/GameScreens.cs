@@ -15,9 +15,9 @@ namespace WebArtWork.CoffeeShop
 		public OverheadCamera Overhead;
 		public Camera Lens;
 
-		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu }
+		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu, Page }
 
-		static readonly Place[] Places = { Place.Work, Place.Shop, Place.Team, Place.Software, Place.Interior, Place.Reports, Place.Menu };
+		static readonly Place[] Places = { Place.Work, Place.Shop, Place.Team, Place.Software, Place.Interior, Place.Page, Place.Reports, Place.Menu };
 
 		public Place Current { get; private set; }
 
@@ -27,6 +27,9 @@ namespace WebArtWork.CoffeeShop
 		RectTransform _panel;
 		RectTransform _goals;
 		RectTransform _message;
+		RectTransform _alert;
+		string _alertId;
+		PagePanel _page;
 		Panels _panels;
 		Floaters _floaters;
 		PlayScreen _play;
@@ -37,7 +40,7 @@ namespace WebArtWork.CoffeeShop
 		Text _cash, _today, _clock, _status, _rating, _condition;
 		double _shownCash;
 		Rect _lastSafe;
-		float _nextLive;
+		float _nextLive, _nextNews;
 
 		void Start()
 		{
@@ -59,7 +62,8 @@ namespace WebArtWork.CoffeeShop
 			FitSafeArea();
 
 			_kit.Clicked = () => Game.Sounds.Play(ShopSound.Click);
-			_panels = new Panels(_kit, Game);
+			_page = new PagePanel(_kit, Game, PhotoBooth.Create(Game, Lens));
+			_panels = new Panels(_kit, Game, _page);
 			BuildTop();
 			BuildPlaces(pad);
 			_play = new PlayScreen(_kit, Game, Lens, canvas.transform, _safe);
@@ -74,6 +78,13 @@ namespace WebArtWork.CoffeeShop
 			Game.Crowd.OrderHanded += (sale, place) => _floaters.Rise(UiKit.Signed(sale.Amount), place + Vector3.up * 1.9f, Palette.Brand);
 			Game.Crowd.TurnedAway += place => _floaters.Rise(Say.It("Queue too long"), place + Vector3.up * 1.9f, Palette.Danger);
 
+			Game.Crowd.GaveUp += place => _floaters.Rise(Say.It("Waited too long"), place + Vector3.up * 1.9f, Palette.Danger);
+			Game.Reviewed += review =>
+			{
+				if (Playing || Current != Place.None || !review.Bad || Time.unscaledTime < _nextNews) return;
+				_nextNews = Time.unscaledTime + 20f;
+				_floaters.Banner(Say.It("New review: {0}. {1}", Say.It("{0} of 5", review.Stars), PagePanel.About(review)), Palette.Danger);
+			};
 			Rebuild();
 			if (Game.IsNew) ShowWelcome();
 			else if (!Game.CanSave) ShowMessage("Please update the game", "Your business was saved by a newer version. It is safe, but this version cannot open it and nothing you do now will be saved.", "I understand", null);
@@ -111,7 +122,7 @@ namespace WebArtWork.CoffeeShop
 
 		void BuildPlaces(CameraPad pad)
 		{
-			const float width = 180f;
+			const float width = 166f;
 			const float gap = 10f;
 			var bar = _bar = _kit.Card("Places", _safe, 0, 0, Places.Length * (width + gap) + gap, 96, Palette.Cream);
 			bar.anchorMin = bar.anchorMax = bar.pivot = new Vector2(0.5f, 0f);
@@ -166,7 +177,7 @@ namespace WebArtWork.CoffeeShop
 			if (_panel != null) Destroy(_panel.gameObject);
 			_panel = null;
 			_panelLive = null;
-			foreach (var pair in _nav) UiKit.SetState(pair.Value, true, pair.Key == Current ? UiKit.Look.Primary : UiKit.Look.Quiet, pair.Key.ToString());
+			foreach (var pair in _nav) UiKit.SetState(pair.Value, true, pair.Key == Current ? UiKit.Look.Primary : UiKit.Look.Quiet, NameOf(pair.Key));
 
 			if (Current != Place.None)
 			{
@@ -229,7 +240,7 @@ namespace WebArtWork.CoffeeShop
 
 		void ShowAway(AwayReport report)
 		{
-			var card = Message("While you were away", 760, 640);
+			var card = Message("While you were away", 760, 690);
 			_kit.Text(card, Say.It("{0} passed. Business days: {1}.", UiKit.Duration(report.Away), UiKit.Whole(report.Days)), 48, 92, 664, 40, 28, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 
 			var rows = new (string name, string value, Color colour)[]
@@ -239,17 +250,18 @@ namespace WebArtWork.CoffeeShop
 				("Sales", UiKit.Money(report.Result.Sales), Palette.Ink),
 				("Costs", UiKit.Money(-report.Result.Costs), Palette.Ink),
 				("Rating", Say.It("{0} to {1}", report.RatingBefore.ToString("0.0"), report.RatingAfter.ToString("0.0")), Palette.Ink),
+				("Reviews", Say.It("{0} good, {1} bad", report.GoodReviews, report.BadReviews), report.BadReviews > report.GoodReviews ? Palette.Danger : Palette.Ink),
 			};
 			for (var i = 0; i < rows.Length; i++)
 			{
 				_kit.Text(card, rows[i].name, 48, 148 + i * 50, 380, 46, 28, Palette.Ink, TextAnchor.MiddleLeft, false, false);
 				_kit.Text(card, rows[i].value, 412, 148 + i * 50, 300, 46, 28, rows[i].colour, TextAnchor.MiddleRight, true, false);
 			}
-			_kit.Card("Line", card, 48, 408, 664, 3, Palette.Line, 0.1f);
+			_kit.Card("Line", card, 48, 458, 664, 3, Palette.Line, 0.1f);
 			var profit = report.Result.Profit;
-			_kit.Text(card, profit >= 0 ? "You earned" : "You lost", 48, 424, 300, 70, 34, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(card, UiKit.Signed(profit), 312, 424, 400, 70, 48, profit >= 0 ? Palette.Good : Palette.Danger, TextAnchor.MiddleRight, true, false);
-			_kit.Button(card, report.ClosedReason == null ? "Back to work" : "The shop is closed: see why", 48, 526, 664, 76, UiKit.Look.Primary, () =>
+			_kit.Text(card, profit >= 0 ? "You earned" : "You lost", 48, 474, 300, 70, 34, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(card, UiKit.Signed(profit), 312, 474, 400, 70, 48, profit >= 0 ? Palette.Good : Palette.Danger, TextAnchor.MiddleRight, true, false);
+			_kit.Button(card, report.ClosedReason == null ? "Back to work" : "The shop is closed: see why", 48, 576, 664, 76, UiKit.Look.Primary, () =>
 			{
 				CloseMessage();
 				if (report.ClosedReason != null) ShowMessage("The shop is closed", Say.Reason(report.ClosedReason), "Go to the shop", () => Open(Place.Shop));
@@ -316,14 +328,39 @@ namespace WebArtWork.CoffeeShop
 			{
 				_nextLive = Time.unscaledTime + 0.25f;
 				ShowNumbers(state);
+				ShowAlert();
 				_panelLive?.Invoke();
 			}
 			_floaters.Update(Game.Staff.Tags);
 		}
 
+		/// <summary>Somebody of the team does nothing: the owner can call them back at once.</summary>
+		void ShowAlert()
+		{
+			var idle = Playing || Game.Business.Idle.Count == 0 ? null : Game.Business.Idle[0];
+			if (_alertId == idle?.Id) return;
+			_alertId = idle?.Id;
+			if (_alert != null) Destroy(_alert.gameObject);
+			_alert = null;
+			if (idle == null) return;
+			_alert = _kit.Card("Alert", _safe, 24, _goals == null ? 148 : 480, 380, 164, Palette.Cream);
+			_kit.Text(_alert, Say.It("{0}: on the phone", Say.It(idle.Name)), 24, 10, 332, 38, 26, Palette.Danger, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(_alert, idle.RoleId == RoleIds.Barista || idle.RoleId == RoleIds.Cashier ? "The queue stands still and guests leave." : "The work is not done now.", 24, 48, 332, 34, 21, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			_kit.Button(_alert, "Back to work, please!", 18, 92, 344, 56, UiKit.Look.Accent, () => Game.Talk(idle.Id), 25).name = "Call back";
+			if (_message != null) _message.SetAsLastSibling();
+		}
+
+		/// <summary>The button of the page tells how many reviews are new.</summary>
+		string NameOf(Place place)
+		{
+			var unseen = Game.Business.State.Reviews.Unseen;
+			return place == Place.Page && unseen > 0 ? Say.It("Page ({0})", unseen) : place.ToString();
+		}
+
 		void ShowNumbers(BusinessState state)
 		{
 			var business = Game.Business;
+			UiBuilder.SetText(_nav[Place.Page].GetComponentInChildren<Text>(), Say.It(NameOf(Place.Page)));
 			UiBuilder.SetText(_today, Say.It("Today {0}", UiKit.Signed(state.Today.Profit)));
 			UiBuilder.SetText(_clock, Say.It("Day {0}", business.Day) + "   " + UiKit.Clock(business.ClockHours));
 			UiBuilder.SetText(_status, !state.Open ? Say.It("Closed") : business.IsNight ? Say.It("Night: opens at 08:00") : state.Queue == 0 ? Say.It("Open, no queue") : Say.It("Open, {0} waiting", state.Queue));

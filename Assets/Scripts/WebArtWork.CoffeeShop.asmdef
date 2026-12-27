@@ -13,6 +13,10 @@
 		"ITKamianets.Engine.Synth",
 		"ITKamianets.Engine.Update",
 		"ITKamianets.Engine.Graybox",
+		"ITKamianets.Engine.Work",
+		"ITKamianets.Engine.Service",
+		"ITKamianets.Engine.Social",
+		"ITKamianets.Engine.Social.UI",
 		"Unity.InputSystem",
 		"UnityEngine.UI"
 	],

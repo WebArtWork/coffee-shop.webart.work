@@ -1,4 +1,5 @@
 #if UNITY_EDITOR || COFFEE_TOUR
+using ITKamianets.Engine.Work;
 using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
@@ -29,7 +30,7 @@ namespace WebArtWork.CoffeeShop
 			}
 			if (job.Running)
 			{
-				if (job.Progress >= (step.From + step.To) / 2) play.Act();
+				if (step.Kind != StepKind.Wait && job.Progress >= (step.From + step.To) / 2) play.Act();
 				return;
 			}
 			var target = play.NextSpot();

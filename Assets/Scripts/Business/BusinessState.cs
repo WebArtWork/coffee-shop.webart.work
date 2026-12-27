@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using ITKamianets.Engine.Service;
+using ITKamianets.Engine.Social;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -11,6 +13,10 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>0.80 (beginner) to 1.25 (expert).</summary>
 		public double Skill;
 		public int DayWage;
+		/// <summary>The owner called this person back to work in this hour: no pause until the next one.</summary>
+		public long AwakeHour = -1;
+		/// <summary>The day of the last talk with the owner.</summary>
+		public long TalkedDay = -100;
 	}
 
 	/// <summary>Money and people over some time: a day, or everything since the start.</summary>
@@ -76,6 +82,8 @@ namespace WebArtWork.CoffeeShop
 		public double ServicePart;
 		public double LeavePart;
 		public int Queue;
+		/// <summary>The same guests one by one, with their patience.</summary>
+		public List<Waiter> Line = new List<Waiter>();
 		public int SeatsBusy;
 		public long CustomerNumber;
 		public int HourArrived;
@@ -91,6 +99,10 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>What the player learned by working: good tasks of each <see cref="Skill"/>, and the roles a colleague has shown once.</summary>
 		public Dictionary<string, int> Learned = new Dictionary<string, int>();
 		public List<string> Shown = new List<string>();
+
+		/// <summary>What guests wrote, and the page where they write it.</summary>
+		public ReviewBook Reviews = new ReviewBook();
+		public SocialPage Page = new SocialPage();
 
 		public Ledger Today = new Ledger();
 		public Ledger Total = new Ledger();

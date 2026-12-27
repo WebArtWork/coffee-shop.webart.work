@@ -149,6 +149,13 @@ namespace WebArtWork.CoffeeShop
 			return (minutes / 60).ToString("00") + ":" + (minutes % 60).ToString("00");
 		}
 
+		/// <summary>Seconds of a step as a clock at work shows them: "27 s", or "4:30" for minutes.</summary>
+		public static string Stopwatch(double seconds, bool minutes)
+		{
+			var whole = (int)seconds;
+			return minutes ? whole / 60 + ":" + (whole % 60).ToString("00") : Say.It("{0} s", whole);
+		}
+
 		public static string Duration(TimeSpan time)
 		{
 			if (time.TotalDays >= 1) return Say.It("{0} d {1} h", (int)time.TotalDays, time.Hours);

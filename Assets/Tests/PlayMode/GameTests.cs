@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using ITKamianets.Engine.Work;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -185,63 +186,63 @@ namespace WebArtWork.CoffeeShop.Tests
 			AssertUkrainian("Away report");
 		}
 
+		static string[] RoleNames() => Array.ConvertAll(System.Linq.Enumerable.ToArray(Catalog.Roles), r => r.Id);
+
 		/// <summary>Every role in first person, from its button to finished tasks, through the same places and presses as a player.</summary>
 		[UnityTest]
-		public IEnumerator EveryRole_CanBePlayedInFirstPerson([Values(Language.English, Language.Ukrainian)] Language language)
+		public IEnumerator EveryRole_CanBePlayedInFirstPerson([Values(Language.English, Language.Ukrainian)] Language language, [ValueSource(nameof(RoleNames))] string roleId)
 		{
 			Say.Fixed = language;
 			yield return Load();
 			yield return StartBusiness();
 			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
 			var overhead = screens.Lens.fieldOfView;
-			foreach (var role in Catalog.Roles)
-			{
-				_game.Business.MarkShown(role.Id);
-				screens.Open(GameScreens.Place.Work);
-				yield return Press("Play " + role.Id);
-				var play = _game.Play;
-				Assert.IsTrue(play.Playing, role.Id);
-				Assert.AreEqual(1.5f, screens.Lens.transform.position.y, 0.15f, "The eyes of a person: " + role.Id);
-				Assert.Greater(screens.Lens.fieldOfView, 60f);
+			var role = Catalog.Role(roleId);
+			_game.Business.MarkShown(role.Id);
+			screens.Open(GameScreens.Place.Work);
+			yield return Press("Play " + role.Id);
+			var play = _game.Play;
+			Assert.IsTrue(play.Playing, role.Id);
+			Assert.AreEqual(1.5f, screens.Lens.transform.position.y, 0.15f, "The eyes of a person: " + role.Id);
+			Assert.Greater(screens.Lens.fieldOfView, 60f);
 
-				var frames = 0;
-				var end = Time.realtimeSinceStartup + 90f;
-				var seen = new System.Collections.Generic.HashSet<object>();
-				while (play.Job.Done < 2 && frames++ < 60000 && Time.realtimeSinceStartup < end)
+			var frames = 0;
+			var end = Time.realtimeSinceStartup + 90f;
+			var seen = new System.Collections.Generic.HashSet<object>();
+			while (play.Job.Done < 2 && frames++ < 60000 && Time.realtimeSinceStartup < end)
+			{
+				// The guests of the barista and the cashier come with the time of the shop.
+				if (play.Job.Step == null && _game.Business.MyOrder == null) _now += 1000;
+				if (play.Job is GuestJob && play.Job.Step != null && _game.Crowd.HeldPlace is Vector3 guest)
+					Assert.Greater(guest.z, -0.5f, "The guest orders only after coming to the queue");
+				AutoWorker.Work(play);
+				yield return null;
+				if (language == Language.Ukrainian && play.Playing && play.Job.Step != null && seen.Add(play.Job.Step))
 				{
-					// The guests of the barista and the cashier come with the time of the shop.
-					if (play.Job.Step == null && _game.Business.MyOrder == null) _now += 1000;
-					if (play.Job is GuestJob && play.Job.Step != null && _game.Crowd.HeldPlace is Vector3 guest)
-						Assert.Greater(guest.z, -0.5f, "The guest orders only after coming to the queue");
-					AutoWorker.Work(play);
 					yield return null;
-					if (language == Language.Ukrainian && play.Playing && play.Job.Step != null && seen.Add(play.Job.Step))
+					yield return null;
+					AssertUkrainian(role.Id + ", " + play.Job.Step?.Text);
+					if (play.Job.Asking)
 					{
 						yield return null;
-						yield return null;
-						AssertUkrainian(role.Id + ", " + play.Job.Step?.Text);
-						if (play.Job.Asking)
-						{
-							yield return null;
-							AssertUkrainian(role.Id + " question");
-						}
+						AssertUkrainian(role.Id + " question");
 					}
 				}
-				Assert.AreEqual(2, play.Job.Done, role.Id + " is stuck at: " + play.Job.Step?.Text + " " + play.Job.Waiting);
-				Assert.Greater(play.Job.AverageQuality, 0.8, role.Id);
-
-				_game.EndShift();
-				yield return null;
-				yield return null;
-				Assert.IsFalse(play.Playing);
-				Assert.AreEqual(overhead, screens.Lens.fieldOfView, 0.01f, "Back above the shop");
-				if (language == Language.Ukrainian)
-				{
-					yield return new WaitForSecondsRealtime(0.3f);
-					AssertUkrainian("End of the shift");
-				}
-				yield return Press(FindEnd());
 			}
+			Assert.AreEqual(2, play.Job.Done, role.Id + " is stuck at: " + play.Job.Step?.Text + " " + play.Job.Waiting);
+			Assert.Greater(play.Job.AverageQuality, 0.8, role.Id);
+
+			_game.EndShift();
+			yield return null;
+			yield return null;
+			Assert.IsFalse(play.Playing);
+			Assert.AreEqual(overhead, screens.Lens.fieldOfView, 0.01f, "Back above the shop");
+			if (language == Language.Ukrainian)
+			{
+				yield return new WaitForSecondsRealtime(0.3f);
+				AssertUkrainian("End of the shift");
+			}
+			yield return Press(FindEnd());
 			LogAssert.NoUnexpectedReceived();
 		}
 
@@ -262,12 +263,12 @@ namespace WebArtWork.CoffeeShop.Tests
 					var play = _game.Play;
 					Assert.IsTrue(play.Mentor.Here);
 					Assert.AreEqual(Say.It(role.Id == RoleIds.Cleaner ? _game.Business.State.Team[0].Name : "Trainer"), play.Mentor.Name);
-					var end = Time.realtimeSinceStartup + 40f;
+					var end = Time.realtimeSinceStartup + 80f;
 					var seen = new System.Collections.Generic.HashSet<object>();
 					while (!_game.Business.WasShown(role.Id) && Time.realtimeSinceStartup < end)
 					{
 						if (play.Job.Step == null && _game.Business.MyOrder == null) _now += 1000;
-						Time.timeScale = play.Job.Running ? 2f : 10f;
+						Time.timeScale = play.Job.Running && play.Job.Step.Kind == StepKind.Timing ? 3f : 10f;
 						yield return null;
 						Assert.IsFalse(play.Job.Asking, "Nothing to answer while watching");
 						if (play.Job.Showing && seen.Add(play.Job.Step))
@@ -281,7 +282,7 @@ namespace WebArtWork.CoffeeShop.Tests
 					Assert.AreEqual(0, play.Job.Done);
 					Assert.AreEqual(0, _game.Business.LearnedPart(role.Id));
 					Assert.IsTrue(play.Mentor.Here);
-					Assert.IsNotNull(play.Mentor.Line, "Now you");
+					Assert.IsNotNull(play.Mentor.Line, "Now you: " + role.Id);
 					_game.EndShift();
 					Assert.IsFalse(play.Mentor.Here);
 					yield return null;
@@ -315,7 +316,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				Assert.AreEqual(task < 2 ? Help.Tell : Help.Check, play.Job.Help);
 				Assert.AreEqual(task < 2, play.Guided);
 				Assert.IsTrue(play.Mentor.Here);
-				var end = Time.realtimeSinceStartup + 20f;
+				var end = Time.realtimeSinceStartup + 40f;
 				while (play.Job.Done == task && Time.realtimeSinceStartup < end)
 				{
 					AutoWorker.Work(play);
@@ -369,6 +370,110 @@ namespace WebArtWork.CoffeeShop.Tests
 							}
 			}
 			Assert.AreEqual(0, bad.Count, string.Join("\n", System.Linq.Enumerable.Take(bad, 25)));
+		}
+
+		/// <summary>The player takes an order and does nothing: the guest leaves on screen too, and the page tells about it.</summary>
+		[UnityTest]
+		public IEnumerator IdlePlayer_LosesTheGuestAndReadsAboutIt()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.MarkShown(RoleIds.Barista);
+			_game.StartShift(RoleIds.Barista);
+			var left = 0;
+			_game.Crowd.GaveUp += place => left++;
+			Time.timeScale = 5f;
+			var end = Time.realtimeSinceStartup + 60f;
+			while (_game.Play.Job.Step == null && Time.realtimeSinceStartup < end)
+			{
+				if (_game.Business.MyOrder == null) _now += 1000;
+				yield return null;
+			}
+			Time.timeScale = 1f;
+			Assert.IsNotNull(_game.Play.Job.Step);
+			for (var i = 0; i < 120 && left == 0; i++)
+			{
+				_now += 1000;
+				yield return null;
+				if (i == 30) AssertUkrainian("The guest gets angry");
+			}
+			Assert.Greater(left, 0);
+			yield return null;
+			AssertUkrainian("The guest left");
+			_game.EndShift();
+			yield return null;
+
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			Assert.Greater(_game.Business.State.Reviews.Unseen, 0);
+			screens.Open(GameScreens.Place.Page);
+			yield return null;
+			AssertUkrainian("Page");
+			yield return Press("Page feedback");
+			AssertUkrainian("Feedback");
+			Assert.AreEqual(0, _game.Business.State.Reviews.Unseen);
+			var review = _game.Business.State.Reviews.Latest.Find(v => v.StaffId == Business.OwnerId);
+			Assert.IsNotNull(review);
+			yield return Press("Answer review " + review.Id);
+			Assert.IsTrue(review.Answered);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>A post of the player shows the photo from the place where it was taken, also in another interior later.</summary>
+		[UnityTest]
+		public IEnumerator Page_ShowsThePhotos()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.State.Cash = 1_000_000;
+			_game.Business.MarkShown(RoleIds.Marketing);
+			_game.StartShift(RoleIds.Marketing);
+			var end = Time.realtimeSinceStartup + 40f;
+			while (_game.Play.Job.Done < 1 && Time.realtimeSinceStartup < end)
+			{
+				AutoWorker.Work(_game.Play);
+				yield return null;
+			}
+			_game.EndShift();
+			var post = _game.Business.State.Page.Posts[_game.Business.State.Page.Posts.Count - 1];
+			Assert.AreEqual(6, post.View.Length);
+			_game.UseInterior(InteriorIds.Loft);
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			screens.Open(GameScreens.Place.Page);
+			yield return null;
+			AssertUkrainian("Page");
+			yield return Press("Post " + post.Id);
+			AssertUkrainian("Post");
+			var photo = UnityEngine.Object.FindAnyObjectByType<RawImage>();
+			Assert.IsNotNull(photo.texture);
+			Assert.IsTrue(_game.Layout.gameObject.activeSelf);
+			Assert.IsFalse(_game.Play.Room.activeSelf);
+			yield return Press("Page back");
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>Somebody on a pause is shown to the owner, who can call them back.</summary>
+		[UnityTest]
+		public IEnumerator PauseOfTheTeam_CanBeEnded()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.State.Cash = 1_000_000;
+			_game.Hire(_game.Business.Candidates(RoleIds.Barista)[0]);
+			for (var i = 0; i < 30000 && _game.Business.Idle.Count == 0; i++) _game.Business.Advance(1);
+			Assert.AreEqual(1, _game.Business.Idle.Count);
+			yield return new WaitForSecondsRealtime(0.4f);
+			AssertUkrainian("Pause");
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Team);
+			yield return null;
+			AssertUkrainian("Team");
+			yield return Press("Call back");
+			Assert.AreEqual(0, _game.Business.Idle.Count);
+			yield return new WaitForSecondsRealtime(0.4f);
+			Assert.IsNull(Find("Call back"));
+			LogAssert.NoUnexpectedReceived();
 		}
 
 		static string FindEnd() => Find("Back to the business").name;

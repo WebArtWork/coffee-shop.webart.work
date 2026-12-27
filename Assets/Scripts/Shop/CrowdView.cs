@@ -19,6 +19,8 @@ namespace WebArtWork.CoffeeShop
 		public event Action<Sale, Vector3> OrderHanded;
 		/// <summary>Somebody saw the queue and turned around at this place.</summary>
 		public event Action<Vector3> TurnedAway;
+		/// <summary>Somebody waited too long and leaves from this place.</summary>
+		public event Action<Vector3> GaveUp;
 
 		sealed class Customer
 		{
@@ -153,6 +155,19 @@ namespace WebArtWork.CoffeeShop
 			customer.Sale = sale;
 		}
 
+		/// <summary>A guest lost patience: the player's own, or the first of the others who still waits.</summary>
+		public void GiveUp(bool held)
+		{
+			var customer = held ? _held : _queue.Find(c => !c.Served && c != _held);
+			if (held) _held = null;
+			if (customer == null || !_queue.Remove(customer)) return;
+			var view = customer.View;
+			GaveUp?.Invoke(view.transform.position);
+			if (view.transform.position.z < -4f) view.Walk(() => Return(view), StreetEnd());
+			else view.Walk(() => Return(view), new Vector3(view.transform.position.x, 0f, ShopPlaces.AisleZ), new Vector3(ShopPlaces.DoorLeaving.x, 0f, ShopPlaces.AisleZ), ShopPlaces.DoorLeaving, ShopPlaces.DoorOutside, StreetEnd());
+			MoveUp();
+		}
+
 		/// <summary>Closing time: whoever still waits goes home; whoever has an order may still take it.</summary>
 		public void SendHome()
 		{
@@ -218,6 +233,11 @@ namespace WebArtWork.CoffeeShop
 				Leave(first.View, away, aisle);
 			}
 
+			MoveUp();
+		}
+
+		void MoveUp()
+		{
 			for (var i = 0; i < _queue.Count; i++)
 			{
 				var customer = _queue[i];

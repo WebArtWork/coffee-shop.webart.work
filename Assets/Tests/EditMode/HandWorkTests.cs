@@ -1,4 +1,5 @@
 using System.Linq;
+using ITKamianets.Engine.Work;
 using Newtonsoft.Json;
 using NUnit.Framework;
 
@@ -20,7 +21,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		/// <summary>Plays tasks without a scene. Every press takes a second of the shop too.</summary>
 		static void Play(RoleJob job, Business business, int tasks, bool well)
 		{
-			for (var i = 0; i < 20000 && job.Done < tasks; i++)
+			for (var i = 0; i < 60000 && job.Done < tasks; i++)
 			{
 				job.Update(0.02);
 				if (i % 50 == 0) business.Advance(1);
@@ -37,7 +38,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 				else if (job.Running)
 				{
-					if (well ? job.Progress >= (step.From + step.To) / 2 : job.Progress > 0) job.Press(step.Spot);
+					if (step.Kind != StepKind.Wait && (well ? job.Progress >= (step.From + step.To) / 2 : job.Progress > 0)) job.Press(step.Spot);
 				}
 				else if (step.Kind == StepKind.Hold) job.Hold(0.1);
 				else if (step.Kind == StepKind.Recipe) job.Press(step.Recipe.First(p => job.InBowl(p.Spot) < p.Count).Spot);

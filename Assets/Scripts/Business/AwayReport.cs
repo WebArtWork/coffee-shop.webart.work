@@ -13,6 +13,8 @@ namespace WebArtWork.CoffeeShop
 		public double RatingBefore;
 		public double RatingAfter;
 		public string ClosedReason;
+		public int GoodReviews;
+		public int BadReviews;
 
 		/// <summary>Calculates the business up to <paramref name="nowMs"/> and tells what changed. Null when no time counted (closed shop, clock turned back).</summary>
 		public static AwayReport Calculate(Business business, long nowMs)
@@ -22,6 +24,7 @@ namespace WebArtWork.CoffeeShop
 			var cash = state.Cash;
 			var rating = state.Rating;
 			var tick = state.Tick;
+			var (good, bad) = (state.Reviews.Good, state.Reviews.Bad);
 			var passed = business.AdvanceTo(nowMs);
 			if (passed <= 0) return null;
 			return new AwayReport
@@ -34,6 +37,8 @@ namespace WebArtWork.CoffeeShop
 				RatingBefore = rating,
 				RatingAfter = state.Rating,
 				ClosedReason = state.ClosedReason,
+				GoodReviews = state.Reviews.Good - good,
+				BadReviews = state.Reviews.Bad - bad,
 			};
 		}
 	}

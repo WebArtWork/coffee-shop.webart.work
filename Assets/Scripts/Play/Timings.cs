@@ -1,0 +1,49 @@
+using ITKamianets.Engine.Work;
+
+namespace WebArtWork.CoffeeShop
+{
+	/// <summary>
+	/// How long the work takes in a real coffee shop, in real seconds, and how fast the game shows it. The green part of each
+	/// bar is the real good range. Work at the counter runs 2.75 times faster than real, so an espresso takes 10 seconds; tea
+	/// and the oven, where a person only waits, run much faster. Sources: README, "How long things take".
+	/// </summary>
+	public static class Timings
+	{
+		const double Counter = 2.75;
+		const double Minute = 60;
+
+		// ---- Barista ----
+		/// <summary>One dose of about 18 g from an electric grinder. An estimate: grinders differ a lot.</summary>
+		public static readonly WorkTime Grind = new WorkTime(8, 11, 16, Counter);
+		/// <summary>18 g in, 36 g out in 25 to 30 seconds.</summary>
+		public static readonly WorkTime Espresso = new WorkTime(25, 30, 40, Counter);
+		/// <summary>Milk needs 15 to 30 seconds to 60 or 65 degrees; more foam means more air and a longer time.</summary>
+		public static readonly WorkTime FlatWhiteMilk = new WorkTime(15, 19, 36, Counter);
+		public static readonly WorkTime LatteMilk = new WorkTime(20, 24, 36, Counter);
+		public static readonly WorkTime CappuccinoMilk = new WorkTime(25, 30, 36, Counter);
+		public static readonly WorkTime HotWater = new WorkTime(8, 11, 16, Counter);
+		/// <summary>Black tea draws 3 to 5 minutes.</summary>
+		public static readonly WorkTime Tea = new WorkTime(3 * Minute, 5 * Minute, 7 * Minute, 24);
+
+		// ---- Cashier ----
+		/// <summary>A contactless payment takes about 8 to 16 seconds with the receipt.</summary>
+		public static readonly WorkTime Card = WorkTime.Of(12, Counter);
+
+		// ---- Pastry cook ----
+		public static readonly WorkTime Dough = WorkTime.Of(4 * Minute, 40);
+		const double Oven = 140;
+		public static readonly WorkTime Croissants = new WorkTime(14 * Minute, 18 * Minute, 36 * Minute, Oven);
+		public static readonly WorkTime Muffins = new WorkTime(18 * Minute, 22 * Minute, 36 * Minute, Oven);
+		/// <summary>Small ones, one portion each.</summary>
+		public static readonly WorkTime Cheesecakes = new WorkTime(22 * Minute, 26 * Minute, 36 * Minute, Oven);
+		public static readonly WorkTime Brownies = new WorkTime(25 * Minute, 30 * Minute, 36 * Minute, Oven);
+
+		// ---- The others: estimates of how long a person needs ----
+		public static readonly WorkTime Listen = WorkTime.Of(12, Counter);
+		public static readonly WorkTime SendOrder = WorkTime.Of(40, 10);
+		public static readonly WorkTime TillReport = WorkTime.Of(15, Counter);
+		public static readonly WorkTime Upload = WorkTime.Of(12, Counter);
+		public static readonly WorkTime Mop = WorkTime.Of(30, 10);
+		public static readonly WorkTime Table = WorkTime.Of(25, 10);
+	}
+}
