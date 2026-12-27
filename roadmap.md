@@ -1,0 +1,363 @@
+# Coffee Shop Business Simulator: roadmap
+
+Goal: make the simulator close to a real coffee shop, and then connect real software to it.
+
+Written 2026-12-28 from a review of version 0.1.0 on `master`. Status: nothing below is started. The owner approved all ten phases on 2026-12-28. The order is a recommendation.
+
+**For the agent who builds this:** read `AGENTS.md` first, then "Rules for every phase" here, then one phase. Build one phase at a time, each in its own pull request to `master`. When a phase is done, tick it in the table and write what changed from the plan.
+
+| # | Phase | Needs | Size | Status |
+| --- | --- | --- | --- | --- |
+| 1 | [Stock and suppliers](#1-stock-and-suppliers) | | Large | [ ] |
+| 2 | [Receipts, payments and the till](#2-receipts-payments-and-the-till) | 1 | Large | [ ] |
+| 3 | [Staff as people](#3-staff-as-people) | | Large | [ ] |
+| 4 | [Taxes, contracts and bills](#4-taxes-contracts-and-bills) | 2, 3 | Medium | [ ] |
+| 5 | [Menu and prices](#5-menu-and-prices) | 1, 2 | Medium | [ ] |
+| 6 | [Location and competitors](#6-location-and-competitors) | 4, 5 | Large | [ ] |
+| 7 | [Equipment](#7-equipment) | 4 | Medium | [ ] |
+| 8 | [Outside events](#8-outside-events) | 1, 7 | Medium | [ ] |
+| 9 | [Regular guests](#9-regular-guests) | 2, 5 | Medium | [ ] |
+| 10 | [Goals, loans and a second shop](#10-goals-loans-and-a-second-shop) | 4, 6 | Large | [ ] |
+| Later | [Real software](#after-the-ten-phases-real-software) | 1, 2 | | [ ] |
+
+## What the game does now
+
+| Topic | Now | Code |
+| --- | --- | --- |
+| Time | One game minute is one real second. A day is 750 ticks: 720 open (8:00 to 20:00) and 30 for the night. So 30 game days are 6.25 real hours, and one real day away is 115 game days | `Business.cs` |
+| Guests | Demand from rating, interior, price level, marketing, followers and programs; weights for each hour; weekends 1.2 | `Demand`, `WorkOutArrivals` |
+| Orders | One of six drinks, all equally likely, and maybe one dessert | `NextOrder` |
+| Ingredients | A cost taken from the cash at each sale, times 1.15 for waste. Nothing can run out | `Complete`, `WorkOutRates` |
+| Prices | Three levels for the whole menu | `Catalog.PriceFactors` |
+| Staff | Hired at once, 12 hours a day, 7 days a week, paid every minute. Skill never changes, nobody quits. Pauses exist | `Employee`, `Service.cs` |
+| Tax | 5% of sales, plus up to 4% of fines without an accountant and accounting software | `WorkOutRates` |
+| Failures | 13 kinds, recorded by the programs as negative activities | `Failures.cs` |
+| Reports | One `Ledger` a day, 60 kept | `BusinessState.cs` |
+
+Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a barista and a cashier, 15,900 with one person in each of the 8 roles. An owner of Ukrainian coffee shops gives 8,000 to 12,000 as normal [1]. **Keep the small team in that range after every phase.**
+
+## Rules for every phase
+
+### Logic
+
+1. All rules go into `Assets/Scripts/Business/`, plain C#. Put each phase into its own file as `partial class Business` (like `Failures.cs`), not into `Business.cs`.
+2. **Time away equals time watched.** Only `Chance.Of(number, kind)`, never `UnityEngine.Random` or the clock. The kinds 11 to 181 are partly taken: use 200 and above, and keep a comment with the range of each phase.
+3. When something that `WorkOutRates` reads changes, set `_ratesReady = false` (or `_arrivalsReady = false` when only arrivals change). If you forget it, a saved and loaded game gives other numbers.
+4. Never put a call with an effect into the arguments of `listener?.Something(...)`. Nobody listens while the game is closed, so it would not run. This was a real bug.
+5. **The game must run well without the player.** One night away is about a month of business. Every new decision (ordering, shifts, paying) needs an automatic default that works, only a little worse than a good player. Coming back must never mean "everything died because milk ran out".
+6. A closed shop stands still. The owner alone always earns a profit, so there is always a way out of debt.
+7. Playing a role by hand is never worse than only managing.
+
+### Money
+
+8. Today `start + Total.Profit == Cash` in `Books_Balance`. Phases 1, 2, 4 and 10 make cash and profit different things, as in real life. Extend the test, never delete it:
+   `Cash + StockValue + CardMoneyOnTheWay - UnpaidBills - LoanLeft == StartCash + Total.Profit - Invested`
+   Each term arrives with its phase. `Invested` is what was spent on interiors, programs and equipment.
+9. Add each new cost to `Ledger` with its line in `Costs` **and** in `Since`, a row in `Panels.Reports`, and the report after time away where it matters.
+10. Do not count anything twice. Phases 1 and 3 replace factors and failures that exist now; the phase says which.
+
+### Saves
+
+11. New fields in `BusinessState` need a default that suits an old save. Test it: remove the new fields from the JSON, load, advance 10 days (see `OldSave_WithoutAJournalLoads`).
+12. Ids in saves never change. New ids are lower case with dashes.
+13. A save stays under 60,000 characters after a long game (`ServiceTests`). Cap every list. If a phase needs more, change the limit on purpose and write why.
+14. A year away is calculated in under 20 seconds (`AYearAway_IsQuick`). It takes 11 to 17 now, so there is little room. Do the heavy work once an hour or once a day, not each minute, and allocate nothing in `Step`.
+
+### What the player sees
+
+15. Views only show. They never decide a sale.
+16. English and Ukrainian in the same change, no em dash, values through `Say.It("...", x)`. Add new files with texts to the list in `LanguageTests`.
+17. New steps of work by hand need a `Spot`, a `WorkSpot` in `ShopSceneBuilder.Work.cs`, a `Tip`, and a real time in `Timings` with its source in `README.md`.
+18. The bottom bar has eight buttons and is full. New things go into tabs of a panel that exists (as `Activities` in `Software`), not into a ninth button.
+
+### Programs and activities
+
+19. Each phase says what its program records. A new kind of activity needs an id in `ActivityIds` and words in `JournalTexts`; a failure also needs a row in `Failure.All`.
+20. Without the program the thing still happens, but the owner sees less. That is why a program is worth buying.
+21. What another business game would need too goes into a package without words or prices of the coffee shop. A new embedded package needs its own `!/Packages/...` line in `.gitignore`, or git will not add it.
+
+### Definition of done
+
+- [ ] EditMode and PlayMode tests are green, with new tests for the phase.
+- [ ] A test compares away with watched, with a save and a load in the middle of an hour.
+- [ ] `EveryRoleAndProgram_EarnsItsKeepInAFullBusiness`, `FirstHires_PayOff`, `OwnerAlone_AlwaysPaysTheRent` and `GoodWork_IsBetterThanOnlyManaging` pass. If one fails, change numbers in `Catalog`, not the test. If a rule itself has to change, ask the owner.
+- [ ] New screens were looked at in both languages, at 1600 x 900 and at 1560 x 720 (add them to `PhotoTour`).
+- [ ] `README.md`, `AGENTS.md` and this file are up to date, and so is `3d/roadmap.md` in the workspace repository.
+- [ ] `git checkout -- Assets/Generated/Materials` before the commit: Unity changes three `Glow` materials without a reason.
+- [ ] No release, no tag, no merge. The owner does that.
+
+---
+
+## 1. Stock and suppliers
+
+**Why.** In a real shop money goes into the fridge before it comes back through the till. Real till systems count stock with recipes, so this is also the base for real software.
+
+**Rules**
+- Ingredients with a unit, a price, a shelf life and a pack size: beans, milk, plant milk, tea, cups with lids, sugar, bought desserts, and flour, eggs and butter for baking.
+- Every drink and dessert has a recipe, for example an espresso is 18 g of beans and one cup. Set unit prices so that each recipe costs within 5% of today's `Drink.Cost`. Then the balance starts where it is now.
+- Stock is kept in batches with the day it expires. The oldest is used first. What expires is thrown away at night and counted.
+- Two or three suppliers: price, delivery time, smallest order, reliability. An order arrives on its day in the morning, or late, or short.
+- An item that ran out cannot be sold. The guest takes another drink or leaves, and may write the review `no-milk`, which exists already.
+- **Automatic orders:** for each ingredient a level to order at and an amount. On by default with good values. A purchasing manager sets them better and picks the best supplier. Without one, the owner orders a little too much, so more expires.
+
+**Replace, do not add:** the 1.15 waste factor, the purchasing and stock discounts in `_ingredientFactor`, and `SuppliesFactor`. The failures `spoiled`, `short-delivery` and `dessert-theft` must take goods, not cash. Keep their ids.
+
+**Data:** `BusinessState.Stock` (batches), `Orders` (open deliveries), `OrderRules`. `Ledger`: `Ingredients` stays the cost of what was used, new `Waste` for what was thrown away.
+
+**Screen:** a `Stock` tab in `Shop`: each ingredient with a bar, days left, next delivery, and the order rule. A red mark when something will run out today.
+
+**In the shop:** a delivery person with boxes in the morning; an empty display when there are no desserts.
+
+**By hand:** the purchasing manager counts real stock (today the numbers are invented) and sends a real order. The pastry cook uses real flour, eggs and butter.
+
+**Recorded by stock control:** `delivery`, `stock-count`, `written-off` (negative), `ran-out` (negative).
+
+**Tests:** used plus thrown away plus left equals bought; the oldest batch goes first; nothing is sold without stock; with the default rules a small team loses less than 2% of guests to missing goods in 60 days away; a shop that opens again after a long pause can order.
+
+**Trap:** time stands still while the shop is closed, so goods do not expire then either.
+
+## 2. Receipts, payments and the till
+
+**Why.** A receipt is the unit of every real till system. One owner says over 80% of receipts are paid by card [2]. A sole trader of group 2 must use a cash register or a software one (ПРРО) [3].
+
+**Rules**
+- Every sale is a receipt: number, time, items with prices, payment, tax receipt yes or no, who served, dine in or take away, discount, refund.
+- Payment by card in about 80% of sales, else cash. The card terminal takes a fee, and the money arrives the next day. Find a current fee of a Ukrainian bank and name the source.
+- The cash drawer is separate from the money of the business. In the morning it gets a float; in the evening the cashier counts it, and the difference is recorded.
+- Today's failures become exact: `short-change`, `fake-money` and `till-theft` change the drawer, `chargeback` needs a card receipt, `refund` points at its receipt.
+- A sale without a tax receipt risks a fine: the whole price of what was sold the first time, 150% after that [3]. The till system makes them automatically; the risk is only there when the internet or power is off (phase 8).
+
+**Data:** `Sale` and `Order` become `Receipt` with lines. Keep only the last 200 receipts and hourly totals, or the save grows too much. `CardMoneyOnTheWay`, `Drawer`.
+
+**Do not put receipts into `ActivityBook`.** It keeps 100 activities, and one busy day has more receipts than that. Give receipts their own capped list with their own `SentId`, or make the size of the book a parameter of the package.
+
+**Screen:** a `Receipts` tab in `Reports` with the last receipts, average receipt, share of cards, best sellers and sales by hour.
+
+**By hand:** the cashier opens the drawer, takes both kinds of payment (both steps exist) and closes the till in the evening. The accountant checks the real report of the till.
+
+**Recorded by the till system:** `shift-opened`, `shift-closed`, `cash-difference` (negative).
+
+**Tests:** the sum of receipts is the sales of the day; drawer plus card money equals sales; every refund points at a receipt; money of the last day arrives after a load.
+
+## 3. Staff as people
+
+**Why.** Wages are one of the two biggest costs, and people are the hardest part of a small business. Now everybody works 84 hours a week forever.
+
+**Rules**
+- A week plan: who works on which day, in the morning, evening or all day. Nobody works more than 40 hours a week without overtime pay, so a shop open every day needs a second barista. One owner says shifts over 12 hours are hard to stand, and that even two baristas need a third person or the owner as a backup [2].
+- Wages are paid for shifts worked, twice a month, not every minute.
+- Mood from 0 to 1: overtime, days off, a full queue all day, talks, pay against others, a manager. Low mood means more pauses, more mistakes and in the end a resignation with some days of notice.
+- Skill grows with days worked and with training by a manager or by the player (`Learning` has the idea), slowly, up to 1.25. Good people ask for a raise.
+- Sick days. The owner or a free colleague steps in, or the shop is slower that day.
+- Hiring takes one to five days, and a new person starts slower.
+- **Automatic plan:** made each week, good enough to run away from the game. The shift planner and a manager make it better. While the player is away, at most one person leaves in 30 game days, and an automatic setting "find a replacement" is on.
+
+**Replace, do not add:** the 5% wage saving of the shift planner becomes real overtime saved. The failure `late` stays.
+
+**Balance:** several people in one role now share the week. `Role.Limit` means people at work at the same time, and the team may be bigger. `BigTeam` counts people at work.
+
+**Data:** in `Employee`: `Mood`, `HiredDay`, `DaysWorked`, `OvertimeHours`, `SickUntil`, `LeavingDay`. In the state: `Plan`, `WagesOwed`.
+
+**Screen:** `Team` gets a tab with the week as a table and one button "Plan it for me". A person shows mood, growth and what they want.
+
+**In the shop:** people come and go at the change of the shift. A tired person looks tired.
+
+**By hand:** the manager's shift board uses the real plan and real expected guests.
+
+**Recorded by the shift planner:** `shift-worked`, `overtime` (negative), `sick`, `resigned` (negative), `wages-paid`.
+
+**Tests:** nobody is planned twice or while sick; wages paid equal shifts worked; a well treated team stays 120 days; a badly treated one does not; old saves put everybody into a plan automatically.
+
+## 4. Taxes, contracts and bills
+
+**Why.** These numbers are furthest from real life now.
+
+| | Game | Real, 2026 |
+| --- | --- | --- |
+| Tax | 5% of sales, about 16,000 a month for a small team | Sole trader, group 2, each month: single tax up to 1,729.40, military levy 864.70, social contribution at least 1,902.34, together 4,496.44 [4] |
+| Accountant | 700 a day, about 21,000 a month | Outsourced for 500 to 1,500 a month in 2025 [2] |
+| Wages with one person in all 8 roles | 49% of sales | 24 to 40% (USA) [5] |
+
+**Rules**
+- The shop starts as a sole trader of group 2 with fixed monthly tax. The income limit is 7,211,598 a year [4]. Near the limit the player is warned and chooses group 3 (5% of income without VAT plus a 1% military levy: check it at the source).
+- Group 2 allows at most 10 employees at the same time [4]. All places in `Catalog.Roles` together are 11 now, and phase 3 adds more people, so this limit matters.
+- Payment is due by the 20th of the month. Late payment costs 20% of the sum and 0.1% a day [6].
+- The employer pays a social contribution on top of wages. Check the rates before you build, and name the source.
+- **Contracts for the supporting roles:** the manager, pastry cook, purchasing manager, accountant, marketing specialist and cleaner can be outsourced, half time or full time. EduDB says these roles can be combined or outsourced. Half time gives a part of the effect for a part of the price. The owner can also do such a role by hand.
+- **Bills on a day:** rent, wages, taxes, software and electricity have a due date. The game pays them automatically if there is money. Late rent costs a fine too, and rent unpaid for 30 days closes the shop. So a shop can be profitable and still short of cash.
+- Fines exist only for a real mistake: a late report, a receipt without a tax receipt. An accountant or the accounting software prevents them.
+
+**Data:** `TaxGroup`, `IncomeOfTheYear`, `Bills`, `Employee.Contract`. `Ledger`: `SocialTax`, `Utilities`, `Fines` next to `Taxes`.
+
+**Screen:** `Reports` gets a tab `Bills` with the next 30 days: what comes in, what must be paid, and the lowest point of the cash.
+
+**By hand:** the accountant pays real bills and files a real report, and sorts real papers.
+
+**Recorded by accounting:** `bill-paid`, `tax-paid`, `report-filed`, `late-payment` (negative), `fine` (negative).
+
+**Tests:** each month is paid once, also when a month passes away from the game; the limit moves the shop to group 3 only once a year; the small team earns 10 to 20% of sales; no 30 day block with a loss for the owner alone.
+
+**Trap:** law and rates change every January. These are the rates of 2026. The draft for 2027 has a military levy of 954.60 and a social contribution of at least 2,100.12 [4], so read the final numbers before you build. Keep them in one place in `Catalog` with the year in the name.
+
+## 5. Menu and prices
+
+**Why.** Guests choose at random, so tea sells as often as latte, and there are only three prices. One owner says that coffee alone does not make a shop competitive: it needs desserts and snacks [1].
+
+**Rules**
+- Every item has its own price, popularity and time to make. Popularity depends on the hour (espresso and cappuccino in the morning, desserts in the afternoon), the weather (phase 8) and the location (phase 6).
+- Guests compare the price with a normal one for the area. A little above is fine with a high rating; far above sends them away. Replace `PriceDemand` and `PriceFactors` by this, and turn the old three levels into prices on load.
+- More items: filter coffee, cocoa, matcha, cold drinks, sandwiches, seasonal drinks. Each new item needs a recipe, stock and maybe equipment.
+- A long menu makes service slower and more food expires. About 10 to 14 items should be best.
+- Several items in one order. Combos and a happy hour as simple rules.
+
+**Screen:** `Shop` gets a tab `Menu`: price, cost, margin, sold in the last days, on or off. The menu board in the shop shows the real menu and prices.
+
+**By hand:** new drinks for the barista follow the steps of `Jobs`, with real times. New skills in `Learning`.
+
+**Tests:** no price is best at both ends; every item is worth having for some shop; an item without stock is not offered; the shares of sales follow the popularity.
+
+## 6. Location and competitors
+
+**Why.** The place decides more than anything else, and "Real estate" is one of the owner's subjects in EduDB.
+
+**Rules**
+- Four or five places, from an owner's description of each [1]: office district (rush in the morning and at noon, quiet weekends), housing estate (regular guests, everybody hears about mistakes), shopping centre (many people, high competition, holidays), old town (tourists, seasons, high rent), kiosk (cheap, no seats).
+- Each has people on the street for each hour, kinds of guests, rent, size, the electric power it has, and competitors.
+- Three kinds of guests are enough at first: in a hurry (take away, little patience), at the table (stays, buys dessert), with a laptop (takes a seat for long).
+- Two or three competitors nearby with a price and a rating. They change slowly, and sometimes one opens or closes.
+- Moving costs money and some days closed, and regular guests are lost.
+- The player can watch a street and count people before renting, as real owners do [1].
+
+**Old saves** get the housing estate, with numbers that keep their profit.
+
+**In the shop:** the street, the light and the houses behind it differ by place. Use `ShopSceneBuilder`, not a new scene.
+
+**Tests:** each location is the best for some strategy; none is a trap that a new player cannot leave; old saves earn the same as before within 5%.
+
+## 7. Equipment
+
+**Why.** The machine is the biggest purchase. The start costs at least 5,000 dollars, 6,000 for the equipment alone [1], but the game starts with 60,000 hryvnia and the machine is free.
+
+**Rules**
+- Coffee machine, grinder, fridge, display, oven, dishwasher, till. Each has a price, quality, speed, power and wear.
+- Used, new or rented. Some suppliers rent out a machine when you buy their beans.
+- Wear grows with cups made. Cleaning and service slow it down. A worn machine makes worse coffee and then breaks. A repair takes one or two days and costs money; without a machine there is only tea and filter coffee.
+- The machine and the grinder limit the drinks an hour, together with the baristas. A second machine only helps with a second barista.
+- **Automatic service** is on by default and costs a little more than a player who plans it.
+
+**Screen:** `Interior` becomes `Interior` and `Equipment` in two tabs.
+
+**In the shop:** better machines look different. A broken one has a sign and smoke.
+
+**By hand:** the barista cleans the machine in the evening; the manager calls the service.
+
+**Recorded by stock control:** `service-done`, `broke-down` (negative), `repaired`.
+
+**Tests:** equipment pays off in a fitting shop; no breakdown can kill a shop with one machine and little money; old saves get a used machine for free.
+
+## 8. Outside events
+
+**Why.** Weather, seasons and power cuts decide a real month in Ukraine. One Kyiv restaurant pays about 15,000 hryvnia for ten hours of a big 85 kW generator [7]. Another uses about 8 litres of diesel an hour, and a small shop needs less.
+
+**Rules**
+- A calendar with months: now there is only a day number. Day 1 is a fixed date, and a week starts on Monday as now.
+- Weather by season, known one day before. It changes how many people come, what they drink and how long they sit. A summer terrace when the location allows it.
+- Holidays and school breaks, by location.
+- Power cuts with a plan known in the morning. Without power there is no espresso, and the fridge warms up slowly. Answers: a battery, a small generator with fuel, a gas burner and filter coffee, or closing for some hours.
+- Rarer things: no water, a street festival, a food blogger, an inspection, a price jump for beans.
+- **Be careful with the war.** Show power cuts as a fact of business. Ask the owner before anything goes further (air raid alerts, a curfew).
+
+**Data:** everything follows from the day number and the seed of the shop. Do not save a forecast.
+
+**Screen:** the clock card shows the date, the weather and the next event.
+
+**In the shop:** rain, snow, a dark room with lamps, the sound of a generator.
+
+**Tests:** a year has all seasons; a shop without a battery survives a bad month; the owner alone too; the same day gives the same weather after a load.
+
+## 9. Regular guests
+
+**Why.** A shop in a housing estate lives from people who come every day. Now every guest is new.
+
+**Rules**
+- Up to 40 regulars with a name, a favourite drink, usual hours, a budget and trust from 0 to 1. Everybody else stays a number.
+- Trust grows with fast service, the right drink, a clean room and the same barista. It drops with waiting, a mistake, a sold out favourite or a price jump. At 0 the person leaves for a competitor.
+- A happy regular brings a friend. This replaces a part of the effect of the rating on demand.
+- A loyalty program knows the regulars: it shows who has not come for a week and can invite them.
+- Reviews of a regular carry their name and tell about real visits.
+
+**Screen:** a tab `Guests` in `Page`.
+
+**In the shop:** a regular says hello, and has the same clothes each time.
+
+**By hand:** the barista learns the usual order of a regular: "The usual?" is a step with a right answer.
+
+**Recorded by loyalty cards:** `guest-joined`, `points-used`, `guest-lost` (negative).
+
+**Tests:** good service grows regulars, bad service loses them; the list has a cap; no real person's name or data anywhere.
+
+## 10. Goals, loans and a second shop
+
+**Why.** Now there is no aim after the first weeks. A real owner has a plan, a debt and a date by which it must work.
+
+**Rules**
+- A start with a choice: own savings, a loan or a partner. Prices of the start get close to real ones (phase 7).
+- A business plan before the opening: the player guesses guests, average receipt and costs. The game shows the break-even point, and later plan against fact.
+- A loan with a rate, a monthly payment and a check by the bank. Missed payments lower the trust of the bank. Look up current rates, and name the source.
+- Goals by stage: first profitable month, loan paid back, investment returned (real owners say up to 24 months [1]), rating 4.5, second shop.
+- **A second shop** as a whole second `BusinessState` with a shared account, not a multiplier. The player is in one shop at a time, a manager runs the other. Do this last. It touches the save (`BusinessSave` payload version 2), time away (twice the work in the same 20 seconds) and every screen.
+- An easy, a normal and a hard start. "Hard" is close to the real numbers.
+
+**Tests:** the loan is paid exactly once a month; every start can be won and none is won by waiting; both shops give the same numbers away and watched.
+
+---
+
+## After the ten phases: real software
+
+The programs in the game stand for real ones. The first possible step needs only phases 1 and 2.
+
+- **Where it connects:** `IActivitySink` and `Outbox` in `Packages/com.itkamianets.3d-unity-journal`. An adapter reads and sends; it never changes the business.
+- **Candidate: Poster**, a till and stock system for Ukrainian cafes. Its webhooks report changes *out of* Poster [8]:
+
+| In the game | Object in Poster webhooks |
+| --- | --- |
+| Receipt | `transaction`, `closed_transaction` |
+| Stock and delivery | `stock`, `supply` |
+| Ingredients, drinks and recipes | `ingredient`, `dish`, `product` |
+| Opening and closing the till, cash difference | `cash_shift_transaction` |
+| Bills, taxes, wages | `book_transaction` |
+| Online order | `incoming_order` |
+| Regular guest, loyalty | `client`, `client_payed_sum` |
+
+- **Not checked yet:** which methods of Poster *write* receipts, deliveries and write-offs, their limits, the price, and whether a test account may be filled with simulated data. Read https://dev.joinposter.com first.
+- **Never send simulated sales to a real tax register** (ПРРО) or to the account of a real cafe. Use a test account that the owner of the project made.
+- **No secret goes into the game.** A key inside of a player that people download is public. The adapter talks to our back end, and the back end holds the keys. Its contract is in `api/AGENTS.md` of the workspace.
+- Time runs 60 times faster in the game. Decide which date an activity gets in the real software before anything is sent.
+- The outbox can deliver twice. Use the id of the activity, and add the id of the shop: ids start again in a new business.
+
+## Decisions for the owner
+
+Until there is an answer, build the default.
+
+1. Which real software comes first? Default: none. Phases 1 and 2 follow the objects of Poster.
+2. May the game get harder and closer to real start costs? Default: yes, for new games only, with an easy start as it is now.
+3. Power cuts yes, and nothing else about the war? Default: yes, and with a switch in the menu to turn them off.
+4. Are laws and taxes only Ukrainian? Default: yes, of the current year, in one place.
+5. How often should things go wrong? Now failures cost 3 to 8% of sales. That is a guess. Default: keep it until a real cafe gives numbers.
+6. One version after each phase, or one after several? Default: a test build after each phase, a release only when the owner asks.
+
+## Sources
+
+Read on 2026-12-28. Check numbers again before you use them, and prefer Ukrainian sources.
+
+1. Interview with a co-owner of Ukrainian coffee shops about the cost of opening, 2024: https://kosht.media/uiavlennia-i-realnist-skilky-koshtuie-zapusk-kav-iarni-i-na-shcho-zvertaty-uvahu/
+2. The same owner about rooms, people and accounting, 2025: https://kosht.media/yak-pratsiuie-kav-iarnia-rozbir-pro-prymishchennia-personal-i-bukhhalteriiu-z-keruiuchym-partnerom-escobar/
+3. Who must use a cash register in 2026: https://thepage.ua/ua/news/kasovi-aparati-dlya-fop-u-2026-roci-pravila-zastosuvannya-rro-ta-shtrafi
+4. Single tax in 2026: groups, limits and payments: https://news.dtkt.ua/simple/individual-single-tax/115165-jedinii-podatok-u-2026-roci-vibir-grupi-umovi-limiti-podatki-ta-zvitnist
+5. Cost shares of coffee shops (USA): https://pos.toasttab.com/blog/on-the-line/how-much-do-coffee-shops-make
+6. Taxes of a sole trader in 2026 and fines for late payment: https://fakty.com.ua/ua/ukraine/ekonomika/20260721-podatky-dlya-fop-2026-komu-ta-skilky-platyty/amp/
+7. A day on a generator in Kyiv: https://thepage.ua/ua/news/skilki-koshtuye-den-roboti-zakladu-na-generatori
+8. Poster webhooks: https://dev.joinposter.com/ua/docs/web/webhooks
+9. Roles of a coffee shop: https://edudb.webart.work/business/coffee-shop
+
+Rules without a source are game design, not facts. The 15% guideline for rent and the fee for card payments have no checked source here yet.

@@ -73,6 +73,10 @@ The green part of a bar is the time a real coffee shop needs. The game runs work
 
 Grinding (8-11 s), hot water, listening, orders, papers and cleaning are our own estimates. All numbers are in `Assets/Scripts/Play/Timings.cs`.
 
+## What comes next
+
+The plan is in [roadmap.md](roadmap.md): stock, receipts, staff, taxes, menu, location, equipment, events, regular guests and goals, and then real software.
+
 ## Open the project
 
 Unity **6000.7.1f1** with Android Build Support for the APK. Open the folder in Unity Hub, then open `Assets/Scenes/Main.unity` and press Play. The scene is made by code: `Coffee Shop > Build Scene`.
