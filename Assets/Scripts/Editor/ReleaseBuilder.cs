@@ -43,6 +43,10 @@ namespace WebArtWork.CoffeeShop.EditorTools
 		[MenuItem("Coffee Shop/Build Photo Tour")]
 		public static void BuildTour() => Run("Builds/Tour/CoffeeShopTour.exe", BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, "COFFEE_TOUR");
 
+		/// <summary>The game as it is now, to try it while the released player in Builds/Windows stays as it is.</summary>
+		[MenuItem("Coffee Shop/Build Test Player")]
+		public static void BuildTest() => Run("Builds/Test/CoffeeShop.exe", BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone);
+
 		static void Run(string path, BuildTarget target, BuildTargetGroup group, params string[] defines)
 		{
 			var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions

@@ -41,9 +41,10 @@ namespace WebArtWork.CoffeeShop
 
 		public Text Text(Transform parent, string text, float x, float y, float width, float height, int size, Color colour, TextAnchor anchor = TextAnchor.MiddleLeft, bool bold = false, bool wrap = true)
 		{
-			var label = _ui.Label("Text", parent, text, size, anchor, Vector2.up, Vector2.up, colour, wrap);
+			var label = _ui.Label("Text", parent, Say.It(text), size, anchor, Vector2.up, Vector2.up, colour, wrap);
 			label.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
 			label.lineSpacing = 1.05f;
+			Fit(label, size);
 			Place(label.gameObject, x, y, width, height);
 			return label;
 		}
@@ -73,8 +74,20 @@ namespace WebArtWork.CoffeeShop
 			var label = button.GetComponentInChildren<Text>();
 			label.fontSize = size;
 			label.fontStyle = FontStyle.Bold;
+			label.text = Say.It(text);
+			Fit(label, size);
 			Paint(button, look);
 			return button;
+		}
+
+		/// <summary>A longer language gets smaller letters, never text outside of its place.</summary>
+		static void Fit(Text label, int size)
+		{
+			label.horizontalOverflow = HorizontalWrapMode.Wrap;
+			label.verticalOverflow = VerticalWrapMode.Truncate;
+			label.resizeTextForBestFit = true;
+			label.resizeTextMaxSize = size;
+			label.resizeTextMinSize = size / 2;
 		}
 
 		public static void Paint(Button button, Look look)
@@ -95,7 +108,7 @@ namespace WebArtWork.CoffeeShop
 		public static void SetState(Button button, bool enabled, Look look, string text)
 		{
 			button.interactable = enabled;
-			UiBuilder.SetText(button.GetComponentInChildren<Text>(), text);
+			UiBuilder.SetText(button.GetComponentInChildren<Text>(), Say.It(text));
 			Paint(button, look);
 		}
 
@@ -138,9 +151,9 @@ namespace WebArtWork.CoffeeShop
 
 		public static string Duration(TimeSpan time)
 		{
-			if (time.TotalDays >= 1) return (int)time.TotalDays + " d " + time.Hours + " h";
-			if (time.TotalHours >= 1) return (int)time.TotalHours + " h " + time.Minutes + " min";
-			return Math.Max(1, (int)time.TotalMinutes) + " min";
+			if (time.TotalDays >= 1) return Say.It("{0} d {1} h", (int)time.TotalDays, time.Hours);
+			if (time.TotalHours >= 1) return Say.It("{0} h {1} min", (int)time.TotalHours, time.Minutes);
+			return Say.It("{0} min", Math.Max(1, (int)time.TotalMinutes));
 		}
 	}
 }

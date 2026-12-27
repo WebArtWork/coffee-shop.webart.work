@@ -24,6 +24,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			_now = 1_800_000_000_000;
 			CoffeeShopGame.SaveDirectory = _directory;
 			CoffeeShopGame.Now = () => _now;
+			Say.Fixed = Language.English;
 		}
 
 		[TearDown]
@@ -31,6 +32,8 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			if (_game != null) UnityEngine.Object.DestroyImmediate(_game.gameObject);
 			CoffeeShopGame.SaveDirectory = null;
+			Say.Fixed = null;
+			Say.Use(Language.English);
 			CoffeeShopGame.Now = CoffeeShopGame.RealNow;
 			if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
 		}
@@ -127,6 +130,78 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			}
 			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>Nothing on the screen or on the signs may stay English or be cut off. These words are the same in every language.</summary>
+		static void AssertUkrainian(string where)
+		{
+			var texts = new System.Collections.Generic.List<string>();
+			foreach (var label in UnityEngine.Object.FindObjectsByType<Text>())
+			{
+				texts.Add(label.text);
+				var drawn = label.cachedTextGenerator;
+				if (label.isActiveAndEnabled && drawn.characterCount > 0 && label.text.Length > 0)
+					Assert.GreaterOrEqual(drawn.characterCountVisible, label.text.Length, where + " cuts off: " + label.text);
+			}
+			foreach (var sign in UnityEngine.Object.FindObjectsByType<TextMesh>()) texts.Add(sign.text);
+			foreach (var text in texts)
+			{
+				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|POS|EduDB|edudb\\.webart\\.work|W A S D|^X$", "");
+				Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(rest, "[A-Za-z]"), where + " still shows: " + text);
+			}
+		}
+
+		[UnityTest]
+		public IEnumerator Ukrainian_LeavesNoEnglishOnTheScreen()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			AssertUkrainian("Welcome");
+			yield return StartBusiness();
+			_game.Business.State.Cash = 1_000_000;
+			foreach (var software in Catalog.SoftwareList) _game.BuySoftware(software.Id);
+			foreach (var role in Catalog.Roles) _game.Hire(_game.Business.Candidates(role.Id)[0]);
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			foreach (var interior in Catalog.Interiors)
+			{
+				_game.UseInterior(interior.Id);
+				foreach (GameScreens.Place place in Enum.GetValues(typeof(GameScreens.Place)))
+				{
+					screens.Open(place);
+					yield return new WaitForSecondsRealtime(0.3f);
+					AssertUkrainian(interior.Id + ", " + place);
+				}
+			}
+			screens.Open(GameScreens.Place.Team);
+			foreach (var role in Catalog.Roles)
+			{
+				yield return Press("Role " + role.Id);
+				AssertUkrainian(role.Id);
+			}
+			_now += 8 * 60 * Minute;
+			yield return null;
+			yield return null;
+			AssertUkrainian("Away report");
+		}
+
+		[UnityTest]
+		public IEnumerator Language_ChangesAtOnceAndBack()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			screens.Open(GameScreens.Place.Menu);
+			yield return null;
+			// Not through the button: that would remember the choice on the developer's computer.
+			Say.Use(Language.Ukrainian);
+			screens.Open(GameScreens.Place.Menu);
+			yield return new WaitForSecondsRealtime(0.3f);
+			Assert.AreEqual("Меню", Find("Menu").GetComponentInChildren<Text>().text);
+			Say.Use(Language.English);
+			screens.Open(GameScreens.Place.Menu);
+			yield return null;
+			Assert.AreEqual("Menu", Find("Menu").GetComponentInChildren<Text>().text);
+			Assert.IsNotNull(Find("Language / Мова: English"));
 		}
 	}
 }

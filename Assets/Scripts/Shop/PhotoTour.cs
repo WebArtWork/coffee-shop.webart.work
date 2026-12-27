@@ -9,7 +9,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -28,6 +28,7 @@ namespace WebArtWork.CoffeeShop
 			_folder = at >= 0 ? args[at + 1] : Path.Combine(Application.temporaryCachePath, "shots");
 			Directory.CreateDirectory(_folder);
 			var save = Path.Combine(Application.temporaryCachePath, "tour-" + Guid.NewGuid().ToString("N"));
+			Say.Fixed = Array.IndexOf(args, "-ukrainian") >= 0 ? Language.Ukrainian : Language.English;
 			_start = CoffeeShopGame.RealNow();
 			CoffeeShopGame.SaveDirectory = save;
 			CoffeeShopGame.Now = () => _start + (long)(_time * 1000);

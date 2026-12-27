@@ -64,14 +64,14 @@ namespace WebArtWork.CoffeeShop
 			Game.Changed += Rebuild;
 			Game.CameBack += ShowAway;
 			Game.DayFinished += ShowDay;
-			Game.ClosedByGame += reason => ShowMessage("The shop is closed", reason, "Go to the shop", () => Open(Place.Shop));
+			Game.ClosedByGame += reason => ShowMessage("The shop is closed", Say.Reason(reason), "Go to the shop", () => Open(Place.Shop));
 			Game.Crowd.OrderHanded += (sale, place) => _floaters.Rise(UiKit.Signed(sale.Amount), place + Vector3.up * 1.9f, Palette.Brand);
-			Game.Crowd.TurnedAway += place => _floaters.Rise("Queue too long", place + Vector3.up * 1.9f, Palette.Danger);
+			Game.Crowd.TurnedAway += place => _floaters.Rise(Say.It("Queue too long"), place + Vector3.up * 1.9f, Palette.Danger);
 
 			Rebuild();
 			if (Game.IsNew) ShowWelcome();
 			else if (!Game.CanSave) ShowMessage("Please update the game", "Your business was saved by a newer version. It is safe, but this version cannot open it and nothing you do now will be saved.", "I understand", null);
-			else if (Game.Business.State.ClosedReason != null) ShowMessage("The shop is closed", Game.Business.State.ClosedReason, "Go to the shop", () => Open(Place.Shop));
+			else if (Game.Business.State.ClosedReason != null) ShowMessage("The shop is closed", Say.Reason(Game.Business.State.ClosedReason), "Go to the shop", () => Open(Place.Shop));
 		}
 
 		void FitSafeArea()
@@ -138,7 +138,7 @@ namespace WebArtWork.CoffeeShop
 			if (_panel != null) Destroy(_panel.gameObject);
 			_panel = null;
 			_panelLive = null;
-			foreach (var pair in _nav) UiKit.Paint(pair.Value, pair.Key == Current ? UiKit.Look.Primary : UiKit.Look.Quiet);
+			foreach (var pair in _nav) UiKit.SetState(pair.Value, true, pair.Key == Current ? UiKit.Look.Primary : UiKit.Look.Quiet, pair.Key.ToString());
 
 			if (Current != Place.None)
 			{
@@ -194,14 +194,14 @@ namespace WebArtWork.CoffeeShop
 		void ShowWelcome()
 		{
 			ShowMessage("Your first coffee shop",
-				"You have " + UiKit.Money(Game.Business.State.Cash) + " and an empty room.\n\nChoose how it looks, buy a till, open the door and hire your team. One second is one minute in the shop, and the business keeps running when the game is closed.",
+				Say.It("You have {0} and an empty room.\n\nChoose how it looks, buy a till, open the door and hire your team. One second is one minute in the shop, and the business keeps running when the game is closed.", UiKit.Money(Game.Business.State.Cash)),
 				"Choose an interior", () => Open(Place.Interior));
 		}
 
 		void ShowAway(AwayReport report)
 		{
 			var card = Message("While you were away", 760, 640);
-			_kit.Text(card, UiKit.Duration(report.Away) + " passed: " + UiKit.Whole(report.Days) + (report.Days == 1 ? " business day." : " business days."), 48, 92, 664, 40, 28, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			_kit.Text(card, Say.It("{0} passed. Business days: {1}.", UiKit.Duration(report.Away), UiKit.Whole(report.Days)), 48, 92, 664, 40, 28, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 
 			var rows = new (string name, string value, Color colour)[]
 			{
@@ -209,7 +209,7 @@ namespace WebArtWork.CoffeeShop
 				("Left without coffee", UiKit.Whole(report.Result.Lost), report.Result.Lost > 0 ? Palette.Danger : Palette.Ink),
 				("Sales", UiKit.Money(report.Result.Sales), Palette.Ink),
 				("Costs", UiKit.Money(-report.Result.Costs), Palette.Ink),
-				("Rating", report.RatingBefore.ToString("0.0") + " to " + report.RatingAfter.ToString("0.0"), Palette.Ink),
+				("Rating", Say.It("{0} to {1}", report.RatingBefore.ToString("0.0"), report.RatingAfter.ToString("0.0")), Palette.Ink),
 			};
 			for (var i = 0; i < rows.Length; i++)
 			{
@@ -223,14 +223,14 @@ namespace WebArtWork.CoffeeShop
 			_kit.Button(card, report.ClosedReason == null ? "Back to work" : "The shop is closed: see why", 48, 526, 664, 76, UiKit.Look.Primary, () =>
 			{
 				CloseMessage();
-				if (report.ClosedReason != null) ShowMessage("The shop is closed", report.ClosedReason, "Go to the shop", () => Open(Place.Shop));
+				if (report.ClosedReason != null) ShowMessage("The shop is closed", Say.Reason(report.ClosedReason), "Go to the shop", () => Open(Place.Shop));
 			}, 30);
 			Game.Sounds.Play(ShopSound.DayEnd);
 		}
 
 		void ShowDay(Ledger day)
 		{
-			_floaters.Banner("Day " + day.Day + " closed: " + UiKit.Signed(day.Profit), day.Profit >= 0 ? Palette.Brand : Palette.Danger);
+			_floaters.Banner(Say.It("Day {0} closed: {1}", day.Day, UiKit.Signed(day.Profit)), day.Profit >= 0 ? Palette.Brand : Palette.Danger);
 		}
 
 		void ShowMessage(string title, string text, string button, Action then)
@@ -290,11 +290,11 @@ namespace WebArtWork.CoffeeShop
 		void ShowNumbers(BusinessState state)
 		{
 			var business = Game.Business;
-			UiBuilder.SetText(_today, "Today " + UiKit.Signed(state.Today.Profit));
-			UiBuilder.SetText(_clock, "Day " + business.Day + "   " + UiKit.Clock(business.ClockHours));
-			UiBuilder.SetText(_status, !state.Open ? "Closed" : business.IsNight ? "Night: opens at 08:00" : state.Queue == 0 ? "Open, no queue" : "Open, " + state.Queue + " waiting");
-			UiBuilder.SetText(_rating, "Rating " + state.Rating.ToString("0.0") + " / 5");
-			UiBuilder.SetText(_condition, "Clean " + Math.Round(state.Cleanliness * 100) + "%   Served " + UiKit.Whole(state.Today.Served));
+			UiBuilder.SetText(_today, Say.It("Today {0}", UiKit.Signed(state.Today.Profit)));
+			UiBuilder.SetText(_clock, Say.It("Day {0}", business.Day) + "   " + UiKit.Clock(business.ClockHours));
+			UiBuilder.SetText(_status, !state.Open ? Say.It("Closed") : business.IsNight ? Say.It("Night: opens at 08:00") : state.Queue == 0 ? Say.It("Open, no queue") : Say.It("Open, {0} waiting", state.Queue));
+			UiBuilder.SetText(_rating, Say.It("Rating {0} / 5", state.Rating.ToString("0.0")));
+			UiBuilder.SetText(_condition, Say.It("Clean {0}%   Served {1}", Math.Round(state.Cleanliness * 100), UiKit.Whole(state.Today.Served)));
 		}
 	}
 }

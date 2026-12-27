@@ -162,6 +162,9 @@ namespace WebArtWork.CoffeeShop
 
 		public double FixedCostsPerDay => Catalog.DayRent + WagesPerDay + SoftwarePerDay;
 
+		/// <summary>Why the shop closed by itself; {0} is the day.</summary>
+		public const string OutOfMoney = "The shop ran out of money on day {0} and closed. Cut the costs and open again: working alone always pays the rent.";
+
 		// ---- The player's decisions. Each returns null when done, or why it cannot be done. ----
 
 		public string WhyNotBuyInterior(string id)
@@ -498,7 +501,7 @@ namespace WebArtWork.CoffeeShop
 			if (s.Cash < Overdraft && day.Profit < 0)
 			{
 				s.Open = false;
-				s.ClosedReason = "The shop ran out of money on day " + day.Day + " and closed. Cut the costs and open again: working alone always pays the rent.";
+				s.ClosedReason = string.Format(OutOfMoney, day.Day);
 				listener?.ShopClosed(s.ClosedReason);
 			}
 		}

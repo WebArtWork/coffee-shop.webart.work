@@ -152,7 +152,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 		}
 
 		static void Sign(Transform parent, string text, Vector3 position, float size, Color colour) =>
-			GrayboxBuilder.Text(parent, "Sign", text, position, Quaternion.identity, size, colour, ShapeKit.Folder + "/Materials");
+			GrayboxBuilder.Text(parent, "Sign", text, position, Quaternion.identity, size, colour, ShapeKit.Folder + "/Materials").gameObject.AddComponent<SignText>().English = text;
 
 		// ---- The shop ----
 

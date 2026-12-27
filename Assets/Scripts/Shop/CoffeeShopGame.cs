@@ -45,6 +45,7 @@ namespace WebArtWork.CoffeeShop
 		void Awake()
 		{
 			Application.targetFrameRate = 60;
+			Say.Load();
 			_save = new BusinessSave(SaveDirectory);
 			Business = new Business(_save.LoadOrNew());
 			IsNew = Business.State.CalculatedToMs == 0;
@@ -122,6 +123,12 @@ namespace WebArtWork.CoffeeShop
 		{
 			Business.CloseShop();
 			Decide(null, ShopSound.Click, true);
+		}
+
+		public void ChooseLanguage(Language language)
+		{
+			Say.Choose(language);
+			Refresh();
 		}
 
 		public void StartOver()

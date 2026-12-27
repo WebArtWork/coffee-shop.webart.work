@@ -14,6 +14,7 @@ The God / Free Camera style (`3d-constructor-free-view`), through `OverheadCamer
 | --- | --- |
 | `Assets/Scripts/Business/` | The rules, plain C# without scene objects. `Catalog` holds every role, program, interior and price; `Business` moves the shop minute by minute; `BusinessState` is the save |
 | `Assets/Scripts/Shop/` | What you see: people, queue, light, sounds, and `CoffeeShopGame`, the root |
+| `Assets/Scripts/Texts/` | The language of the game (`Say`) and the Ukrainian texts |
 | `Assets/Scripts/Screens/` | Numbers, panels and messages, built in code on `3d-unity-ui` |
 | `Assets/Scripts/Editor/` | `ShopSceneBuilder` builds the scene, `ReleaseBuilder` the players |
 | `Assets/Generated/`, `Assets/Scenes/` | Made by `ShopSceneBuilder`. Never edit by hand |
@@ -31,11 +32,12 @@ The God / Free Camera style (`3d-constructor-free-view`), through `OverheadCamer
 - Changing `BusinessState` in a way old saves cannot read needs a new payload version in `BusinessSave`.
 - Read input only through `3d-unity-input`. Engine packages are pinned to tags in `Packages/manifest.json`; changes to them go back to their own repositories.
 - Money is in hryvnia. Texts are short and plain, without em dashes.
+- **Two languages: English and Ukrainian.** The English text in the code is the key; its translation goes into `Assets/Scripts/Texts/Ukrainian.cs` in the same change. `UiKit` translates what it draws; texts with values use `Say.It("Day {0}", day)`, never `+`. Signs in the shop get `SignText`. Tests fail when a text is missing. Role names and duties are the words of EduDB.
 
 ## Checks
 
 - Tests: Unity Test Runner, EditMode and PlayMode.
-- Look: `Coffee Shop > Build Photo Tour`, then `Builds/Tour/CoffeeShopTour.exe -shots <folder>`. It plays by itself with its own save and takes pictures of every screen and interior. Never release this player.
+- Look: `Coffee Shop > Build Photo Tour`, then `Builds/Tour/CoffeeShopTour.exe -shots <folder> [-ukrainian]`. It plays by itself with its own save and takes pictures of every screen and interior. Never release this player.
 
 ## Release
 

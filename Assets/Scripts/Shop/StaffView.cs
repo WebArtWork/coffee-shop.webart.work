@@ -48,7 +48,7 @@ namespace WebArtWork.CoffeeShop
 				next[employee.RoleId] = index + 1;
 				var view = Person(employee.Id, employee.Name.Length * 5 + (int)(employee.Skill * 100), Palette.Brand);
 				Put(view, employee.RoleId, index);
-				_tags.Add(new Tag(view.transform, Catalog.Role(employee.RoleId).Name));
+				_tags.Add(new Tag(view.transform, Say.It(Catalog.Role(employee.RoleId).Name)));
 			}
 
 			if (business.CanOpen)
@@ -59,7 +59,7 @@ namespace WebArtWork.CoffeeShop
 				if (noCashier) Stand(owner, ShopPlaces.Cashiers[0], 180f, true);
 				else if (noBarista) Stand(owner, ShopPlaces.Baristas[0], 180f, true);
 				else Stand(owner, ShopPlaces.OwnerFree, 60f, false);
-				_tags.Add(new Tag(owner.transform, "You"));
+				_tags.Add(new Tag(owner.transform, Say.It("You")));
 			}
 
 			foreach (var pair in new List<KeyValuePair<string, PersonView>>(_people))
