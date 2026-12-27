@@ -1,0 +1,61 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace WebArtWork.CoffeeShop.EditorTools
+{
+	/// <summary>
+	/// Builds what a release needs. Windows: <c>Builds/Windows/CoffeeShop</c> and a portable zip (the installer is made from
+	/// that folder by <c>installer/CoffeeShop.iss</c>). Android: <c>Builds/Android/Coffee-Shop.apk</c>.
+	/// </summary>
+	public static class ReleaseBuilder
+	{
+		const string PlayerFolder = "Builds/Windows/CoffeeShop";
+		const string Apk = "Builds/Android/Coffee-Shop.apk";
+
+		[MenuItem("Coffee Shop/Build Windows Player")]
+		public static void BuildWindows()
+		{
+			if (Directory.Exists(PlayerFolder)) Directory.Delete(PlayerFolder, true);
+			Directory.CreateDirectory(PlayerFolder);
+			Run(PlayerFolder + "/CoffeeShop.exe", BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone);
+
+			foreach (var folder in Directory.GetDirectories(PlayerFolder))
+				if (folder.Contains("DoNotShip") || folder.Contains("BackUpThisFolder")) Directory.Delete(folder, true);
+
+			var zip = "Builds/Windows/Coffee-Shop-" + PlayerSettings.bundleVersion + "-windows.zip";
+			if (File.Exists(zip)) File.Delete(zip);
+			ZipFile.CreateFromDirectory(PlayerFolder, zip);
+		}
+
+		[MenuItem("Coffee Shop/Build Android APK")]
+		public static void BuildAndroid()
+		{
+			Directory.CreateDirectory(Path.GetDirectoryName(Apk));
+			EditorUserBuildSettings.buildAppBundle = false;
+			Run(Apk, BuildTarget.Android, BuildTargetGroup.Android);
+		}
+
+		/// <summary>A player that photographs the game by itself (see PhotoTour). Never released.</summary>
+		[MenuItem("Coffee Shop/Build Photo Tour")]
+		public static void BuildTour() => Run("Builds/Tour/CoffeeShopTour.exe", BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, "COFFEE_TOUR");
+
+		static void Run(string path, BuildTarget target, BuildTargetGroup group, params string[] defines)
+		{
+			var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+			{
+				scenes = new[] { ShopSceneBuilder.ScenePath },
+				locationPathName = path,
+				target = target,
+				targetGroup = group,
+				options = BuildOptions.None,
+				extraScriptingDefines = defines,
+			});
+			if (report.summary.result != BuildResult.Succeeded) throw new Exception(target + " build failed: " + report.summary.result + ", " + report.summary.totalErrors + " errors.");
+			Debug.Log("[CoffeeShop] " + target + " ready: " + path + " (" + report.summary.totalSize / (1024 * 1024) + " MB)");
+		}
+	}
+}

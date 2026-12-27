@@ -1,0 +1,10 @@
+{
+	"name": "WebArtWork.CoffeeShop.Tests.PlayMode",
+	"rootNamespace": "WebArtWork.CoffeeShop.Tests",
+	"references": ["WebArtWork.CoffeeShop", "ITKamianets.Engine.Save", "UnityEngine.UI", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+	"includePlatforms": [],
+	"overrideReferences": true,
+	"precompiledReferences": ["nunit.framework.dll", "Newtonsoft.Json.dll"],
+	"autoReferenced": false,
+	"defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

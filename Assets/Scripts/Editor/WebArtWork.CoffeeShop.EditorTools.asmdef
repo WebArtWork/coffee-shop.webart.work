@@ -1,0 +1,16 @@
+{
+	"name": "WebArtWork.CoffeeShop.EditorTools",
+	"rootNamespace": "WebArtWork.CoffeeShop.EditorTools",
+	"references": [
+		"WebArtWork.CoffeeShop",
+		"ITKamianets.Engine.TopDown",
+		"ITKamianets.Engine.Synth",
+		"ITKamianets.Engine.Update",
+		"ITKamianets.Engine.Graybox",
+		"ITKamianets.Engine.Graybox.Editor",
+		"Unity.RenderPipelines.Core.Runtime",
+		"Unity.RenderPipelines.Universal.Runtime"
+	],
+	"includePlatforms": ["Editor"],
+	"autoReferenced": false
+}

@@ -1,0 +1,130 @@
+#if COFFEE_TOUR
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+namespace WebArtWork.CoffeeShop
+{
+	/// <summary>
+	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder</c>. It has its own save and clock.
+	/// </summary>
+	public sealed class PhotoTour : MonoBehaviour
+	{
+		static string _folder;
+		static long _start;
+		static float _speed = 1f;
+		static double _time;
+		CoffeeShopGame _game;
+		GameScreens _screens;
+
+		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+		static void Begin()
+		{
+			var args = Environment.GetCommandLineArgs();
+			var at = Array.IndexOf(args, "-shots");
+			_folder = at >= 0 ? args[at + 1] : Path.Combine(Application.temporaryCachePath, "shots");
+			Directory.CreateDirectory(_folder);
+			var save = Path.Combine(Application.temporaryCachePath, "tour-" + Guid.NewGuid().ToString("N"));
+			_start = CoffeeShopGame.RealNow();
+			CoffeeShopGame.SaveDirectory = save;
+			CoffeeShopGame.Now = () => _start + (long)(_time * 1000);
+			var tour = new GameObject("PhotoTour").AddComponent<PhotoTour>();
+			DontDestroyOnLoad(tour.gameObject);
+		}
+
+		void Update() => _time += Time.unscaledDeltaTime * _speed;
+
+		IEnumerator Shot(string name, float wait = 0.6f)
+		{
+			yield return new WaitForSecondsRealtime(wait);
+			ScreenCapture.CaptureScreenshot(Path.Combine(_folder, name + ".png"));
+			yield return null;
+			yield return null;
+		}
+
+		void CloseMessage()
+		{
+			foreach (var button in FindObjectsByType<UnityEngine.UI.Button>())
+				if (button.transform.parent != null && button.transform.parent.name == "Card") { button.onClick.Invoke(); return; }
+		}
+
+		/// <summary>Watches the shop at a higher speed until the clock shows this hour.</summary>
+		IEnumerator Until(double hour)
+		{
+			_speed = 40f;
+			var limit = Time.unscaledTime + 90f;
+			while (Time.unscaledTime < limit && (_game.Business.IsNight || Math.Abs(_game.Business.ClockHours - hour) > 0.2)) yield return null;
+			_speed = 1f;
+		}
+
+		IEnumerator Start()
+		{
+			yield return null;
+			_game = FindAnyObjectByType<CoffeeShopGame>();
+			_screens = FindAnyObjectByType<GameScreens>();
+			yield return Shot("01-welcome", 1.5f);
+			CloseMessage();
+			yield return Shot("02-interior-panel");
+			_screens.Open(GameScreens.Place.None);
+			yield return Shot("03-empty-room");
+			_game.Business.State.Cash = 400000;
+			_game.UseInterior(InteriorIds.Cozy);
+			_screens.Open(GameScreens.Place.Software);
+			yield return Shot("04-software");
+			foreach (var software in Catalog.SoftwareList) _game.BuySoftware(software.Id);
+			_screens.Open(GameScreens.Place.None);
+			yield return Shot("05-cozy-closed");
+			_game.OpenShop();
+			yield return new WaitForSecondsRealtime(12f);
+			yield return Shot("06-cozy-alone");
+			foreach (var role in Catalog.Roles)
+				for (var i = 0; i < role.Limit; i++) _game.Hire(_game.Business.Candidates(role.Id).First());
+			_screens.Open(GameScreens.Place.Team);
+			yield return Shot("07-team");
+			_screens.Open(GameScreens.Place.Shop);
+			yield return Shot("08-shop-panel");
+			_screens.Open(GameScreens.Place.None);
+			yield return Until(12);
+			yield return new WaitForSecondsRealtime(8f);
+			yield return Shot("09-cozy-busy");
+			foreach (var id in new[] { InteriorIds.Loft, InteriorIds.Garden })
+			{
+				_game.Business.State.Cash = 400000;
+				_game.UseInterior(id);
+				yield return new WaitForSecondsRealtime(12f);
+				yield return Shot("10-" + id);
+			}
+			yield return Until(19.4);
+			yield return new WaitForSecondsRealtime(4f);
+			yield return Shot("11-evening");
+			var canvas = _screens.GetComponentInChildren<Canvas>();
+			_game.Business.State.Cash = 400000;
+			_game.Business.State.Rating = 4.8;
+			foreach (var interior in Catalog.Interiors)
+			{
+				_game.UseInterior(interior.Id);
+				yield return Until(12);
+				yield return new WaitForSecondsRealtime(9f);
+				canvas.enabled = false;
+				yield return Shot("20-clean-" + interior.Id, 0.1f);
+				canvas.enabled = true;
+			}
+			_time += 8 * 3600;
+			yield return Shot("12-away", 1f);
+			CloseMessage();
+			_screens.Open(GameScreens.Place.Reports);
+			yield return Shot("13-reports");
+			_screens.Open(GameScreens.Place.Menu);
+			yield return Shot("14-menu");
+			_screens.Open(GameScreens.Place.None);
+			yield return new WaitForSecondsRealtime(3f);
+			yield return Shot("15-end");
+			Debug.Log("[CoffeeShop] Tour finished, " + Mathf.RoundToInt(1f / Time.smoothDeltaTime) + " fps");
+			Application.Quit();
+		}
+	}
+}
+#endif

@@ -1,0 +1,48 @@
+# Coffee Shop Business Simulator: agent guide
+
+A single player business game by Web Art Work on the **IT Kamianets 3D Engine**, Unity **6000.7**. The player owns a coffee shop, hires the roles EduDB lists for it (https://edudb.webart.work/business/coffee-shop), buys software and interiors, and the business runs in real time, also while the game is closed.
+
+Read https://3d.itkamianets.com/packages.md before adding an engine package.
+
+## View
+
+The God / Free Camera style (`3d-constructor-free-view`), through `OverheadCamera` of `3d-unity-topdown-camera`: a fixed corner angle (pitch 40, yaw 38, field of view 26), so the shop looks like an open dollhouse. There is no player character: the player decides, people work.
+
+## Where things are
+
+| Folder | What |
+| --- | --- |
+| `Assets/Scripts/Business/` | The rules, plain C# without scene objects. `Catalog` holds every role, program, interior and price; `Business` moves the shop minute by minute; `BusinessState` is the save |
+| `Assets/Scripts/Shop/` | What you see: people, queue, light, sounds, and `CoffeeShopGame`, the root |
+| `Assets/Scripts/Screens/` | Numbers, panels and messages, built in code on `3d-unity-ui` |
+| `Assets/Scripts/Editor/` | `ShopSceneBuilder` builds the scene, `ReleaseBuilder` the players |
+| `Assets/Generated/`, `Assets/Scenes/` | Made by `ShopSceneBuilder`. Never edit by hand |
+| `Assets/Tests/` | `EditMode`: the rules. `PlayMode`: the real scene through its real buttons |
+| `docs/` | The website, GitHub Pages from `master` |
+| `installer/` | The Inno Setup script |
+
+## Rules
+
+- **Time away equals time watched.** `Business` is deterministic: its random numbers come from the saved state, never from `UnityEngine.Random` or the frame. Anything that changes money, people or rating goes into `Business`, not into a view. A test compares both ways.
+- Views only show. They may lag or skip people, but never decide a sale.
+- A closed shop stands still: no sales and no costs. The owner alone earns a profit, so a player can always recover from debt.
+- **Every role and program must be worth its price** in a full business. A test checks it: run it after each change of a number in `Catalog` or `Business`.
+- The software list is static for now. The proper list comes later; keep ids stable, they are in saves.
+- Changing `BusinessState` in a way old saves cannot read needs a new payload version in `BusinessSave`.
+- Read input only through `3d-unity-input`. Engine packages are pinned to tags in `Packages/manifest.json`; changes to them go back to their own repositories.
+- Money is in hryvnia. Texts are short and plain, without em dashes.
+
+## Checks
+
+- Tests: Unity Test Runner, EditMode and PlayMode.
+- Look: `Coffee Shop > Build Photo Tour`, then `Builds/Tour/CoffeeShopTour.exe -shots <folder>`. It plays by itself with its own save and takes pictures of every screen and interior. Never release this player.
+
+## Release
+
+1. Set `Version` in `ShopSceneBuilder` and `AppVersion` in `installer/CoffeeShop.iss`, and the version in `docs/index.html`.
+2. `Coffee Shop > Build Scene`, run the tests.
+3. `Coffee Shop > Build Windows Player`, then compile `installer/CoffeeShop.iss` with Inno Setup 6.
+4. `Coffee Shop > Build Android APK`.
+5. Merge through a pull request (never push `master`), then, when the owner asks for a release, make a GitHub release `v<version>` with `Coffee-Shop-Setup.exe`, `Coffee-Shop-<version>-windows.zip` and `Coffee-Shop.apk`. Keep the names: the website links to `releases/latest/download/`, and the Windows game updates itself from the asset that ends with `-Setup.exe`.
+
+The APK is signed with the Unity debug key until the owner supplies a keystore. Android accepts an update only with the same key, so a later change of key means uninstalling first, which deletes the save. Never commit a keystore.

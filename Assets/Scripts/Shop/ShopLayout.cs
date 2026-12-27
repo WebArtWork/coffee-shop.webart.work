@@ -1,0 +1,52 @@
+using UnityEngine;
+
+namespace WebArtWork.CoffeeShop
+{
+	/// <summary>One interior in the scene: what is switched on when the player chooses it.</summary>
+	public sealed class ShopLayout : MonoBehaviour
+	{
+		/// <summary>The id from <see cref="Catalog.Interiors"/>; empty for the bare room before the first purchase.</summary>
+		public string InteriorId;
+		/// <summary>Where people sit, turned the way they look.</summary>
+		public Transform[] Seats = new Transform[0];
+		public Light[] Lamps = new Light[0];
+		/// <summary>Desks that appear when the accountant, the marketing specialist and the purchasing manager are hired.</summary>
+		public GameObject[] Desks = new GameObject[0];
+	}
+
+	/// <summary>The places people use. The same in every interior, so only the look changes.</summary>
+	public static class ShopPlaces
+	{
+		public const float HalfWidth = 7f;
+		public const float HalfDepth = 5f;
+		public const float DoorX = -4.8f;
+		public const float CounterZ = 2.6f;
+		public const float StaffZ = 3.45f;
+		public const float AisleZ = 0.55f;
+		public const float QueueZ = 1.7f;
+
+		public static readonly Vector3 Till = new Vector3(0.2f, 0f, QueueZ);
+		public static readonly Vector3 DoorOutside = new Vector3(DoorX, 0f, -6.3f);
+		public static readonly Vector3 DoorInside = new Vector3(DoorX - 0.35f, 0f, -4.2f);
+		public static readonly Vector3 DoorLeaving = new Vector3(DoorX + 0.45f, 0f, -4.2f);
+		public static readonly Vector3 StreetLeft = new Vector3(-17f, 0f, -6.9f);
+		public static readonly Vector3 StreetRight = new Vector3(17f, 0f, -7.5f);
+
+		public static readonly Vector3[] Cashiers = { new Vector3(0.2f, 0f, StaffZ), new Vector3(-0.95f, 0f, StaffZ) };
+		public static readonly Vector3[] Baristas = { new Vector3(1.7f, 0f, StaffZ), new Vector3(2.75f, 0f, StaffZ), new Vector3(3.8f, 0f, StaffZ) };
+		public static readonly Vector3 PastryCook = new Vector3(5.5f, 0f, StaffZ);
+		public static readonly Vector3 Manager = new Vector3(6.35f, 0f, 1.35f);
+		public static readonly Vector3 OwnerFree = new Vector3(-6.2f, 0f, -2.9f);
+		public static readonly Vector3[] Desks = { new Vector3(-6.0f, 0f, 4.2f), new Vector3(-4.55f, 0f, 4.2f), new Vector3(-3.1f, 0f, 4.2f) };
+
+		/// <summary>Where the n-th person in the queue stands: along the counter, then down towards the door.</summary>
+		public static Vector3 QueueSpot(int n)
+		{
+			const float gap = 0.72f;
+			const int row = 8;
+			return n < row
+				? new Vector3(Till.x - gap * n, 0f, QueueZ)
+				: new Vector3(Till.x - gap * (row - 1), 0f, Mathf.Max(-3.4f, QueueZ - gap * (n - row + 1)));
+		}
+	}
+}

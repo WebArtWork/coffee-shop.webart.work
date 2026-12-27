@@ -1,0 +1,178 @@
+using System;
+using ITKamianets.Engine.Update;
+using UnityEngine;
+
+namespace WebArtWork.CoffeeShop
+{
+	/// <summary>
+	/// The game: owns the business, moves it with real time, saves it and tells the views. The clock on the wall decides how
+	/// much time passed, never the frame, so a sleeping phone and a closed game are the same thing: time away.
+	/// </summary>
+	public sealed class CoffeeShopGame : MonoBehaviour, IBusinessListener
+	{
+		/// <summary>A gap longer than this was not watched: it is calculated at once and shown as a report.</summary>
+		const long AwayMs = 60_000;
+		const float SaveSeconds = 15f;
+		public const string Repo = "WebArtWork/coffee-shop.webart.work";
+		public const string Website = "https://coffee-shop.webart.work";
+
+		public ShopLayout[] Layouts = new ShopLayout[0];
+		public CrowdView Crowd;
+		public StaffView Staff;
+		public DayLight DayLight;
+		public ShopSounds Sounds;
+		public AutoUpdater Updater;
+
+		/// <summary>Set before the scene loads to keep tests away from the player's save.</summary>
+		public static string SaveDirectory;
+		/// <summary>Real time in UTC milliseconds. Tests replace it to travel in time.</summary>
+		public static Func<long> Now = RealNow;
+
+		public Business Business { get; private set; }
+		public bool IsNew { get; private set; }
+
+		/// <summary>Something was bought, hired or changed: screens draw themselves again.</summary>
+		public event Action Changed;
+		public event Action<AwayReport> CameBack;
+		public event Action<Ledger> DayFinished;
+		public event Action<string> ClosedByGame;
+
+		BusinessSave _save;
+		float _nextSave;
+
+		public static long RealNow() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+		void Awake()
+		{
+			Application.targetFrameRate = 60;
+			_save = new BusinessSave(SaveDirectory);
+			Business = new Business(_save.LoadOrNew());
+			IsNew = Business.State.CalculatedToMs == 0;
+			Crowd.OrderHanded += (sale, place) => Sounds.Play(ShopSound.Coin);
+			Updater.Repo = Repo;
+		}
+
+		void Start()
+		{
+			// The first Update finds the gap since the last save and reports it.
+			Refresh();
+			Crowd.Rebuild(Business.State);
+			if (!Application.isEditor) Updater.Check();
+		}
+
+		void Update()
+		{
+			var now = Now();
+			var state = Business.State;
+			if (state.Open && state.CalculatedToMs > 0 && now - state.CalculatedToMs > AwayMs)
+			{
+				var report = AwayReport.Calculate(Business, now);
+				Refresh();
+				Crowd.Rebuild(state);
+				Save();
+				if (report != null) CameBack?.Invoke(report);
+			}
+			else
+			{
+				Business.AdvanceTo(now, this);
+			}
+
+			DayLight.Show(Business.ClockHours);
+			if (Time.unscaledTime >= _nextSave) Save();
+		}
+
+		void OnApplicationPause(bool paused)
+		{
+			if (paused) Save();
+		}
+
+		void OnApplicationFocus(bool focused)
+		{
+			if (!focused) Save();
+		}
+
+		void OnApplicationQuit() => Save();
+
+		public void Save()
+		{
+			_nextSave = Time.unscaledTime + SaveSeconds;
+			if (_save != null && Business != null) _save.Write(Business.State);
+		}
+
+		/// <summary>False when the save comes from a newer version of the game and is left alone.</summary>
+		public bool CanSave => _save.CanWrite;
+
+		// ---- The player's decisions ----
+
+		public void UseInterior(string id) => Decide(Business.UseInterior(id), ShopSound.Buy, true);
+		public void BuySoftware(string id) => Decide(Business.BuySoftware(id), ShopSound.Buy, false);
+		public void CancelSoftware(string id) => Decide(Business.CancelSoftware(id) ? null : "Cannot cancel", ShopSound.Click, false);
+		public void Hire(Employee candidate) => Decide(Business.Hire(candidate), ShopSound.Hire, false);
+		public void LetGo(string id) => Decide(Business.LetGo(id) ? null : "Not here", ShopSound.Click, false);
+
+		public void SetPriceLevel(int level)
+		{
+			Business.SetPriceLevel(level);
+			Decide(null, ShopSound.Click, false);
+		}
+
+		public void OpenShop() => Decide(Business.OpenShop() ? null : "Not ready", ShopSound.DoorBell, true);
+
+		public void CloseShop()
+		{
+			Business.CloseShop();
+			Decide(null, ShopSound.Click, true);
+		}
+
+		public void StartOver()
+		{
+			Business = new Business(new BusinessState { CalculatedToMs = Now() });
+			Decide(null, ShopSound.Click, true);
+		}
+
+		void Decide(string problem, ShopSound sound, bool rebuildCrowd)
+		{
+			Sounds.Play(problem == null ? sound : ShopSound.No);
+			if (problem != null) return;
+			Refresh();
+			if (rebuildCrowd) Crowd.Rebuild(Business.State);
+			Save();
+		}
+
+		void Refresh()
+		{
+			var id = Business.State.InteriorId ?? "";
+			ShopLayout current = null;
+			foreach (var layout in Layouts)
+			{
+				var isCurrent = layout.InteriorId == id;
+				layout.gameObject.SetActive(isCurrent);
+				if (isCurrent) current = layout;
+			}
+			Crowd.Use(current);
+			DayLight.Use(current);
+			Staff.Refresh(Business, current);
+			Changed?.Invoke();
+		}
+
+		// ---- What the business reports while we watch ----
+
+		void IBusinessListener.CustomerJoined() => Crowd.Join();
+		void IBusinessListener.CustomerLost() => Crowd.TurnAway();
+		void IBusinessListener.CustomerServed(Sale sale) => Crowd.Serve(sale);
+
+		void IBusinessListener.DayEnded(Ledger day)
+		{
+			Crowd.SendHome();
+			Sounds.Play(ShopSound.DayEnd);
+			DayFinished?.Invoke(day);
+		}
+
+		void IBusinessListener.ShopClosed(string reason)
+		{
+			Refresh();
+			Save();
+			ClosedByGame?.Invoke(reason);
+		}
+	}
+}

@@ -1,0 +1,89 @@
+using System.Collections.Generic;
+
+namespace WebArtWork.CoffeeShop
+{
+	/// <summary>Somebody who works in the shop, or a candidate.</summary>
+	public sealed class Employee
+	{
+		public string Id;
+		public string RoleId;
+		public string Name;
+		/// <summary>0.80 (beginner) to 1.25 (expert).</summary>
+		public double Skill;
+		public int DayWage;
+	}
+
+	/// <summary>Money and people over some time: a day, or everything since the start.</summary>
+	public sealed class Ledger
+	{
+		public long Day;
+		public long Arrived;
+		public long Served;
+		public long Lost;
+		public double Sales;
+		public double Ingredients;
+		public double Wages;
+		public double Rent;
+		public double Software;
+		public double Taxes;
+
+		public double Costs => Ingredients + Wages + Rent + Software + Taxes;
+		public double Profit => Sales - Costs;
+
+		public Ledger Copy() => (Ledger)MemberwiseClone();
+
+		/// <summary>What was added since <paramref name="before"/>.</summary>
+		public Ledger Since(Ledger before) => new Ledger
+		{
+			Day = Day,
+			Arrived = Arrived - before.Arrived,
+			Served = Served - before.Served,
+			Lost = Lost - before.Lost,
+			Sales = Sales - before.Sales,
+			Ingredients = Ingredients - before.Ingredients,
+			Wages = Wages - before.Wages,
+			Rent = Rent - before.Rent,
+			Software = Software - before.Software,
+			Taxes = Taxes - before.Taxes,
+		};
+	}
+
+	/// <summary>The whole business, exactly as it is saved. Plain data: the rules are in <see cref="Business"/>.</summary>
+	public sealed class BusinessState
+	{
+		public double Cash = Catalog.StartingCash;
+		public bool Open;
+		/// <summary>Why the shop was closed by the game (out of money); null otherwise.</summary>
+		public string ClosedReason;
+
+		public string InteriorId;
+		public List<string> OwnedInteriors = new List<string>();
+		public List<string> Software = new List<string>();
+		public List<Employee> Team = new List<Employee>();
+		public int PriceLevel = 1;
+
+		/// <summary>1 to 5 stars.</summary>
+		public double Rating = 2.5;
+		/// <summary>0 to 1.</summary>
+		public double Cleanliness = 1;
+
+		/// <summary>Game minutes the shop has been running. It stands still while the shop is closed by the player.</summary>
+		public long Tick;
+		/// <summary>Real time (UTC, milliseconds since 1970) up to which the business was calculated.</summary>
+		public long CalculatedToMs;
+
+		public double ArrivalPart;
+		public double ServicePart;
+		public double LeavePart;
+		public int Queue;
+		public int SeatsBusy;
+		public long CustomerNumber;
+		public int HourArrived;
+		public int HourServed;
+		public int HourLost;
+
+		public Ledger Today = new Ledger();
+		public Ledger Total = new Ledger();
+		public List<Ledger> Days = new List<Ledger>();
+	}
+}

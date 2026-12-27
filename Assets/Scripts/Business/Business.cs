@@ -1,0 +1,533 @@
+using System;
+using System.Collections.Generic;
+
+namespace WebArtWork.CoffeeShop
+{
+	/// <summary>One customer paid and got the order.</summary>
+	public struct Sale
+	{
+		public string Drink;
+		public bool Dessert;
+		public bool StaysInside;
+		public double Amount;
+	}
+
+	/// <summary>What happens in the shop minute by minute. Only the live shop listens; nobody does while time away is calculated.</summary>
+	public interface IBusinessListener
+	{
+		void CustomerJoined();
+		void CustomerLost();
+		void CustomerServed(Sale sale);
+		void DayEnded(Ledger day);
+		void ShopClosed(string reason);
+	}
+
+	/// <summary>
+	/// The rules of the business, with no Unity in them. Time moves in game minutes through <see cref="Advance"/>, and the
+	/// result never depends on how the time was cut into pieces: a night away gives exactly what the same night with the
+	/// game open gives. Nothing here is random; what looks random is worked out from the customer and day numbers.
+	/// </summary>
+	public sealed class Business
+	{
+		public const int OpeningHour = 8;
+		public const int OpenHours = 12;
+		const int HourTicks = 60;
+		public const int OpenTicks = OpenHours * HourTicks;
+		/// <summary>The night is short: 12 hours pass in 30 ticks.</summary>
+		public const int NightTicks = 30;
+		public const int DayTicks = OpenTicks + NightTicks;
+		/// <summary>One game minute is one real second.</summary>
+		public const double TickMs = 1000;
+
+		public const int QueueLimit = 8;
+		public const int BigTeam = 5;
+		const double StayTicks = 35;
+		const double Overdraft = -5000;
+		const int DaysKept = 60;
+		const double SalesTax = 0.05;
+
+		// How the day's customers spread over the opening hours (8:00 to 19:00); the numbers add up to 12.
+		static readonly double[] HourWeights = { 1.2, 1.6, 1.1, 0.8, 1.1, 1.3, 0.9, 0.8, 1.0, 1.2, 0.7, 0.3 };
+
+		public BusinessState State { get; }
+
+		// Worked out from the state at the start of an hour, or after the player changed something.
+		bool _ratesReady;
+		double _arrivalsPerTick;
+		double _servicePerTick;
+		double _wagesPerTick;
+		double _rentPerTick;
+		double _softwarePerTick;
+		double _ingredientFactor;
+		double _taxRate;
+		double _dessertFactor;
+		int _dessertCost;
+		int _seats;
+
+		public Business(BusinessState state)
+		{
+			State = state ?? throw new ArgumentNullException(nameof(state));
+		}
+
+		// ---- Reading ----
+
+		public long Day => State.Tick / DayTicks + 1;
+		int TickOfDay => (int)(State.Tick % DayTicks);
+		public bool IsNight => TickOfDay >= OpenTicks;
+
+		/// <summary>The time on the shop's clock, in hours from 0 to 24.</summary>
+		public double ClockHours
+		{
+			get
+			{
+				var tick = TickOfDay;
+				if (tick < OpenTicks) return OpeningHour + tick / (double)HourTicks;
+				var hours = OpeningHour + OpenHours + (tick - OpenTicks) * (24.0 - OpenHours) / NightTicks;
+				return hours >= 24 ? hours - 24 : hours;
+			}
+		}
+
+		public bool HasSoftware(string id) => State.Software.Contains(id);
+		public Interior CurrentInterior => Catalog.Interior(State.InteriorId);
+		public bool CanOpen => CurrentInterior != null && HasSoftware(SoftwareIds.Pos);
+
+		public int Count(string roleId)
+		{
+			var count = 0;
+			foreach (var employee in State.Team)
+				if (employee.RoleId == roleId) count++;
+			return count;
+		}
+
+		double Skill(string roleId)
+		{
+			var sum = 0.0;
+			foreach (var employee in State.Team)
+				if (employee.RoleId == roleId) sum += employee.Skill;
+			return sum;
+		}
+
+		/// <summary>Customers the team can serve in an hour. Missing baristas and cashiers are covered by the owner, more slowly.</summary>
+		public double ServedPerHour
+		{
+			get
+			{
+				var baristas = Skill(RoleIds.Barista);
+				var cashiers = Skill(RoleIds.Cashier);
+				double capacity;
+				if (baristas <= 0 && cashiers <= 0) capacity = 6;
+				else capacity = Math.Min(baristas > 0 ? baristas * 11 : 7, cashiers > 0 ? cashiers * 22 : 10);
+				var manager = Skill(RoleIds.Manager);
+				// A small team arranges itself; a big one without a manager gets in its own way.
+				if (manager > 0) capacity *= 1 + 0.10 * manager;
+				else if (State.Team.Count >= BigTeam) capacity *= 0.70;
+				return capacity;
+			}
+		}
+
+		/// <summary>Customers who want to come in on an average day with the business as it is now.</summary>
+		public double CustomersPerDay
+		{
+			get
+			{
+				var customers = 72 * (0.5 + (State.Rating - 1) / 4 * 1.5);
+				customers *= CurrentInterior?.Appeal ?? 1;
+				customers *= Catalog.PriceDemand[State.PriceLevel];
+				customers *= 1 + 0.35 * Skill(RoleIds.Marketing);
+				if (HasSoftware(SoftwareIds.Loyalty)) customers *= 1.10;
+				if (HasSoftware(SoftwareIds.OnlineOrders)) customers *= 1.15;
+				return customers;
+			}
+		}
+
+		public double WagesPerDay
+		{
+			get
+			{
+				var sum = 0.0;
+				foreach (var employee in State.Team) sum += employee.DayWage;
+				return HasSoftware(SoftwareIds.Shifts) ? sum * 0.95 : sum;
+			}
+		}
+
+		public double SoftwarePerDay
+		{
+			get
+			{
+				var sum = 0.0;
+				foreach (var id in State.Software) sum += Catalog.Software(id)?.DayFee ?? 0;
+				return sum;
+			}
+		}
+
+		public double FixedCostsPerDay => Catalog.DayRent + WagesPerDay + SoftwarePerDay;
+
+		// ---- The player's decisions. Each returns null when done, or why it cannot be done. ----
+
+		public string WhyNotBuyInterior(string id)
+		{
+			var interior = Catalog.Interior(id);
+			if (interior == null) return "Unknown interior";
+			if (State.InteriorId == id) return "In use";
+			if (State.OwnedInteriors.Contains(id)) return null;
+			if (State.Cash < interior.Price) return "Not enough money";
+			// Without a till the shop cannot open, so a first purchase must never make the till impossible.
+			var till = Catalog.Software(SoftwareIds.Pos).Price;
+			if (!HasSoftware(SoftwareIds.Pos) && State.Cash - interior.Price < till) return "Buy the till system first";
+			return null;
+		}
+
+		/// <summary>Buys the interior if it is new, and moves the shop into it.</summary>
+		public string UseInterior(string id)
+		{
+			var problem = WhyNotBuyInterior(id);
+			if (problem != null) return problem;
+			if (!State.OwnedInteriors.Contains(id))
+			{
+				State.Cash -= Catalog.Interior(id).Price;
+				State.OwnedInteriors.Add(id);
+			}
+			State.InteriorId = id;
+			State.SeatsBusy = Math.Min(State.SeatsBusy, Catalog.Interior(id).Seats);
+			_ratesReady = false;
+			return null;
+		}
+
+		public string WhyNotBuySoftware(string id)
+		{
+			var software = Catalog.Software(id);
+			if (software == null) return "Unknown software";
+			if (HasSoftware(id)) return "Installed";
+			if (!software.Required)
+			{
+				if (!HasSoftware(SoftwareIds.Pos)) return "Buy the till system first";
+				if (CurrentInterior == null) return "Choose an interior first";
+			}
+			return State.Cash < software.Price ? "Not enough money" : null;
+		}
+
+		public string BuySoftware(string id)
+		{
+			var problem = WhyNotBuySoftware(id);
+			if (problem != null) return problem;
+			State.Cash -= Catalog.Software(id).Price;
+			State.Software.Add(id);
+			_ratesReady = false;
+			return null;
+		}
+
+		/// <summary>Ends a subscription. Coming back means buying it again. The till cannot be cancelled.</summary>
+		public bool CancelSoftware(string id)
+		{
+			var software = Catalog.Software(id);
+			if (software == null || software.Required || !State.Software.Remove(id)) return false;
+			_ratesReady = false;
+			return true;
+		}
+
+		/// <summary>Three people who would take the job today. The same day always shows the same three.</summary>
+		public List<Employee> Candidates(string roleId)
+		{
+			var role = Catalog.Role(roleId);
+			var list = new List<Employee>();
+			if (role == null) return list;
+			for (var i = 0; i < 3; i++)
+			{
+				var seed = Mix(StableHash(roleId) + (ulong)Day * 31 + (ulong)i * 7919);
+				var candidate = new Employee
+				{
+					Id = roleId + "-" + Day + "-" + i,
+					RoleId = roleId,
+					Name = FreeName(StableHash(roleId) + (ulong)Day * 5 + (ulong)i * 7, list),
+					Skill = Math.Round(0.80 + 0.45 * Unit(seed), 2),
+				};
+				// Better people ask for more, but some are a bargain.
+				var ask = role.DayWage * (0.35 + 0.65 * candidate.Skill) * (0.92 + 0.16 * Unit(Mix(seed)));
+				candidate.DayWage = (int)(Math.Round(ask / 10) * 10);
+				if (!State.Team.Exists(e => e.Id == candidate.Id)) list.Add(candidate);
+			}
+			return list;
+		}
+
+		/// <summary>A first name nobody on the team or among the other candidates has.</summary>
+		string FreeName(ulong start, List<Employee> others)
+		{
+			var names = Catalog.FirstNames;
+			for (var i = 0; i < names.Length; i++)
+			{
+				var name = names[(int)((start + (ulong)i) % (ulong)names.Length)];
+				if (!State.Team.Exists(e => e.Name == name) && !others.Exists(e => e.Name == name)) return name;
+			}
+			return names[(int)(start % (ulong)names.Length)];
+		}
+
+		public string WhyNotHire(string roleId)
+		{
+			var role = Catalog.Role(roleId);
+			if (role == null) return "Unknown role";
+			if (Count(roleId) >= role.Limit) return "No free place";
+			return State.Cash <= 0 ? "Not enough money" : null;
+		}
+
+		public string Hire(Employee candidate)
+		{
+			var problem = WhyNotHire(candidate.RoleId);
+			if (problem != null) return problem;
+			if (State.Team.Exists(e => e.Id == candidate.Id)) return "Already hired";
+			State.Team.Add(candidate);
+			_ratesReady = false;
+			return null;
+		}
+
+		public bool LetGo(string employeeId)
+		{
+			if (State.Team.RemoveAll(e => e.Id == employeeId) == 0) return false;
+			_ratesReady = false;
+			return true;
+		}
+
+		public void SetPriceLevel(int level)
+		{
+			State.PriceLevel = Math.Max(0, Math.Min(Catalog.PriceFactors.Length - 1, level));
+			_ratesReady = false;
+		}
+
+		public bool OpenShop()
+		{
+			if (State.Open || !CanOpen) return false;
+			State.Open = true;
+			State.ClosedReason = null;
+			_ratesReady = false;
+			return true;
+		}
+
+		/// <summary>Closes the shop: time in the business stands still, nothing is earned and nothing is paid.</summary>
+		public void CloseShop()
+		{
+			State.Open = false;
+			State.Queue = 0;
+			State.SeatsBusy = 0;
+		}
+
+		// ---- Time ----
+
+		/// <summary>
+		/// Calculates the business up to a moment in real time, whether that is one frame or half a year. Returns the
+		/// milliseconds that passed. A clock turned back earns nothing and loses nothing.
+		/// </summary>
+		public long AdvanceTo(long nowMs, IBusinessListener listener = null)
+		{
+			if (State.CalculatedToMs <= 0 || nowMs < State.CalculatedToMs || !State.Open)
+			{
+				State.CalculatedToMs = nowMs;
+				return 0;
+			}
+			var passed = nowMs - State.CalculatedToMs;
+			var ticks = (long)(passed / TickMs);
+			State.CalculatedToMs += (long)(ticks * TickMs);
+			Advance(ticks, listener);
+			return passed;
+		}
+
+		/// <summary>Moves the business on by game minutes. Stops early if the shop runs out of money.</summary>
+		public void Advance(long ticks, IBusinessListener listener = null)
+		{
+			for (; ticks > 0 && State.Open; ticks--) Step(listener);
+		}
+
+		void Step(IBusinessListener listener)
+		{
+			var s = State;
+			var tick = TickOfDay;
+
+			if (tick >= OpenTicks)
+			{
+				s.Tick++;
+				return;
+			}
+
+			if (!_ratesReady || tick % HourTicks == 0) WorkOutRates(tick / HourTicks);
+
+			Pay(ref s.Today.Wages, ref s.Total.Wages, _wagesPerTick);
+			Pay(ref s.Today.Rent, ref s.Total.Rent, _rentPerTick);
+			Pay(ref s.Today.Software, ref s.Total.Software, _softwarePerTick);
+
+			s.ArrivalPart += _arrivalsPerTick;
+			while (s.ArrivalPart >= 1)
+			{
+				s.ArrivalPart -= 1;
+				s.Today.Arrived++;
+				s.Total.Arrived++;
+				s.HourArrived++;
+				if (s.Queue < QueueLimit)
+				{
+					s.Queue++;
+					listener?.CustomerJoined();
+				}
+				else
+				{
+					Lose(1);
+					listener?.CustomerLost();
+				}
+			}
+
+			// Work does not pile up while nobody waits: at most one order can be ready in advance.
+			s.ServicePart = s.Queue > 0 ? s.ServicePart + _servicePerTick : Math.Min(1, s.ServicePart + _servicePerTick);
+			while (s.ServicePart >= 1 && s.Queue > 0)
+			{
+				s.ServicePart -= 1;
+				s.Queue--;
+				var sale = Sell();
+				listener?.CustomerServed(sale);
+			}
+
+			if (s.SeatsBusy > 0)
+			{
+				s.LeavePart += s.SeatsBusy / StayTicks;
+				while (s.LeavePart >= 1 && s.SeatsBusy > 0)
+				{
+					s.LeavePart -= 1;
+					s.SeatsBusy--;
+				}
+			}
+
+			s.Tick++;
+			if ((tick + 1) % HourTicks == 0) EndHour();
+			if (tick + 1 == OpenTicks) EndDay(listener);
+		}
+
+		void Lose(int count)
+		{
+			State.Today.Lost += count;
+			State.Total.Lost += count;
+			State.HourLost += count;
+		}
+
+		void Pay(ref double today, ref double total, double amount)
+		{
+			today += amount;
+			total += amount;
+			State.Cash -= amount;
+		}
+
+		void WorkOutRates(int hour)
+		{
+			var s = State;
+			var dayMood = 0.88 + 0.24 * Unit(Mix((ulong)Day * 104729));
+			var weekend = (Day - 1) % 7 >= 5 ? 1.2 : 1.0;
+			_arrivalsPerTick = CustomersPerDay * dayMood * weekend * HourWeights[hour] / OpenTicks;
+			_servicePerTick = ServedPerHour / HourTicks;
+			_wagesPerTick = WagesPerDay / OpenTicks;
+			_rentPerTick = Catalog.DayRent / OpenTicks;
+			_softwarePerTick = SoftwarePerDay / OpenTicks;
+
+			// Some milk is always spilled and some cakes always expire: 15% on top, less with somebody watching.
+			_ingredientFactor = 1.15 * (1 - 0.15 * Math.Min(1.25, Skill(RoleIds.Purchasing)));
+			if (HasSoftware(SoftwareIds.Stock)) _ingredientFactor *= 0.93;
+
+			var fines = (Count(RoleIds.Accountant) > 0 ? 0 : 0.025) + (HasSoftware(SoftwareIds.Accounting) ? 0 : 0.015);
+			_taxRate = SalesTax + fines;
+
+			var cook = Skill(RoleIds.PastryCook);
+			_dessertFactor = cook > 0 ? 1 + 0.8 * cook : 1;
+			_dessertCost = cook > 0 ? Catalog.DessertHomeCost : Catalog.DessertBoughtCost;
+			_seats = CurrentInterior?.Seats ?? 0;
+			_ratesReady = true;
+		}
+
+		Sale Sell()
+		{
+			var s = State;
+			var luck = Mix((ulong)(++s.CustomerNumber) * 2654435761);
+			var drink = Catalog.Drinks[(int)(luck % (ulong)Catalog.Drinks.Count)];
+			var stays = s.SeatsBusy < _seats && Unit(Mix(luck + 1)) < 0.65;
+			var dessert = Unit(Mix(luck + 2)) < (stays ? 0.30 : 0.12) * _dessertFactor;
+			if (stays) s.SeatsBusy++;
+
+			var amount = Math.Round((drink.Price + (dessert ? Catalog.DessertPrice : 0)) * Catalog.PriceFactors[s.PriceLevel]);
+			var ingredients = (drink.Cost + (dessert ? _dessertCost : 0)) * _ingredientFactor;
+
+			s.Cash += amount;
+			s.Today.Sales += amount;
+			s.Total.Sales += amount;
+			Pay(ref s.Today.Ingredients, ref s.Total.Ingredients, ingredients);
+			Pay(ref s.Today.Taxes, ref s.Total.Taxes, amount * _taxRate);
+			s.Today.Served++;
+			s.Total.Served++;
+			s.HourServed++;
+			return new Sale { Drink = drink.Name, Dessert = dessert, StaysInside = stays, Amount = amount };
+		}
+
+		void EndHour()
+		{
+			var s = State;
+			// The owner wipes the tables too, but cannot keep up with a full shop.
+			s.Cleanliness = Clamp(s.Cleanliness - s.HourServed * 0.004 + 0.02 + 0.10 * Skill(RoleIds.Cleaner), 0.2, 1);
+
+			if (s.HourServed + s.HourLost > 0)
+			{
+				var served = s.HourServed / (double)(s.HourServed + s.HourLost);
+				var baristas = Count(RoleIds.Barista);
+				var coffee = baristas > 0 ? Clamp((Skill(RoleIds.Barista) / baristas - 0.6) / 0.65, 0, 1) : 0.4;
+				var score = 0.50 * served * served + 0.20 * s.Cleanliness + 0.15 * (CurrentInterior?.Comfort ?? 0) + 0.15 * coffee;
+				var target = 1 + 4 * score;
+				s.Rating = Clamp(s.Rating + (target - s.Rating) * 0.02, 1, 5);
+			}
+			s.HourArrived = s.HourServed = s.HourLost = 0;
+			_ratesReady = false;
+		}
+
+		void EndDay(IBusinessListener listener)
+		{
+			var s = State;
+			// Whoever still waits at closing time goes home without coffee.
+			Lose(s.Queue);
+			s.HourLost = 0;
+			s.Queue = 0;
+			s.SeatsBusy = 0;
+			s.ArrivalPart = s.ServicePart = s.LeavePart = 0;
+			s.Cleanliness = Math.Min(1, s.Cleanliness + 0.10);
+
+			var day = s.Today;
+			day.Day = s.Tick / DayTicks + 1;
+			s.Days.Add(day);
+			if (s.Days.Count > DaysKept) s.Days.RemoveAt(0);
+			s.Today = new Ledger();
+			listener?.DayEnded(day);
+
+			if (s.Cash < Overdraft && day.Profit < 0)
+			{
+				s.Open = false;
+				s.ClosedReason = "The shop ran out of money on day " + day.Day + " and closed. Cut the costs and open again: working alone always pays the rent.";
+				listener?.ShopClosed(s.ClosedReason);
+			}
+		}
+
+		static double Clamp(double value, double min, double max) => value < min ? min : value > max ? max : value;
+
+		// ---- Numbers that look random and are the same on every device ----
+
+		static ulong Mix(ulong x)
+		{
+			unchecked
+			{
+				x += 0x9E3779B97F4A7C15UL;
+				x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9UL;
+				x = (x ^ (x >> 27)) * 0x94D049BB133111EBUL;
+				return x ^ (x >> 31);
+			}
+		}
+
+		static double Unit(ulong x) => (x >> 11) / (double)(1UL << 53);
+
+		static ulong StableHash(string text)
+		{
+			unchecked
+			{
+				var hash = 14695981039346656037UL;
+				foreach (var c in text) hash = (hash ^ c) * 1099511628211UL;
+				return hash % 1000003;
+			}
+		}
+	}
+}

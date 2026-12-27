@@ -1,0 +1,25 @@
+{
+	"name": "WebArtWork.CoffeeShop",
+	"rootNamespace": "WebArtWork.CoffeeShop",
+	"references": [
+		"ITKamianets.Engine.Core",
+		"ITKamianets.Engine.Input",
+		"ITKamianets.Engine.UI",
+		"ITKamianets.Engine.TopDown",
+		"ITKamianets.Engine.Save",
+		"ITKamianets.Engine.Synth",
+		"ITKamianets.Engine.Update",
+		"ITKamianets.Engine.Graybox",
+		"Unity.InputSystem",
+		"UnityEngine.UI"
+	],
+	"includePlatforms": [],
+	"excludePlatforms": [],
+	"allowUnsafeCode": false,
+	"overrideReferences": true,
+	"precompiledReferences": ["Newtonsoft.Json.dll"],
+	"autoReferenced": true,
+	"defineConstraints": [],
+	"versionDefines": [],
+	"noEngineReferences": false
+}

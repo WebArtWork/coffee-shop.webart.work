@@ -1,0 +1,300 @@
+using System;
+using System.Collections.Generic;
+using ITKamianets.Engine.Input;
+using ITKamianets.Engine.TopDown;
+using ITKamianets.Engine.UI;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace WebArtWork.CoffeeShop
+{
+	/// <summary>Everything on the screen: the numbers on top, the places at the bottom, one open panel, messages and what floats over the shop.</summary>
+	public sealed class GameScreens : MonoBehaviour
+	{
+		public CoffeeShopGame Game;
+		public OverheadCamera Overhead;
+		public Camera Lens;
+
+		public enum Place { None, Shop, Team, Software, Interior, Reports, Menu }
+
+		static readonly Place[] Places = { Place.Shop, Place.Team, Place.Software, Place.Interior, Place.Reports, Place.Menu };
+
+		public Place Current { get; private set; }
+
+		UiKit _kit;
+		readonly Dictionary<Place, Button> _nav = new Dictionary<Place, Button>();
+		RectTransform _safe;
+		RectTransform _panel;
+		RectTransform _goals;
+		RectTransform _message;
+		Panels _panels;
+		Floaters _floaters;
+		Action _panelLive;
+
+		Text _cash, _today, _clock, _status, _rating, _condition;
+		double _shownCash;
+		Rect _lastSafe;
+		float _nextLive;
+
+		void Start()
+		{
+			_kit = new UiKit();
+			UiBuilder.EnsureEventSystem(transform);
+			var canvas = UiBuilder.CreateCanvas(transform, "Screens");
+			// One unit is always 1/1080 of the height: a wide phone gets more room, not smaller text.
+			canvas.GetComponent<CanvasScaler>().matchWidthOrHeight = 1f;
+
+			var pad = UiBuilder.Box("CameraPad", canvas.transform, Vector2.zero, Vector2.one, Color.clear).AddComponent<CameraPad>();
+			pad.Camera = Overhead;
+			pad.Lens = Lens;
+
+			_floaters = new Floaters(_kit, (RectTransform)canvas.transform, Lens);
+
+			var safe = new GameObject("SafeArea", typeof(RectTransform));
+			safe.transform.SetParent(canvas.transform, false);
+			_safe = (RectTransform)safe.transform;
+			FitSafeArea();
+
+			_kit.Clicked = () => Game.Sounds.Play(ShopSound.Click);
+			_panels = new Panels(_kit, Game);
+			BuildTop();
+			BuildPlaces(pad);
+
+			_shownCash = Game.Business.State.Cash;
+			Game.Changed += Rebuild;
+			Game.CameBack += ShowAway;
+			Game.DayFinished += ShowDay;
+			Game.ClosedByGame += reason => ShowMessage("The shop is closed", reason, "Go to the shop", () => Open(Place.Shop));
+			Game.Crowd.OrderHanded += (sale, place) => _floaters.Rise(UiKit.Signed(sale.Amount), place + Vector3.up * 1.9f, Palette.Brand);
+			Game.Crowd.TurnedAway += place => _floaters.Rise("Queue too long", place + Vector3.up * 1.9f, Palette.Danger);
+
+			Rebuild();
+			if (Game.IsNew) ShowWelcome();
+			else if (!Game.CanSave) ShowMessage("Please update the game", "Your business was saved by a newer version. It is safe, but this version cannot open it and nothing you do now will be saved.", "I understand", null);
+			else if (Game.Business.State.ClosedReason != null) ShowMessage("The shop is closed", Game.Business.State.ClosedReason, "Go to the shop", () => Open(Place.Shop));
+		}
+
+		void FitSafeArea()
+		{
+			_lastSafe = Screen.safeArea;
+			_safe.anchorMin = new Vector2(_lastSafe.xMin / Screen.width, _lastSafe.yMin / Screen.height);
+			_safe.anchorMax = new Vector2(_lastSafe.xMax / Screen.width, _lastSafe.yMax / Screen.height);
+			_safe.offsetMin = _safe.offsetMax = Vector2.zero;
+		}
+
+		// ---- Always visible ----
+
+		void BuildTop()
+		{
+			var money = _kit.Card("Money", _safe, 24, 24, 380, 108, Palette.Cream);
+			_cash = _kit.Text(money, "", 26, 10, 330, 54, 44, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			_today = _kit.Text(money, "", 26, 62, 330, 34, 24, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+
+			var clock = _kit.Card("Clock", _safe, 0, 24, 400, 108, Palette.Cream);
+			clock.anchorMin = clock.anchorMax = clock.pivot = new Vector2(0.5f, 1f);
+			clock.anchoredPosition = new Vector2(0f, -24f);
+			_clock = _kit.Text(clock, "", 0, 10, 400, 54, 36, Palette.Ink, TextAnchor.MiddleCenter, true, false);
+			_status = _kit.Text(clock, "", 20, 62, 360, 34, 24, Palette.Muted, TextAnchor.MiddleCenter, false, false);
+
+			var rating = _kit.Card("Rating", _safe, 0, 24, 400, 108, Palette.Cream);
+			rating.anchorMin = rating.anchorMax = rating.pivot = Vector2.one;
+			rating.anchoredPosition = new Vector2(-24f, -24f);
+			_rating = _kit.Text(rating, "", 26, 10, 350, 54, 36, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			_condition = _kit.Text(rating, "", 26, 62, 350, 34, 24, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+		}
+
+		void BuildPlaces(CameraPad pad)
+		{
+			const float width = 196f;
+			const float gap = 10f;
+			var bar = _kit.Card("Places", _safe, 0, 0, Places.Length * (width + gap) + gap, 96, Palette.Cream);
+			bar.anchorMin = bar.anchorMax = bar.pivot = new Vector2(0.5f, 0f);
+			bar.anchoredPosition = new Vector2(0f, 20f);
+			for (var i = 0; i < Places.Length; i++)
+			{
+				var place = Places[i];
+				_nav[place] = _kit.Button(bar, place.ToString(), gap + i * (width + gap), 12, width, 72, UiKit.Look.Quiet, () => Open(Current == place ? Place.None : place), 28);
+			}
+
+			if (!CameraPad.IsTouch) return;
+			// Pinching works too, but one thumb is often all there is.
+			var zoom = _kit.Card("Zoom", _safe, 0, 0, 88, 176, Palette.Cream);
+			zoom.anchorMin = zoom.anchorMax = zoom.pivot = Vector2.zero;
+			zoom.anchoredPosition = new Vector2(24f, 140f);
+			_kit.Button(zoom, "+", 8, 8, 72, 76, UiKit.Look.Quiet, () => pad.Zoom(-3f), 40);
+			_kit.Button(zoom, "-", 8, 92, 72, 76, UiKit.Look.Quiet, () => pad.Zoom(3f), 40);
+		}
+
+		// ---- Panels ----
+
+		public void Open(Place place)
+		{
+			Current = place;
+			Rebuild();
+		}
+
+		void Rebuild()
+		{
+			if (_panel != null) Destroy(_panel.gameObject);
+			_panel = null;
+			_panelLive = null;
+			foreach (var pair in _nav) UiKit.Paint(pair.Value, pair.Key == Current ? UiKit.Look.Primary : UiKit.Look.Quiet);
+
+			if (Current != Place.None)
+			{
+				_panel = _kit.Card("Panel", _safe, 0, 0, Panels.Width, Panels.Height, Palette.Cream);
+				_panel.anchorMin = _panel.anchorMax = _panel.pivot = Vector2.one;
+				_panel.anchoredPosition = new Vector2(-24f, -148f);
+				_panelLive = _panels.Fill(Current, _panel, Rebuild);
+				var close = _kit.Button(_panel, "X", Panels.Width - 84, 20, 60, 60, UiKit.Look.Quiet, () => Open(Place.None), 26);
+				close.transform.SetAsLastSibling();
+			}
+			BuildGoals();
+			_panelLive?.Invoke();
+			// The message, when there is one, stays above everything.
+			if (_message != null) _message.SetAsLastSibling();
+		}
+
+		/// <summary>The first steps, until the business stands on its own.</summary>
+		void BuildGoals()
+		{
+			if (_goals != null) Destroy(_goals.gameObject);
+			_goals = null;
+			var business = Game.Business;
+			var steps = new (string text, bool done, Place place)[]
+			{
+				("Choose an interior", business.CurrentInterior != null, Place.Interior),
+				("Buy the till system", business.HasSoftware(SoftwareIds.Pos), Place.Software),
+				("Open the shop", business.State.Open || business.State.Total.Served > 0, Place.Shop),
+				("Hire your first barista", business.Count(RoleIds.Barista) > 0, Place.Team),
+			};
+			var next = Array.FindIndex(steps, s => !s.done);
+			if (next < 0) return;
+
+			_goals = _kit.Card("FirstSteps", _safe, 24, 148, 380, 78 + steps.Length * 60, Palette.Cream);
+			_kit.Text(_goals, "First steps", 26, 14, 330, 44, 28, Palette.Brand, TextAnchor.MiddleLeft, true, false);
+			for (var i = 0; i < steps.Length; i++)
+			{
+				var step = steps[i];
+				var y = 64 + i * 60;
+				if (i == next)
+				{
+					_kit.Button(_goals, step.text, 18, y, 344, 52, UiKit.Look.Accent, () => Open(step.place), 25);
+					continue;
+				}
+				var dot = UiBuilder.Box("Dot", _goals, Vector2.up, Vector2.up, step.done ? Palette.Good : Palette.Disabled);
+				dot.GetComponent<Image>().sprite = UiShapes.Circle(step.done);
+				UiKit.Place(dot, 28, y + 15, 22, 22);
+				_kit.Text(_goals, step.text, 64, y, 300, 52, 25, step.done ? Palette.Muted : Palette.Ink, TextAnchor.MiddleLeft, false, false);
+			}
+		}
+
+		// ---- Messages ----
+
+		void ShowWelcome()
+		{
+			ShowMessage("Your first coffee shop",
+				"You have " + UiKit.Money(Game.Business.State.Cash) + " and an empty room.\n\nChoose how it looks, buy a till, open the door and hire your team. One second is one minute in the shop, and the business keeps running when the game is closed.",
+				"Choose an interior", () => Open(Place.Interior));
+		}
+
+		void ShowAway(AwayReport report)
+		{
+			var card = Message("While you were away", 760, 640);
+			_kit.Text(card, UiKit.Duration(report.Away) + " passed: " + UiKit.Whole(report.Days) + (report.Days == 1 ? " business day." : " business days."), 48, 92, 664, 40, 28, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+
+			var rows = new (string name, string value, Color colour)[]
+			{
+				("Customers served", UiKit.Whole(report.Result.Served), Palette.Ink),
+				("Left without coffee", UiKit.Whole(report.Result.Lost), report.Result.Lost > 0 ? Palette.Danger : Palette.Ink),
+				("Sales", UiKit.Money(report.Result.Sales), Palette.Ink),
+				("Costs", UiKit.Money(-report.Result.Costs), Palette.Ink),
+				("Rating", report.RatingBefore.ToString("0.0") + " to " + report.RatingAfter.ToString("0.0"), Palette.Ink),
+			};
+			for (var i = 0; i < rows.Length; i++)
+			{
+				_kit.Text(card, rows[i].name, 48, 148 + i * 50, 380, 46, 28, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+				_kit.Text(card, rows[i].value, 412, 148 + i * 50, 300, 46, 28, rows[i].colour, TextAnchor.MiddleRight, true, false);
+			}
+			_kit.Card("Line", card, 48, 408, 664, 3, Palette.Line, 0.1f);
+			var profit = report.Result.Profit;
+			_kit.Text(card, profit >= 0 ? "You earned" : "You lost", 48, 424, 300, 70, 34, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(card, UiKit.Signed(profit), 312, 424, 400, 70, 48, profit >= 0 ? Palette.Good : Palette.Danger, TextAnchor.MiddleRight, true, false);
+			_kit.Button(card, report.ClosedReason == null ? "Back to work" : "The shop is closed: see why", 48, 526, 664, 76, UiKit.Look.Primary, () =>
+			{
+				CloseMessage();
+				if (report.ClosedReason != null) ShowMessage("The shop is closed", report.ClosedReason, "Go to the shop", () => Open(Place.Shop));
+			}, 30);
+			Game.Sounds.Play(ShopSound.DayEnd);
+		}
+
+		void ShowDay(Ledger day)
+		{
+			_floaters.Banner("Day " + day.Day + " closed: " + UiKit.Signed(day.Profit), day.Profit >= 0 ? Palette.Brand : Palette.Danger);
+		}
+
+		void ShowMessage(string title, string text, string button, Action then)
+		{
+			var card = Message(title, 760, 520);
+			_kit.Text(card, text, 48, 104, 664, 290, 29, Palette.Ink, TextAnchor.UpperLeft);
+			_kit.Button(card, button, 48, 412, 664, 76, UiKit.Look.Primary, () =>
+			{
+				CloseMessage();
+				then?.Invoke();
+			}, 30);
+		}
+
+		RectTransform Message(string title, float width, float height)
+		{
+			CloseMessage();
+			// The dark back also stops clicks on the shop and the other screens.
+			_message = (RectTransform)UiBuilder.Box("Message", _safe.parent, Vector2.zero, Vector2.one, new Color(Palette.BrandDark.r, Palette.BrandDark.g, Palette.BrandDark.b, 0.62f)).transform;
+			var card = _kit.Card("Card", _message, 0, 0, width, height, Palette.Cream);
+			card.anchorMin = card.anchorMax = card.pivot = new Vector2(0.5f, 0.5f);
+			card.anchoredPosition = Vector2.zero;
+			_kit.Text(card, title, 48, 30, width - 96, 60, 42, Palette.Brand, TextAnchor.MiddleLeft, true, false);
+			return card;
+		}
+
+		void CloseMessage()
+		{
+			if (_message != null) Destroy(_message.gameObject);
+			_message = null;
+		}
+
+		// ---- Every frame ----
+
+		void Update()
+		{
+			if (_safe == null) return;
+			if (Screen.safeArea != _lastSafe) FitSafeArea();
+			var input = EngineInput.Default;
+			if (_message == null && input.UI.Pause.WasPressedThisFrame()) Open(Current == Place.None ? Place.Menu : Place.None);
+			Overhead.enabled = _message == null;
+
+			var state = Game.Business.State;
+			// Money rolls to its new value instead of jumping.
+			_shownCash = Math.Abs(state.Cash - _shownCash) < 1 ? state.Cash : _shownCash + (state.Cash - _shownCash) * (1 - Math.Exp(-9 * Time.unscaledDeltaTime));
+			UiBuilder.SetText(_cash, UiKit.Money(_shownCash));
+			_cash.color = state.Cash < 0 ? Palette.Danger : Palette.Ink;
+
+			if (Time.unscaledTime >= _nextLive)
+			{
+				_nextLive = Time.unscaledTime + 0.25f;
+				ShowNumbers(state);
+				_panelLive?.Invoke();
+			}
+			_floaters.Update(Game.Staff.Tags);
+		}
+
+		void ShowNumbers(BusinessState state)
+		{
+			var business = Game.Business;
+			UiBuilder.SetText(_today, "Today " + UiKit.Signed(state.Today.Profit));
+			UiBuilder.SetText(_clock, "Day " + business.Day + "   " + UiKit.Clock(business.ClockHours));
+			UiBuilder.SetText(_status, !state.Open ? "Closed" : business.IsNight ? "Night: opens at 08:00" : state.Queue == 0 ? "Open, no queue" : "Open, " + state.Queue + " waiting");
+			UiBuilder.SetText(_rating, "Rating " + state.Rating.ToString("0.0") + " / 5");
+			UiBuilder.SetText(_condition, "Clean " + Math.Round(state.Cleanliness * 100) + "%   Served " + UiKit.Whole(state.Today.Served));
+		}
+	}
+}
