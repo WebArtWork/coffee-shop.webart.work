@@ -320,7 +320,10 @@ namespace WebArtWork.CoffeeShop
 			_screens.Open(GameScreens.Place.None);
 			var greeted = false;
 			_game.Crowd.Greeted += (_, __) => greeted = true;
-			for (var i = 0; i < 6000 && !greeted; i++) yield return null;
+			// Straight to the next visit: some days nobody is due for hours.
+			for (var i = 0; i < Business.DayTicks * 3 && !business.State.Regulars.Any(r => r.Due > business.State.Tick && r.Due - business.State.Tick < 5); i++) business.Advance(1);
+			_game.Crowd.Rebuild(business.State);
+			for (var i = 0; i < 2000 && !greeted; i++) yield return null;
 			yield return Shot("g4-hello", 0.3f);
 			foreach (var regular in business.State.Regulars) regular.Known = true;
 			business.MarkShown(RoleIds.Barista);
