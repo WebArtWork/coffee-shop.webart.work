@@ -9,6 +9,8 @@ namespace WebArtWork.CoffeeShop
 		public string InteriorId;
 		/// <summary>Where people sit, turned the way they look.</summary>
 		public Transform[] Seats = new Transform[0];
+		/// <summary>All of them together: a kiosk has none.</summary>
+		public GameObject Tables;
 		public Light[] Lamps = new Light[0];
 		/// <summary>Desks that appear when the accountant, the marketing specialist and the purchasing manager are hired.</summary>
 		public GameObject[] Desks = new GameObject[0];

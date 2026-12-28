@@ -21,6 +21,8 @@ namespace WebArtWork.CoffeeShop
 		public const string Website = "https://coffee-shop.webart.work";
 
 		public ShopLayout[] Layouts = new ShopLayout[0];
+		/// <summary>What stands behind the shop in each place.</summary>
+		public PlaceView[] Places = new PlaceView[0];
 		public CrowdView Crowd;
 		public StaffView Staff;
 		public DayLight DayLight;
@@ -127,6 +129,14 @@ namespace WebArtWork.CoffeeShop
 		// ---- The player's decisions ----
 
 		public void UseInterior(string id) => Decide(Business.UseInterior(id), ShopSound.Buy, true);
+		public void CountPeople(string locationId) => Decide(Business.CountPeople(locationId), ShopSound.Buy, false);
+
+		public void Move(string locationId)
+		{
+			Play.End();
+			Decide(Business.Move(locationId), ShopSound.Buy, true);
+		}
+
 		public void BuySoftware(string id) => Decide(Business.BuySoftware(id), ShopSound.Buy, false);
 		public void CancelSoftware(string id) => Decide(Business.CancelSoftware(id) ? null : "Cannot cancel", ShopSound.Click, false);
 		public void Hire(Employee candidate) => Decide(Business.Hire(candidate), ShopSound.Hire, false);
@@ -268,6 +278,13 @@ namespace WebArtWork.CoffeeShop
 			{
 				Layout = current;
 				Crowd.Use(current);
+			}
+			if (current != null && current.Tables != null) current.Tables.SetActive(Business.Location.Room > 0);
+			foreach (var place in Places)
+			{
+				var here = place.LocationId == Business.Location.Id;
+				place.gameObject.SetActive(here);
+				if (here) DayLight.Tint = place.Tint;
 			}
 			DayLight.Use(current);
 			ShowTeam();

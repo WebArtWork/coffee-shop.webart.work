@@ -29,6 +29,9 @@ namespace WebArtWork.CoffeeShop
 		readonly BillsPanel _bills;
 		/// <summary>The open tab of the reports: money, receipts, bills.</summary>
 		int _report;
+		readonly PlacePanel _place;
+		/// <summary>The open tab of the interior: interior, place.</summary>
+		int _interior;
 		bool _activities;
 
 		Business Business => _game.Business;
@@ -44,6 +47,7 @@ namespace WebArtWork.CoffeeShop
 			_menu = new MenuPanel(kit, game);
 			_receipts = new ReceiptsPanel(kit, game);
 			_bills = new BillsPanel(kit, game);
+			_place = new PlacePanel(kit, game);
 		}
 
 		/// <summary>What the software place shows the next time it is drawn.</summary>
@@ -59,7 +63,7 @@ namespace WebArtWork.CoffeeShop
 				case GameScreens.Place.Page: return _page.Fill(panel, rebuild);
 				case GameScreens.Place.Team: return _team.Fill(panel, rebuild);
 				case GameScreens.Place.Software: return Software(panel, rebuild);
-				case GameScreens.Place.Interior: return Interior(panel);
+				case GameScreens.Place.Interior: return Interior(panel, rebuild);
 				case GameScreens.Place.Reports: return Reports(panel, rebuild);
 				default: return Menu(panel, rebuild);
 			}
@@ -258,14 +262,26 @@ namespace WebArtWork.CoffeeShop
 
 		// ---- Interior ----
 
-		Action Interior(RectTransform panel)
+		Action Interior(RectTransform panel, Action rebuild)
 		{
-			Title(panel, "Interior", "What you bought stays yours: change it whenever you like.");
+			Title(panel, "Interior", _interior == 1 ? "The place decides who walks past, and how many." : "What you bought stays yours: change it whenever you like.");
+			var names = new[] { "Interior", "Place" };
+			var part = (Inner - 8f * (names.Length - 1)) / names.Length;
+			for (var i = 0; i < names.Length; i++)
+			{
+				var tab = i;
+				_kit.Button(panel, names[i], Left + i * (part + 8f), 106, part, 46, _interior == i ? UiKit.Look.Primary : UiKit.Look.Quiet, () =>
+				{
+					_interior = tab;
+					rebuild();
+				}, 24).name = "Tab " + names[i].ToLowerInvariant();
+			}
+			if (_interior == 1) return _place.Fill(panel, Left, 162, Inner, rebuild);
 			var live = new List<Action>();
 			for (var i = 0; i < Catalog.Interiors.Count; i++)
 			{
 				var interior = Catalog.Interiors[i];
-				var card = _kit.Card("Interior " + interior.Id, panel, Left, 116 + i * 220, Inner, 206, Palette.Oat);
+				var card = _kit.Card("Interior " + interior.Id, panel, Left, 160 + i * 204, Inner, 194, Palette.Oat);
 				var colours = Swatches(interior.Id);
 				for (var c = 0; c < colours.Length; c++) _kit.Card("Colour", card, 24, 24 + c * 41, 96, 35, colours[c], 0.45f);
 				_kit.Text(card, interior.Name, 146, 16, 380, 44, 32, Palette.Ink, TextAnchor.MiddleLeft, true, false);

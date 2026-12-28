@@ -456,7 +456,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			WorkOutNeeds();
 			var tomorrow = Day + 1;
-			guests = Math.Max(1, (int)Math.Round(GuestsWanted(tomorrow) * HourWeights[1] / OpenHours));
+			guests = Math.Max(1, (int)Math.Round(GuestsWanted(tomorrow) * _location.Hours[1] / OpenHours));
 			return Math.Max(1, (int)Math.Ceiling(guests / 11.0));
 		}
 

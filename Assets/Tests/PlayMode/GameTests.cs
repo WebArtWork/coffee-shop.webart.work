@@ -532,6 +532,39 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[UnityTest]
+		public IEnumerator Shop_CanMove()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			var business = _game.Business;
+			business.State.Cash = 1_000_000;
+			business.Advance(Business.DayTicks + 100);
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Interior);
+			yield return null;
+			AssertUkrainian("Interior");
+			yield return Press("Tab place");
+			foreach (var location in Business.Locations)
+			{
+				yield return Press("Place " + location.Id);
+				AssertUkrainian(location.Id);
+			}
+			yield return Press("Count people");
+			Assert.IsTrue(business.Counted(LocationIds.Kiosk));
+			AssertUkrainian("Counted");
+			yield return Press("Move");
+			Assert.AreEqual(LocationIds.Estate, business.Location.Id, "The first press only asks");
+			yield return Press("Move");
+			Assert.AreEqual(LocationIds.Kiosk, business.Location.Id);
+			Assert.IsTrue(business.Moving);
+			AssertUkrainian("Moving");
+			Assert.IsFalse(_game.Layout.Tables.activeSelf, "A kiosk has no tables");
+			Assert.AreEqual(LocationIds.Kiosk, Array.Find(_game.Places, p => p.gameObject.activeSelf).LocationId);
+			Assert.AreEqual(1, Array.FindAll(_game.Places, p => p.gameObject.activeSelf).Length);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		[UnityTest]
 		public IEnumerator Menu_CanBeChanged()
 		{
 			Say.Fixed = Language.Ukrainian;

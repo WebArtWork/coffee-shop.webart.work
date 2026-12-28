@@ -141,7 +141,7 @@ namespace WebArtWork.CoffeeShop
 			_spareWaiter = null;
 			waiter.Number = s.Total.Arrived;
 			waiter.Since = s.Tick;
-			waiter.Patience = WaitingLine.Patience(s.Total.Arrived, LeastPatience, MostPatience);
+			waiter.Patience = (int)Math.Round(WaitingLine.Patience(s.Total.Arrived, LeastPatience, MostPatience) * (KindOf(s.Total.Arrived) == GuestKind.Hurry ? HurryPatience : SeatedPatience));
 			s.Line.Add(waiter);
 		}
 

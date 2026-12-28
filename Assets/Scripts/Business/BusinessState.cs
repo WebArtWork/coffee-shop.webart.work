@@ -171,6 +171,13 @@ namespace WebArtWork.CoffeeShop
 		public bool Combo;
 		public bool HappyHour;
 
+		/// <summary>Where the shop is; a save from before there were places is in the housing estate. The doors open on the day after a move.</summary>
+		public string LocationId = LocationIds.Estate;
+		public long ReadyDay;
+		public List<string> CountedStreets = new List<string>();
+		public List<Rival> Rivals = new List<Rival>();
+		public long RivalsMonth;
+
 		/// <summary>The plan of the week was made by the player and is repeated.</summary>
 		public bool OwnPlan;
 		/// <summary>Raises and new people for those who leave happen by themselves.</summary>

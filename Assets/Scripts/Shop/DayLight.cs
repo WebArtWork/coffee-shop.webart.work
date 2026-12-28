@@ -8,6 +8,9 @@ namespace WebArtWork.CoffeeShop
 		public Light Sun;
 		public Camera Camera;
 
+		/// <summary>The colour of the light in this place.</summary>
+		public Color Tint { get; set; } = Color.white;
+
 		ShopLayout _layout;
 
 		public void Use(ShopLayout layout) => _layout = layout;
@@ -20,7 +23,7 @@ namespace WebArtWork.CoffeeShop
 			var low = Mathf.Clamp01(1f - Mathf.Abs(h - 18.6f) / 2.4f);
 
 			var sun = Color.Lerp(Color.Lerp(Palette.Sun, Palette.LowSun, low), Palette.Moon, dark);
-			Sun.color = sun;
+			Sun.color = sun * Tint;
 			Sun.intensity = Mathf.Lerp(1.35f, 0.35f, dark);
 			Sun.transform.rotation = Quaternion.Euler(Mathf.Lerp(50f, 32f, Mathf.Max(low, dark)), Mathf.Lerp(-20f, 22f, Mathf.InverseLerp(8f, 20f, h)), 0f);
 

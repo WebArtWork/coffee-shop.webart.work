@@ -240,7 +240,7 @@ namespace WebArtWork.CoffeeShop
 					_drinkEnds[hour, i] = sum += _menu[i].Ready ? taste : 0;
 				}
 				for (var i = 0; i < AllDrinks.Length; i++)
-					if (_menu[i].On) _drinkShares[i] += TasteOf(AllDrinks[i], _menu[i], hour) / all * HourWeights[hour] / OpenHours;
+					if (_menu[i].On) _drinkShares[i] += TasteOf(AllDrinks[i], _menu[i], hour) / all * _location.Hours[hour] / OpenHours;
 			}
 
 			var (effort, price, usual) = (0.0, 0.0, 0.0);
@@ -265,21 +265,21 @@ namespace WebArtWork.CoffeeShop
 		double SnackTaste(MenuLine line, int usual) => !line.On ? 0 : Math.Exp(-PriceTaste * (line.Price / (double)usual - 1)) * (State.Combo ? ComboTaste : 1);
 
 		/// <summary>Guests because of the menu and its prices: 1 for the first menu at normal prices.</summary>
-		double MenuDemand()
+		double MenuDemand(Location location)
 		{
 			if (!MenuIsReady) WorkOutMenu();
-			var price = _menuPrice;
+			var price = _menuPrice / location.Wallet;
 			// A place with good reviews may ask for a little more.
 			if (price > 1) price = Math.Max(1, price - PricePerStar * (State.Rating - 3.5));
 			return _variety * Math.Exp(-PriceDemand * (price - 1) - 5 * Math.Max(0, price - TooExpensive));
 		}
 
 		/// <summary>Guests of a whole day because of the cheap hours.</summary>
-		double HappyDay()
+		double HappyDay(Location location)
 		{
 			if (!State.HappyHour) return 1;
 			var more = 0.0;
-			for (var hour = HappyFrom; hour < HappyTo; hour++) more += HourWeights[hour] / OpenHours * (HappyGuests - 1);
+			for (var hour = HappyFrom; hour < HappyTo; hour++) more += location.Hours[hour] / OpenHours * (HappyGuests - 1);
 			return 1 + more;
 		}
 
