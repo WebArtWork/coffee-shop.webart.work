@@ -43,6 +43,9 @@ namespace WebArtWork.CoffeeShop
 		public bool IsNew { get; private set; }
 		/// <summary>The interior in the scene now.</summary>
 		public ShopLayout Layout { get; private set; }
+		ShopPlan Plan => Layout != null ? Layout.Plan : StandardPlan.Shared;
+		/// <summary>The interiors from VRoom.</summary>
+		public RoomLibrary Rooms { get; private set; }
 
 		/// <summary>Something was bought, hired or changed: screens draw themselves again.</summary>
 		public event Action Changed;
@@ -85,6 +88,7 @@ namespace WebArtWork.CoffeeShop
 			if (IsNew) state.Seed = NewSeed();
 			Crowd.OrderHanded += (sale, place) => Sounds.Play(ShopSound.Coin);
 			Updater.Repo = Repo;
+			Rooms = RoomLibrary.Create(this);
 		}
 
 		void Start()
@@ -296,7 +300,7 @@ namespace WebArtWork.CoffeeShop
 		public void StartShift(string roleId)
 		{
 			Play.End();
-			var problem = Business.StartShift(roleId);
+			var problem = Rooms.IsHere(Business.State.InteriorId) ? Business.StartShift(roleId) : "The interior is still loading";
 			Decide(problem, ShopSound.DoorBell, false);
 			if (problem == null) Play.Begin(roleId, Layout);
 		}
@@ -332,9 +336,36 @@ namespace WebArtWork.CoffeeShop
 			Save();
 		}
 
+		/// <summary>A room from VRoom was read: the rules learn what is in it, and the scene shows it when the shop is in it.</summary>
+		public void RoomArrived(RoomInterior room, ShopLayout layout)
+		{
+			// The player works between the old walls.
+			if (Layout != null && Layout.InteriorId == room.Id) Play.End();
+			foreach (var shop in Company.Shops)
+				if (shop == Business || shop.State.Rooms.Exists(known => known.Id == room.Id)) shop.PutRoom(room);
+			ReplaceLayout(room.Id, layout);
+			var isHere = Business.State.InteriorId == room.Id;
+			Refresh();
+			if (isHere) Crowd.Rebuild(Business.State);
+			Save();
+		}
+
+		/// <summary>Null takes the old one away.</summary>
+		public void ReplaceLayout(string id, ShopLayout layout)
+		{
+			var all = new System.Collections.Generic.List<ShopLayout>();
+			foreach (var known in Layouts)
+				if (known.InteriorId != id) all.Add(known);
+				else Destroy(known.gameObject);
+			if (layout != null) all.Add(layout);
+			Layouts = all.ToArray();
+		}
+
 		void Refresh()
 		{
 			var id = Business.State.InteriorId ?? "";
+			// Until a room from VRoom is there, the empty shop stands in for it.
+			if (!Rooms.IsHere(id)) id = "";
 			ShopLayout current = null;
 			foreach (var layout in Layouts)
 			{
@@ -346,6 +377,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				Layout = current;
 				Crowd.Use(current);
+				Rooms.Surround(current);
 			}
 			if (current != null && current.Tables != null) current.Tables.SetActive(Business.Location.Room > 0);
 			foreach (var place in Places)
@@ -400,8 +432,8 @@ namespace WebArtWork.CoffeeShop
 		void IBusinessListener.Failed(Activity activity, bool recorded)
 		{
 			// Who does not pay runs away with the order: the crowd shows it at the counter.
-			if (activity.Kind == ActivityIds.TillTheft) Crowd.Thief(ShopPlaces.Till + new Vector3(0.75f, 0f, 0f), activity);
-			else if (activity.Kind == ActivityIds.DessertTheft) Crowd.Thief(ShopPlaces.Display, activity);
+			if (activity.Kind == ActivityIds.TillTheft) Crowd.Thief(Plan.BesideTill, activity);
+			else if (activity.Kind == ActivityIds.DessertTheft) Crowd.Thief(Plan.Display, activity);
 			FailureHappened?.Invoke(activity, recorded);
 		}
 

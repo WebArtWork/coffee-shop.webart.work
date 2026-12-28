@@ -97,7 +97,7 @@ namespace WebArtWork.CoffeeShop
 		public string WhyNotWork(string roleId)
 		{
 			if (Catalog.Role(roleId) == null) return "Unknown role";
-			return State.Open ? null : "Open the shop first";
+			return WhatIsMissingFor(roleId) ?? (State.Open ? null : "Open the shop first");
 		}
 
 		public string StartShift(string roleId)

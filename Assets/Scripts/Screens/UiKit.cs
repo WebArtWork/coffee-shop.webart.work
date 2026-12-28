@@ -80,6 +80,26 @@ namespace WebArtWork.CoffeeShop
 			return button;
 		}
 
+		/// <summary>One line to type or paste in.</summary>
+		public InputField Input(Transform parent, string name, string hint, string text, float x, float y, float width, float height, int size, Action<string> onChange)
+		{
+			var box = Card(name, parent, x, y, width, height, Palette.Cream, 0.7f);
+			box.GetComponent<Image>().raycastTarget = true;
+			var field = box.gameObject.AddComponent<InputField>();
+			field.placeholder = Text(box, hint, 16, 0, width - 32, height, size, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			var typed = Text(box, "", 16, 0, width - 32, height, size, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+			typed.resizeTextForBestFit = false;
+			typed.fontSize = size;
+			typed.supportRichText = false;
+			field.textComponent = typed;
+			field.lineType = InputField.LineType.SingleLine;
+			field.characterLimit = 300;
+			field.text = text ?? "";
+			field.onValueChanged.AddListener(value => onChange(value));
+			box.gameObject.AddComponent<TypingGuard>().Field = field;
+			return field;
+		}
+
 		/// <summary>A longer language gets smaller letters, never text outside of its place.</summary>
 		static void Fit(Text label, int size)
 		{

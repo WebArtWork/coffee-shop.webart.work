@@ -1,3 +1,4 @@
+using ITKamianets.Engine.VRoom;
 using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
@@ -34,6 +35,23 @@ namespace WebArtWork.CoffeeShop
 		public GameObject[] Machines = new GameObject[0];
 		public GameObject Broken;
 
+		/// <summary>Where people stand and walk. The built interiors share one plan; a room from VRoom brings its own.</summary>
+		public ShopPlan Plan
+		{
+			get => _plan ??= StandardPlan.Shared;
+			set => _plan = value;
+		}
+		ShopPlan _plan;
+		/// <summary>The room when it comes from VRoom; null for the interiors of the scene.</summary>
+		[System.NonSerialized] public VRoomRoom VRoom;
+
+		/// <summary>The ceiling and the walls that only somebody inside sees. The built interiors share those of the scene.</summary>
+		public void ShowInside(GameObject shared, bool on)
+		{
+			if (VRoom != null) VRoom.Inside = on;
+			shared.SetActive(on && VRoom == null);
+		}
+
 		public void ShowMachine(int look, bool broken)
 		{
 			for (var i = 0; i < Machines.Length; i++)
@@ -50,7 +68,7 @@ namespace WebArtWork.CoffeeShop
 		}
 	}
 
-	/// <summary>The places people use. The same in every interior, so only the look changes.</summary>
+	/// <summary>The places people use in the interiors built with the game: the same in each, so only the look changes.</summary>
 	public static class ShopPlaces
 	{
 		public const float HalfWidth = 7f;

@@ -57,6 +57,7 @@ namespace WebArtWork.CoffeeShop
 		readonly Stack<PersonView> _pool = new Stack<PersonView>();
 		readonly List<PersonView> _all = new List<PersonView>();
 		ShopLayout _layout;
+		ShopPlan Plan => _layout != null ? _layout.Plan : StandardPlan.Shared;
 		bool[] _seatTaken = new bool[0];
 		int _number;
 		float _nextHandOver;
@@ -79,7 +80,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < state.Queue; i++)
 			{
 				var customer = new Customer { View = Take(i < state.Line.Count ? Knows?.Invoke(state.Line[i].Number) : null) };
-				customer.View.Place(ShopPlaces.QueueSpot(i), 90f);
+				customer.View.Place(Plan.Queue(i), Plan.QueueYaw(i));
 				_queue.Add(customer);
 			}
 			for (var i = 0; i < state.SeatsBusy; i++)
@@ -120,7 +121,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				face();
 				Greeted?.Invoke(regular, customer.View.transform.position);
-			}, ShopPlaces.DoorOutside, ShopPlaces.DoorInside, new Vector3(ShopPlaces.DoorInside.x, 0f, 0.2f), ShopPlaces.QueueSpot(spot));
+			}, Plan.ToQueue(spot));
 		}
 
 		public void TurnAway()
@@ -132,8 +133,8 @@ namespace WebArtWork.CoffeeShop
 			view.Walk(() =>
 			{
 				TurnedAway?.Invoke(view.transform.position);
-				view.Walk(() => Return(view), ShopPlaces.DoorOutside, end);
-			}, ShopPlaces.DoorOutside, ShopPlaces.DoorInside);
+				view.Walk(() => Return(view), Plan.LookIn()[0], end);
+			}, Plan.LookIn());
 		}
 
 		public void Serve(Sale sale)
@@ -146,8 +147,8 @@ namespace WebArtWork.CoffeeShop
 				return;
 			}
 			// More sales than people on screen: the money still shows at the till.
-			if (sale.Unpaid) RanOff?.Invoke(sale, ShopPlaces.Till);
-			else OrderHanded?.Invoke(sale, ShopPlaces.Till);
+			if (sale.Unpaid) RanOff?.Invoke(sale, Plan.Till);
+			else OrderHanded?.Invoke(sale, Plan.Till);
 		}
 
 		/// <summary>The first guest who still waits is the player's: the team serves the others.</summary>
@@ -191,8 +192,7 @@ namespace WebArtWork.CoffeeShop
 			if (customer == null || !_queue.Remove(customer)) return;
 			var view = customer.View;
 			GaveUp?.Invoke(view.transform.position);
-			if (view.transform.position.z < -4f) view.Walk(() => Return(view), StreetEnd());
-			else view.Walk(() => Return(view), new Vector3(view.transform.position.x, 0f, ShopPlaces.AisleZ), new Vector3(ShopPlaces.DoorLeaving.x, 0f, ShopPlaces.AisleZ), ShopPlaces.DoorLeaving, ShopPlaces.DoorOutside, StreetEnd());
+			Leave(view, Plan.Leave(view.transform.position));
 			MoveUp();
 		}
 
@@ -210,14 +210,14 @@ namespace WebArtWork.CoffeeShop
 			{
 				Stolen?.Invoke(what, place);
 				view.Speed = RunSpeed;
-				Leave(view, place, new Vector3(place.x, 0f, ShopPlaces.AisleZ));
-			}, ShopPlaces.DoorOutside, ShopPlaces.DoorInside, new Vector3(ShopPlaces.DoorInside.x, 0f, ShopPlaces.AisleZ), new Vector3(place.x, 0f, ShopPlaces.AisleZ), place);
+				Leave(view, Plan.Leave(place));
+			}, Plan.Enter(place));
 		}
 
 		/// <summary>A supplier comes in with a box, leaves it at the stock shelf and goes.</summary>
 		public void Deliver(Delivery delivery)
 		{
-			var way = ShopPlaces.ToStock;
+			var way = Plan.ToStock();
 			var end = way[way.Length - 1];
 			// One supplier on the screen is enough: the goods of the others are there already.
 			if (People >= MostPeople || _box != null)
@@ -240,8 +240,8 @@ namespace WebArtWork.CoffeeShop
 				view.Carrying = false;
 				DropBox();
 				Brought?.Invoke(delivery, end);
-				view.Walk(() => Return(view), way[2], way[1], new Vector3(ShopPlaces.DoorLeaving.x, 0f, ShopPlaces.AisleZ), ShopPlaces.DoorLeaving, ShopPlaces.DoorOutside, StreetEnd());
-			}, ShopPlaces.DoorOutside, ShopPlaces.DoorInside, way[0], way[1], way[2], way[3]);
+				Leave(view, Plan.LeaveStock());
+			}, way);
 		}
 
 		void DropBox()
@@ -259,7 +259,7 @@ namespace WebArtWork.CoffeeShop
 				if (_queue[i].Served) continue;
 				var view = _queue[i].View;
 				_queue.RemoveAt(i);
-				view.Walk(() => Return(view), ShopPlaces.DoorLeaving, ShopPlaces.DoorOutside, StreetEnd());
+				Leave(view, Plan.Leave(view.transform.position));
 			}
 			foreach (var customer in _inside) customer.LeaveAt = Mathf.Min(customer.LeaveAt, Time.time + 1f + _inside.Count * 0.15f);
 		}
@@ -275,8 +275,7 @@ namespace WebArtWork.CoffeeShop
 				var seat = _layout.Seats[customer.Seat];
 				_seatTaken[customer.Seat] = false;
 				customer.View.Cup.SetActive(false);
-				var side = Approach(seat);
-				Leave(customer.View, side, new Vector3(side.x, 0f, ShopPlaces.AisleZ));
+				Leave(customer.View, Plan.LeaveSeat(seat));
 			}
 		}
 
@@ -299,8 +298,6 @@ namespace WebArtWork.CoffeeShop
 			}
 			else OrderHanded?.Invoke(first.Sale, first.View.transform.position);
 
-			var away = ShopPlaces.Till + new Vector3(0.75f, 0f, -0.45f);
-			var aisle = new Vector3(ShopPlaces.Till.x + 0.75f, 0f, ShopPlaces.AisleZ);
 			var seat = first.Sale.StaysInside ? FreeSeat() : -1;
 			if (seat >= 0)
 			{
@@ -308,16 +305,15 @@ namespace WebArtWork.CoffeeShop
 				first.LeaveAt = float.MaxValue;
 				_inside.Add(first);
 				var place = _layout.Seats[seat];
-				var side = Approach(place);
 				first.View.Walk(() =>
 				{
 					first.View.Sit(place);
 					first.LeaveAt = Time.time + 26f + _number % 5 * 3f;
-				}, away, aisle, new Vector3(side.x, 0f, ShopPlaces.AisleZ), side);
+				}, Plan.ToSeat(place));
 			}
 			else
 			{
-				Leave(first.View, away, aisle);
+				Leave(first.View, Plan.LeaveTill());
 			}
 
 			MoveUp();
@@ -329,24 +325,20 @@ namespace WebArtWork.CoffeeShop
 			{
 				var customer = _queue[i];
 				// People still on their way in find their place when they get there.
-				if (customer.View.transform.position.z < -4f) customer.View.Walk(FaceTill(customer), ShopPlaces.DoorOutside, ShopPlaces.DoorInside, new Vector3(ShopPlaces.DoorInside.x, 0f, 0.2f), ShopPlaces.QueueSpot(i));
-				else customer.View.Walk(FaceTill(customer), ShopPlaces.QueueSpot(i));
+				if (Plan.Outside(customer.View.transform.position)) customer.View.Walk(FaceTill(customer), Plan.ToQueue(i));
+				else customer.View.Walk(FaceTill(customer), Plan.MoveUp(customer.View.transform.position, i));
 			}
 		}
 
-		static Action FaceTill(Customer customer) => () => customer.View.Face(customer.View.transform.position.x > ShopPlaces.Till.x - 0.1f ? 0f : 90f);
+		Action FaceTill(Customer customer) => () => customer.View.Face(Plan.QueueYaw(Mathf.Max(0, _queue.IndexOf(customer))));
 
-		void Leave(PersonView view, Vector3 first, Vector3 second)
+		void Leave(PersonView view, Vector3[] way)
 		{
-			view.Walk(() => Return(view), first, second, new Vector3(ShopPlaces.DoorLeaving.x, 0f, ShopPlaces.AisleZ), ShopPlaces.DoorLeaving, ShopPlaces.DoorOutside, StreetEnd());
-		}
-
-		/// <summary>The free spot behind a chair, on the side away from its table.</summary>
-		static Vector3 Approach(Transform seat)
-		{
-			var spot = seat.position - seat.forward * 0.5f;
-			spot.y = 0f;
-			return spot;
+			// Who has not come in yet simply goes on along the street.
+			if (Plan.Outside(view.transform.position)) way = Array.Empty<Vector3>();
+			Array.Resize(ref way, way.Length + 1);
+			way[way.Length - 1] = StreetEnd();
+			view.Walk(() => Return(view), way);
 		}
 
 		int FreeSeat()
@@ -362,7 +354,7 @@ namespace WebArtWork.CoffeeShop
 			return -1;
 		}
 
-		Vector3 StreetEnd() => _number % 2 == 0 ? ShopPlaces.StreetLeft : ShopPlaces.StreetRight;
+		Vector3 StreetEnd() => _number % 2 == 0 ? Plan.StreetLeft : Plan.StreetRight;
 
 		PersonView Take(Regular regular = null)
 		{

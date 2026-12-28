@@ -32,7 +32,8 @@ namespace WebArtWork.CoffeeShop
 		readonly GoalsPanel _goals;
 		readonly PlacePanel _place;
 		readonly EquipmentPanel _equipment;
-		/// <summary>The open tab of the interior: interior, place, equipment.</summary>
+		readonly RoomPanel _rooms;
+		/// <summary>The open tab of the interior: interior, VRoom, place, equipment.</summary>
 		int _interior;
 		bool _activities;
 
@@ -52,6 +53,7 @@ namespace WebArtWork.CoffeeShop
 			_goals = new GoalsPanel(kit, game);
 			_place = new PlacePanel(kit, game);
 			_equipment = new EquipmentPanel(kit, game);
+			_rooms = new RoomPanel(kit, game);
 		}
 
 		/// <summary>What the software place shows the next time it is drawn.</summary>
@@ -259,7 +261,7 @@ namespace WebArtWork.CoffeeShop
 			return () => { foreach (var action in live) action(); };
 		}
 
-		static void Offer(Button button, string problem, int price)
+		public static void Offer(Button button, string problem, int price)
 		{
 			// The price stays readable when there is not enough money; other reasons say what to do.
 			var text = problem == null || problem == "Not enough money" ? UiKit.Money(price) : problem == "Buy the till system first" ? "Till first" : problem == "Choose an interior first" ? "Interior first" : problem;
@@ -270,8 +272,8 @@ namespace WebArtWork.CoffeeShop
 
 		Action Interior(RectTransform panel, Action rebuild)
 		{
-			Title(panel, "Interior", _interior == 1 ? "The place decides who walks past, and how many." : _interior == 2 ? _equipment.About() : "What you bought stays yours: change it whenever you like.");
-			var names = new[] { "Interior", "Place", "Equipment" };
+			Title(panel, "Interior", _interior == 1 ? "Your own room: make it in VRoom, open it here." : _interior == 2 ? "The place decides who walks past, and how many." : _interior == 3 ? _equipment.About() : "What you bought stays yours: change it whenever you like.");
+			var names = new[] { "Interior", "VRoom", "Place", "Equipment" };
 			var part = (Inner - 8f * (names.Length - 1)) / names.Length;
 			for (var i = 0; i < names.Length; i++)
 			{
@@ -282,8 +284,9 @@ namespace WebArtWork.CoffeeShop
 					rebuild();
 				}, 24).name = "Tab " + names[i].ToLowerInvariant();
 			}
-			if (_interior == 1) return _place.Fill(panel, Left, 162, Inner, rebuild);
-			if (_interior == 2) return _equipment.Fill(panel, Left, 162, Inner, rebuild);
+			if (_interior == 1) return _rooms.Fill(panel, Left, 162, Inner);
+			if (_interior == 2) return _place.Fill(panel, Left, 162, Inner, rebuild);
+			if (_interior == 3) return _equipment.Fill(panel, Left, 162, Inner, rebuild);
 			var live = new List<Action>();
 			for (var i = 0; i < Catalog.Interiors.Count; i++)
 			{

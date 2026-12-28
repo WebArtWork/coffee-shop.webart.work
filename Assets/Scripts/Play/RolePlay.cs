@@ -87,6 +87,7 @@ namespace WebArtWork.CoffeeShop
 			if (Job is GuestJob guests) guests.GuestIsHere = () => Game.Crowd.HeldIsHere;
 			Job.StepDone += OnStepDone;
 			Job.Finished += OnFinished;
+			Arrange(layout.Plan);
 			_spots.Clear();
 			_spots.AddRange(layout.Spots);
 			_spots.AddRange(Stains);
@@ -96,10 +97,10 @@ namespace WebArtWork.CoffeeShop
 			_overheadNear = Lens.nearClipPlane;
 			Overhead.enabled = false;
 			Lens.nearClipPlane = 0.05f;
-			Room.SetActive(true);
+			layout.ShowInside(Room, true);
 			Hands.SetActive(true);
 			Motor.gameObject.SetActive(true);
-			var start = ShopPlaces.Start(roleId);
+			var start = layout.Plan.Start(roleId);
 			Motor.Teleport(start, 180f);
 			View.Target = Motor;
 			View.enabled = true;
@@ -108,14 +109,34 @@ namespace WebArtWork.CoffeeShop
 			if (Mentor.Here && !Game.Business.WasShown(roleId))
 			{
 				// Out of the way of the colleague, who works at the counter first.
-				if (start.z > 3f && start.x > -1f) Motor.Teleport(roleId == RoleIds.PastryCook ? new Vector3(start.x, 0f, 3.25f) : new Vector3(start.x - 0.55f, 0f, 4.1f), 180f);
-				else if (roleId == RoleIds.Cleaner) Motor.Teleport(new Vector3(-2.4f, 0f, 2.6f), 0f);
+				Motor.Teleport(layout.Plan.Aside(roleId, start), 180f);
 				LookAt(Mentor.Place + Vector3.up * 1.3f);
 			}
+			else if (layout.VRoom != null && NextSpot() is WorkSpot first) LookAt(first.transform.position);
 			else View.SetLook(180f, 12f);
 			Paused = false;
 			Started?.Invoke();
 			Show();
+		}
+
+		/// <summary>Where the places on the floor are in the scene, for the interiors built with it.</summary>
+		SpotPlace[] _guestPlaces, _stainPlaces;
+
+		void Arrange(ShopPlan plan)
+		{
+			_guestPlaces ??= Array.ConvertAll(Guests, spot => new SpotPlace(spot.transform.position, spot.Stand));
+			_stainPlaces ??= Array.ConvertAll(Stains, spot => new SpotPlace(spot.transform.position, spot.Stand));
+			Move(Guests, plan.Guests ?? _guestPlaces);
+			Move(Stains, plan.Stains ?? _stainPlaces);
+		}
+
+		static void Move(WorkSpot[] spots, SpotPlace[] places)
+		{
+			for (var i = 0; i < spots.Length; i++)
+			{
+				spots[i].transform.position = places[i].At;
+				spots[i].Stand = places[i].Stand;
+			}
 		}
 
 		public void End()
@@ -134,7 +155,7 @@ namespace WebArtWork.CoffeeShop
 
 			View.enabled = false;
 			Motor.gameObject.SetActive(false);
-			Room.SetActive(false);
+			Game.Layout.ShowInside(Room, false);
 			Hands.SetActive(false);
 			foreach (var stain in Stains) stain.gameObject.SetActive(false);
 			if (_visitor != null) _visitor.gameObject.SetActive(false);
@@ -174,7 +195,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Puts the player in front of a place, looking at it.</summary>
 		public void GoTo(WorkSpot spot, bool photo = false)
 		{
-			Motor.Teleport(photo ? Mentor.PhotoStand(spot) : spot.Stand, 0f);
+			Motor.Teleport(photo ? Game.Layout.Plan.PhotoStand(spot) : spot.Stand, 0f);
 			LookAt(spot.transform.position);
 		}
 

@@ -30,19 +30,21 @@ namespace WebArtWork.CoffeeShop
 		bool _open;
 		bool _cleanerIdle;
 
-		static readonly Vector3[] CleanerStops =
-		{
-			new Vector3(-0.6f, 0f, ShopPlaces.AisleZ), new Vector3(1.85f, 0f, ShopPlaces.AisleZ), new Vector3(1.85f, 0f, -2.3f),
-			new Vector3(1.85f, 0f, ShopPlaces.AisleZ), new Vector3(4.35f, 0f, ShopPlaces.AisleZ), new Vector3(4.35f, 0f, -2.3f),
-			new Vector3(4.35f, 0f, ShopPlaces.AisleZ), new Vector3(-3.2f, 0f, ShopPlaces.AisleZ), new Vector3(-3.2f, 0f, -3.4f),
-			new Vector3(-3.2f, 0f, ShopPlaces.AisleZ),
-		};
+		ShopPlan _plan = StandardPlan.Shared;
 
 		public void Refresh(Business business, ShopLayout layout)
 		{
 			_tags.Clear();
 			_seen.Clear();
 			_open = business.State.Open;
+			var plan = layout != null ? layout.Plan : StandardPlan.Shared;
+			if (plan != _plan)
+			{
+				// Another room: the cleaner starts there, not in the middle of a wall.
+				_plan = plan;
+				_cleanerStop = 0;
+				if (_cleaner != null) _cleaner.Place(plan.CleanerStops[0], 180f);
+			}
 
 			var next = new Dictionary<string, int>();
 			foreach (var employee in business.State.Team)
@@ -70,9 +72,9 @@ namespace WebArtWork.CoffeeShop
 				var owner = Person("owner", 2, Palette.Terracotta);
 				var noCashier = business.Here(RoleIds.Cashier) == 0;
 				var noBarista = business.Here(RoleIds.Barista) == 0;
-				if (noCashier) Stand(owner, ShopPlaces.Cashiers[0], 180f, true);
-				else if (noBarista) Stand(owner, ShopPlaces.Baristas[0], 180f, true);
-				else Stand(owner, ShopPlaces.OwnerFree, 60f, false);
+				if (noCashier) Stand(owner, plan.Cashiers[0], true);
+				else if (noBarista) Stand(owner, plan.Baristas[0], true);
+				else Stand(owner, plan.OwnerFree, false);
 				_tags.Add(new Tag(owner.transform, Say.It("You")));
 			}
 
@@ -84,6 +86,7 @@ namespace WebArtWork.CoffeeShop
 				_people.Remove(pair.Key);
 			}
 
+			if (layout == null) return;
 			var desks = new[] { RoleIds.Accountant, RoleIds.Marketing, RoleIds.Purchasing };
 			for (var i = 0; i < layout.Desks.Length; i++) layout.Desks[i].SetActive(business.Count(desks[i]) > 0 || business.ShiftRole == desks[i]);
 		}
@@ -105,39 +108,39 @@ namespace WebArtWork.CoffeeShop
 		{
 			switch (role)
 			{
-				case RoleIds.Barista: Stand(view, ShopPlaces.Baristas[index % ShopPlaces.Baristas.Length], 180f, true); break;
-				case RoleIds.Cashier: Stand(view, ShopPlaces.Cashiers[index % ShopPlaces.Cashiers.Length], 180f, true); break;
-				case RoleIds.PastryCook: Stand(view, ShopPlaces.PastryCook, 180f, true); break;
-				case RoleIds.Manager: Stand(view, ShopPlaces.Manager, 235f, false); break;
-				case RoleIds.Accountant: Stand(view, ShopPlaces.Desks[0], 180f, true); break;
-				case RoleIds.Marketing: Stand(view, ShopPlaces.Desks[1], 180f, true); break;
-				case RoleIds.Purchasing: Stand(view, ShopPlaces.Desks[2], 180f, true); break;
+				case RoleIds.Barista: Stand(view, _plan.Baristas[index % _plan.Baristas.Length], true); break;
+				case RoleIds.Cashier: Stand(view, _plan.Cashiers[index % _plan.Cashiers.Length], true); break;
+				case RoleIds.PastryCook: Stand(view, _plan.PastryCook, true); break;
+				case RoleIds.Manager: Stand(view, _plan.Manager, false); break;
+				case RoleIds.Accountant: Stand(view, _plan.Desks[0], true); break;
+				case RoleIds.Marketing: Stand(view, _plan.Desks[1], true); break;
+				case RoleIds.Purchasing: Stand(view, _plan.Desks[2], true); break;
 				case RoleIds.Cleaner:
 					if (_cleaner == view) break;
 					_cleaner = view;
 					view.Speed = 1.1f;
-					view.Place(CleanerStops[0], 180f);
+					view.Place(_plan.CleanerStops[0], 180f);
 					break;
 			}
 		}
 
-		void Stand(PersonView view, Vector3 place, float yaw, bool works)
+		void Stand(PersonView view, Stand stand, bool works)
 		{
-			view.Place(place, yaw);
+			view.Place(stand.At, stand.Yaw);
 			view.Working = works && _open;
 		}
 
 		void Update()
 		{
 			if (_cleaner == null || _cleanerIdle || !_cleaner.gameObject.activeSelf || !_open || _cleaner.Moving || Time.time < _cleanerNext) return;
-			_cleanerStop = (_cleanerStop + 1) % CleanerStops.Length;
+			_cleanerStop = (_cleanerStop + 1) % _plan.CleanerStops.Length;
 			_cleaner.Working = false;
 			var cleaner = _cleaner;
 			cleaner.Walk(() =>
 			{
 				cleaner.Working = true;
 				_cleanerNext = Time.time + 2.5f;
-			}, CleanerStops[_cleanerStop]);
+			}, _plan.Clean(cleaner.transform.position, _cleanerStop));
 		}
 	}
 }

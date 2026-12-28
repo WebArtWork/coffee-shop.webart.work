@@ -193,6 +193,8 @@ namespace WebArtWork.CoffeeShop
 
 		public string InteriorId;
 		public List<string> OwnedInteriors = new List<string>();
+		/// <summary>Interiors from VRoom: what the rules need to know, so that time away needs no network.</summary>
+		public List<RoomInterior> Rooms = new List<RoomInterior>();
 		public List<string> Software = new List<string>();
 		public List<Employee> Team = new List<Employee>();
 		/// <summary>The last price for the whole menu. A save from before the menu has only this.</summary>
