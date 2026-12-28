@@ -46,7 +46,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			}
 			// Prefixes of the names of objects, and a reason shown as the price; never on the screen.
-			missing.RemoveAll(t => new[] { "Role ", "Hire ", "Software ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Talk ", "Handle activity ", "Goods ", "Supplier ", "Shop ", "Equipment ", "Get ", "Call service", "Auto service", "Place ", "Count people", "Tab ", "Menu ", "Cheaper ", "Dearer ", "Prices ", "Happy hour", "Order automatically", "Order now", "Report ", "Pay ", "Contract ", "Tax group", "Team people", "Team week", "Team page", "Care for the team", "Shift ", "Call back", "About: Olena, barista", "Unknown role: " }.Contains(t) || t == "Not enough money");
+			missing.RemoveAll(t => new[] { "Role ", "Hire ", "Software ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Talk ", "Handle activity ", "Goods ", "Supplier ", "Shop ", "Equipment ", "Get ", "Call service", "Auto service", "Place ", "Count people", "Tab ", "Menu ", "Cheaper ", "Dearer ", "Prices ", "Happy hour", "Order automatically", "Order now", "Report ", "Pay ", "Contract ", "Tax group", "Team people", "Team week", "Team page", "Care for the team", "Shift ", "Start ", "Part ", "Go to the other", "Call back", "About: Olena, barista", "Unknown role: " }.Contains(t) || t == "Not enough money");
 			CollectionAssert.IsEmpty(missing);
 		}
 

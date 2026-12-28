@@ -154,25 +154,6 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Two shops together.</summary>
 		public Ledger With(Ledger other) => Since(new Ledger().Since(other));
 
-		/// <summary>A finished day keeps two digits: seventeen of them only fill the save.</summary>
-		public void Round()
-		{
-			Sales = Math.Round(Sales, 2);
-			Ingredients = Math.Round(Ingredients, 2);
-			Waste = Math.Round(Waste, 2);
-			Wages = Math.Round(Wages, 2);
-			Rent = Math.Round(Rent, 2);
-			Software = Math.Round(Software, 2);
-			Taxes = Math.Round(Taxes, 2);
-			SocialTax = Math.Round(SocialTax, 2);
-			Utilities = Math.Round(Utilities, 2);
-			Fines = Math.Round(Fines, 2);
-			Equipment = Math.Round(Equipment, 2);
-			CardSales = Math.Round(CardSales, 2);
-			CardFees = Math.Round(CardFees, 2);
-			Losses = Math.Round(Losses, 2);
-		}
-
 		public Ledger Copy() => (Ledger)MemberwiseClone();
 
 		/// <summary>What was added since <paramref name="before"/>.</summary>

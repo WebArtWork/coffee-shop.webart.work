@@ -777,8 +777,6 @@ namespace WebArtWork.CoffeeShop
 			day.Round();
 			listener?.DayEnded(day);
 
-			day.Round();
-
 			// Goods are money too: a big delivery alone never closes the shop.
 			if (Worth + (s.Loan?.Left ?? 0) < Overdraft && day.Profit < 0 && ProfitOfTheWeek < 0)
 			{
