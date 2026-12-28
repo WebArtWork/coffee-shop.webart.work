@@ -91,7 +91,8 @@ namespace WebArtWork.CoffeeShop
 			}
 			Book(ref s.Today.Sales, ref s.Total.Sales, amount);
 			s.Today.Count(TickOfDay / HourTicks, amount);
-			foreach (var line in receipt.Lines) s.Today.CountItem(line.Id);
+			s.Today.CountItem(order.Drink.Id);
+			if (order.Dessert) s.Today.CountItem(DessertLine);
 		}
 
 		Receipt LastReceipt => State.Receipts.Find(State.Receipts.LastNumber);
@@ -144,7 +145,7 @@ namespace WebArtWork.CoffeeShop
 			void Add(Ledger day)
 			{
 				if (day.Sold == null) return;
-				foreach (var item in day.Sold) sold[item.Key] = (sold.TryGetValue(item.Key, out var count) ? count : 0) + item.Value;
+				foreach (var item in day.Sold) sold[item.Id] = (sold.TryGetValue(item.Id, out var count) ? count : 0) + item.Count;
 			}
 			foreach (var day in State.Days) Add(day);
 			Add(State.Today);

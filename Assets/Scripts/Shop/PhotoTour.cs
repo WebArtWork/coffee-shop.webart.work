@@ -313,8 +313,8 @@ namespace WebArtWork.CoffeeShop
 			var business = _game.Business;
 			business.State.Cash = 400000;
 			_game.BuySoftware(SoftwareIds.Pos);
-			_game.BuySoftware(SoftwareIds.Shifts);
 			_game.UseInterior(InteriorIds.Loft);
+			_game.BuySoftware(SoftwareIds.Shifts);
 			_game.OpenShop();
 			foreach (var role in Catalog.Roles) Take(role.Id);
 			business.Advance(Business.DayTicks * 30 + 150);

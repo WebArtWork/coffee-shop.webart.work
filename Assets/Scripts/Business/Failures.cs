@@ -157,6 +157,7 @@ namespace WebArtWork.CoffeeShop
 				if (Chance.Of(number, 105) < _abuseChance) Fail(ActivityIds.CardAbuse, order.Drink.Price, 1, null, listener, LastReceipt);
 				Praise(waiter, listener);
 			}
+			_spareWaiter = waiter;
 		}
 
 		void GiveBack(Order order, long number, IBusinessListener listener)
