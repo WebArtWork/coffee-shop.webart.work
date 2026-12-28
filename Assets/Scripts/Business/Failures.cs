@@ -19,6 +19,8 @@ namespace WebArtWork.CoffeeShop
 		public const string Delivery = "delivery", StockCount = "stock-count", WrittenOff = "written-off", RanOut = "ran-out";
 		// The team. Overtime and a resignation are negative.
 		public const string ShiftWorked = "shift-worked", Overtime = "overtime", Sick = "sick", Resigned = "resigned", WagesPaid = "wages-paid";
+		// Bills. The last two are negative.
+		public const string BillPaid = "bill-paid", TaxPaid = "tax-paid", ReportFiled = "report-filed", LatePayment = "late-payment", Fine = "fine";
 		// The till. The last one is negative when money is missing: it is the sum of what other failures took, so it is not one itself.
 		public const string ShiftOpened = "shift-opened", ShiftClosed = "shift-closed", CashDifference = "cash-difference";
 	}
@@ -212,7 +214,7 @@ namespace WebArtWork.CoffeeShop
 				case ActivityIds.TillTheft:
 					// Only cash can be taken: a part of what lies in the drawer.
 					var stolen = Math.Floor(s.Drawer.Money * (0.15 + 0.3 * size));
-					if (roll < chance * (asleep ? 4 : 1) && stolen >= 50) FailAsleep(id, stolen, 1, listener);
+					if (roll < chance * (asleep ? 4 : 1) * (HasSoftware(SoftwareIds.Accounting) ? 0.5 : 1) && stolen >= 50) FailAsleep(id, stolen, 1, listener);
 					break;
 				case ActivityIds.DessertTheft:
 					// What is counted every evening is taken less often.
@@ -241,7 +243,7 @@ namespace WebArtWork.CoffeeShop
 					if (roll < chance) Fail(id, cups * 35, cups, null, listener);
 					break;
 				case ActivityIds.Late:
-					var here = s.Team.FindAll(e => e.Here);
+					var here = s.Team.FindAll(e => e.Here && e.Contract != Contract.Outsourced);
 					if (here.Count == 0) break;
 					var late = here[(int)(size * here.Count)];
 					if (roll < chance * here.Count * CareOf(late) * (HasSoftware(SoftwareIds.Shifts) ? 0.7 : 1)) Record(Failure.Of(id), Math.Round(late.DayWage * 0.15), 1, late.Id, late.Name, late.RoleId, listener);
@@ -289,7 +291,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			RecordNormal(SoftwareIds.Pos, ActivityIds.DaySales, day.Sales, (int)day.Served);
 			RecordNormal(SoftwareIds.Stock, ActivityIds.DaySupplies, -day.Ingredients, 0);
-			RecordNormal(SoftwareIds.Accounting, ActivityIds.DayTaxes, -day.Taxes, 0);
+			RecordNormal(SoftwareIds.Accounting, ActivityIds.DayTaxes, -day.Taxes - day.SocialTax, 0);
 			if (PeopleHere > 0) RecordNormal(SoftwareIds.Shifts, ActivityIds.DayWages, -day.Wages, PeopleHere);
 		}
 
@@ -343,7 +345,8 @@ namespace WebArtWork.CoffeeShop
 					var failure = Failure.Of(activity.Kind);
 					if (Chance.Of(activity.Id, 181) >= failure.Luck) return true;
 					returned = Math.Round(-activity.Money * failure.Part);
-					Pay(ref State.Today.Losses, ref State.Total.Losses, -returned);
+					Book(ref State.Today.Losses, ref State.Total.Losses, -returned);
+					State.Cash += returned;
 					State.Journal.Add(new Activity { Tick = State.Tick, App = activity.App, Kind = ActivityIds.Returned, Money = returned, About = activity.Id });
 					return true;
 				default: return false;

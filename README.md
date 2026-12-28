@@ -31,7 +31,7 @@ A new player is not alone. The person you hired for the role (or a trainer) show
 | Manager | Listen to a guest or a colleague, answer, fix the problem | Rating |
 | Pastry cook | Follow the recipe, mix, bake, fill the display | Fresh desserts, more dessert sales |
 | Purchasing manager | Count the real stock, choose the best offer | A real order of what is missing, cheaper, and less waste for a while |
-| Accountant | Take the papers, sort them, work out the profit | Fewer fines for a while |
+| Accountant | Take the papers, sort them, work out the profit | The next bill is paid, fewer fines for a while |
 | Marketing specialist | Photograph the shop, write and publish a post | More guests for a while |
 | Cleaner | Choose a safe product, mop, wipe a table | A cleaner shop |
 
@@ -75,6 +75,22 @@ People work in shifts: baristas and cashiers in the morning or in the evening, t
 Everybody has a mood. Days off, fair pay, a manager and a talk make it better; long weeks and guests who leave make it worse. Unhappy people make more mistakes, look tired, and in the end leave with two weeks of notice. People grow with every day at work, and then ask for more money. Sometimes somebody is ill.
 
 The plan is made by itself every Monday, a colleague steps in for the ill, raises are given and who leaves is replaced. In `Team`, then `Week`, you can do all of that yourself.
+
+## Taxes and bills
+
+The owner is a sole trader. All rates are those of Ukraine in 2026, in one file: `Assets/Scripts/Business/Taxes2026.cs`. The law changes every January.
+
+| What | How much |
+| --- | --- |
+| Group 2, up to 7,211,598 hryvnia a year and 10 people | 4,496.44 a month: single tax, military levy, social contribution ([source](https://news.dtkt.ua/simple/individual-single-tax/115165-jedinii-podatok-u-2026-roci-vibir-grupi-umovi-limiti-podatki-ta-zvitnist)) |
+| Group 3, up to 10,091,049 a year | 5% and 1% of all sales, and the social contribution ([source](https://news.dtkt.ua/simple/individual-single-tax/106545-jedinii-podatok-u-2026-roci-vibir-grupi-umovi-limiti-podatki-ta-zvitnist)) |
+| Wages | 22% more for the social contribution |
+| A tax that is late | 20%, and 0.1% a day ([source](https://fakty.com.ua/ua/ukraine/ekonomika/20260721-podatky-dlya-fop-2026-komu-ta-skilky-platyty/amp/)) |
+| A report that is late | 340 hryvnia ([source](https://cv.tax.gov.ua/data/material/000/899/1039649/Buklet_shtraf_FOP.pdf)) |
+
+Rent, electricity, programs and taxes of a month are paid in the next one, by themselves when there is money. So a shop can earn well and still be short of cash. `Reports`, then `Bills` shows the next 30 days and the lowest point. Rent that is not paid for 30 days closes the shop.
+
+A manager, pastry cook, purchasing manager, accountant, marketing specialist or cleaner can work full time, half time, or for a company from outside. The price of electricity, of work from outside and of a sale without a receipt for the tax office are game numbers.
 
 ## How long things take
 

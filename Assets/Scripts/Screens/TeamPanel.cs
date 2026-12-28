@@ -83,6 +83,7 @@ namespace WebArtWork.CoffeeShop
 					live.Add(Hired(panel, employee, x, y, width));
 					y += 66f;
 				}
+				if (Business.CanChangeContract(_role)) y = Contracts(panel, hired[0], x, y, width);
 				y += 4f;
 			}
 
@@ -110,11 +111,27 @@ namespace WebArtWork.CoffeeShop
 			};
 		}
 
+		static readonly string[] ContractNames = { "Full time", "Half time", "From outside" };
+		static readonly string[] ContractTexts = { "Five days a week, the whole wage and social tax.", "Half the wage and social tax for more than half of the work.", "A company does it: every day, a small price, no social tax, but less effect." };
+
+		/// <summary>How somebody works who does not have to stand at the counter.</summary>
+		float Contracts(RectTransform panel, Employee person, float x, float y, float width)
+		{
+			var third = (width - 12f) / 3f;
+			for (var i = 0; i < ContractNames.Length; i++)
+			{
+				var contract = (Contract)i;
+				_kit.Button(panel, ContractNames[i], x + i * (third + 6f), y, third, 40, person.Contract == contract ? UiKit.Look.Primary : UiKit.Look.Quiet, () => _game.SetContract(person.Id, contract), 19).name = "Contract " + i;
+			}
+			_kit.Text(panel, ContractTexts[(int)person.Contract], x, y + 42, width, 44, 17, Palette.Muted, TextAnchor.UpperLeft);
+			return y + 86f;
+		}
+
 		RectTransform Card(RectTransform panel, Employee person, float x, float y, float width, float height)
 		{
 			var card = _kit.Card("Person", panel, x, y, width, height, Palette.Oat, 0.6f);
 			_kit.Text(card, person.Name, 14, height / 2 - 27, 128, 28, 22, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(card, Say.It("{0} a day", UiKit.Money(person.DayWage)), 14, height / 2, 128, 26, 18, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			_kit.Text(card, Say.It("{0} a day", UiKit.Money(Business.PriceOf(person))), 14, height / 2, 128, 26, 18, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 			_kit.Text(card, Say.It("Skill {0}%", Math.Round(person.Skill * 100)), 144, height / 2 - 27, 118, 28, 19, person.Skill >= 1.05 ? Palette.Good : person.Skill < 0.9 ? Palette.Danger : Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			return card;
 		}
@@ -133,7 +150,7 @@ namespace WebArtWork.CoffeeShop
 			_kit.Button(card, "Let go", width - 86, 9, 80, 42, UiKit.Look.Quiet, () => _game.LetGo(person.Id), 19);
 			return () =>
 			{
-				UiBuilder.SetText(mood, Say.It("Mood {0}%", Math.Round(person.Mood * 100)));
+				UiBuilder.SetText(mood, person.Contract == Contract.Outsourced ? "" : Say.It("Mood {0}%", Math.Round(person.Mood * 100)));
 				mood.color = person.Mood >= Business.GoodMood ? Palette.Good : Business.LooksTired(person) ? Palette.Danger : Palette.Ink;
 				var (text, bad) = About(person);
 				UiBuilder.SetText(state, text);
@@ -156,6 +173,7 @@ namespace WebArtWork.CoffeeShop
 			if (person.StartDay > business.Day) return (Say.It("Starts on day {0}", person.StartDay), false);
 			if (person.SickUntil >= business.Day) return (Say.It("Ill until day {0}", person.SickUntil), true);
 			if (Business.WantsRaise(person)) return (Say.It("Wants {0} a day", UiKit.Money(Business.FairWage(person))), true);
+			if (person.Contract == Contract.Outsourced) return (Say.It("Works from outside"), false);
 			if (!business.IsHere(person)) return (Say.It("Has time off"), false);
 			var score = business.State.Reviews.ScoreOf(person.Id);
 			return score.Count == 0 ? (Say.It("At work"), false) : (Say.It("Reviews: +{0} -{1}", score.Good, score.Bad), score.Bad > score.Good);

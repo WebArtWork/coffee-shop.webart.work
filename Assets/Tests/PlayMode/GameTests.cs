@@ -530,6 +530,45 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[UnityTest]
+		public IEnumerator Bills_AndContractsCanBeChosen()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			var business = _game.Business;
+			business.State.Cash = 1_000_000;
+			foreach (var role in new[] { RoleIds.Barista, RoleIds.Accountant })
+			{
+				var candidate = business.Candidates(role)[0];
+				candidate.StartDay = business.Day;
+				_game.Hire(candidate);
+			}
+			business.Advance(Business.DayTicks * 30 + 60);
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Reports);
+			yield return null;
+			AssertUkrainian("Money");
+			yield return Press("Report bills");
+			AssertUkrainian("Bills");
+			var bills = business.State.Bills.Count;
+			Assert.Greater(bills, 3);
+			yield return Press("Pay " + BillIds.Rent);
+			Assert.AreEqual(bills - 1, business.State.Bills.Count);
+			yield return Press("Tax group");
+			Assert.AreEqual(3, business.State.TaxGroup);
+			AssertUkrainian("Group 3");
+
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Team);
+			yield return Press("Role " + RoleIds.Accountant);
+			for (var i = 2; i >= 0; i--)
+			{
+				yield return Press("Contract " + i);
+				Assert.AreEqual((Contract)i, business.State.Team.Find(e => e.RoleId == RoleIds.Accountant).Contract);
+				AssertUkrainian("Contract " + i);
+			}
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		[UnityTest]
 		public IEnumerator Week_CanBePlannedByHandAndByItself()
 		{
 			Say.Fixed = Language.Ukrainian;
@@ -537,6 +576,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return StartBusiness();
 			var business = _game.Business;
 			business.State.Cash = 1_000_000;
+			_game.ChooseTaxGroup(3);
 			for (var i = 0; i < 2; i++)
 				foreach (var role in Catalog.Roles)
 				{

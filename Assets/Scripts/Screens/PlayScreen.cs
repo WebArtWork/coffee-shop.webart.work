@@ -299,9 +299,11 @@ namespace WebArtWork.CoffeeShop
 			if (result.Counted) return Say.It("The till is closed. Tomorrow everybody is more careful with cash.");
 			switch (result.RoleId)
 			{
+				case RoleIds.Manager when result.Taught != null: return Say.It("{0} learned something from you.", Say.It(result.Taught));
 				case RoleIds.Manager: return Say.It(result.Quality >= 0.5 ? "Solved. The rating goes up." : "They are still upset. The rating goes down.");
 				case RoleIds.PastryCook: return result.Desserts > 0 ? Say.It("Fresh desserts: {0}", result.Desserts) : Say.It("No desserts this time");
 				case RoleIds.Purchasing: return result.Ordered > 0 ? Say.It("Ordered for {0}, cheaper than usual", UiKit.Money(result.Ordered)) : Say.It("Nothing is missing. Less goes bad for {0} min more", result.Minutes);
+				case RoleIds.Accountant when result.PaidBill != null: return Say.It("Paid: {0}, {1}. Papers in order for {2} min more", Say.It(BillsPanel.Name(result.PaidBill)), UiKit.Money(result.Paid), result.Minutes);
 				case RoleIds.Accountant: return Say.It("Almost no fines for {0} min more", result.Minutes);
 				case RoleIds.Marketing: return Say.It("Posted. 25% more guests for {0} min more", result.Minutes);
 				default: return Say.It("The shop is {0}% cleaner", System.Math.Round(result.Clean * 100));

@@ -10,7 +10,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-from number]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-from number]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -345,6 +345,42 @@ namespace WebArtWork.CoffeeShop
 			Application.Quit();
 		}
 
+		/// <summary>Only the bills, the taxes and the contracts.</summary>
+		IEnumerator Bills()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 150000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Garden);
+			_game.BuySoftware(SoftwareIds.Accounting);
+			_game.OpenShop();
+			foreach (var role in new[] { RoleIds.Barista, RoleIds.Cashier, RoleIds.Accountant, RoleIds.Marketing }) Take(role);
+			business.Advance(Business.DayTicks * 61 + 100);
+			_screens.Open(GameScreens.Place.Reports);
+			yield return Shot("b1-money");
+			Press("Report bills");
+			yield return Shot("b2-bills");
+			business.State.Bills[0].Due = business.Day - 4;
+			business.State.Bills[0].Late = true;
+			business.State.Cash = 3000;
+			Press("Tax group");
+			yield return Shot("b3-late");
+			_screens.Open(GameScreens.Place.Shop);
+			yield return Shot("b4-advice");
+			business.State.Cash = 150000;
+			_screens.Open(GameScreens.Place.Team);
+			Press("Role " + RoleIds.Accountant);
+			yield return Shot("b5-contract");
+			Press("Contract 2");
+			yield return Shot("b6-outside");
+			_screens.Open(GameScreens.Place.Software);
+			Press("Activities");
+			Press("Journal everything");
+			yield return Shot("b7-activities");
+			Application.Quit();
+		}
+
 		static void Press(string name)
 		{
 			foreach (var button in FindObjectsByType<UnityEngine.UI.Button>())
@@ -380,6 +416,11 @@ namespace WebArtWork.CoffeeShop
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-stock") >= 0)
 			{
 				yield return Stock();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-bills") >= 0)
+			{
+				yield return Bills();
 				yield break;
 			}
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-team") >= 0)
