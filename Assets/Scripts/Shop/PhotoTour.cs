@@ -327,8 +327,14 @@ namespace WebArtWork.CoffeeShop
 			yield return Shot("g4-hello", 0.3f);
 			foreach (var regular in business.State.Regulars) regular.Known = true;
 			business.MarkShown(RoleIds.Barista);
+			// Somebody with a name is the next in the line.
+			var known = business.State.Regulars[0];
+			business.State.Line.Clear();
+			business.State.Line.Add(new ITKamianets.Engine.Service.Waiter { Number = -known.Id, Since = business.State.Tick, Patience = 600 });
+			business.State.Queue = 1;
+			_game.Crowd.Rebuild(business.State);
 			_game.StartShift(RoleIds.Barista);
-			var end = Time.time + 90f;
+			var end = Time.time + 30f;
 			while (Time.time < end && !(business.MyOrder?.Regular != null && _game.Play.Job.Step?.Question != null))
 			{
 				if (_game.Play.Job.Step != null) AutoWorker.Work(_game.Play);

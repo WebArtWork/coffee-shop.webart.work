@@ -303,7 +303,7 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		static string SourceName(string id) => id == SourceIds.Loan ? "A loan" : id == SourceIds.Partner ? "A partner" : "Own savings";
-		static string LevelName(string id) => id == LevelIds.Hard ? "Hard" : id == LevelIds.Normal ? "Normal" : "Easy";
+		static string LevelName(string id) => id == LevelIds.Hard ? "Hard" : id == LevelIds.Normal ? "Medium" : "Easy";
 
 		/// <summary>The cards on the left begin under the money, and under the other shop when there is one.</summary>
 		float LeftTop => Game.Company.Other == null ? 148 : 268;
