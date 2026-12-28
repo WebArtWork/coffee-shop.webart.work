@@ -32,6 +32,7 @@ namespace WebArtWork.CoffeeShop
 		static readonly int Milk = Catalog.GoodsAt(GoodsIds.Milk);
 		static readonly int PlantMilk = Catalog.GoodsAt(GoodsIds.PlantMilk);
 		static readonly int ReadyDesserts = Catalog.GoodsAt(GoodsIds.Desserts);
+		static readonly int Sandwiches = Catalog.GoodsAt(GoodsIds.Sandwiches);
 
 		readonly Shelf[] _shelves = new Shelf[Catalog.Ingredients.Count];
 		readonly double[] _perGuest = new double[Catalog.Ingredients.Count];
@@ -193,6 +194,7 @@ namespace WebArtWork.CoffeeShop
 			long amount = 0;
 			foreach (var part in MyOrder.Drink.Recipe)
 				if (GoodsOf(part, MyOrder.PlantMilk) == goods) amount += part.Amount;
+			if (MyOrder.Sandwich && goods == Sandwiches) amount++;
 			if (!MyOrder.Dessert || State.FreshDesserts > 0) return amount;
 			if (goods == ReadyDesserts) amount++;
 			else if (_cook)
@@ -221,17 +223,17 @@ namespace WebArtWork.CoffeeShop
 			return _cook ? Lacks(Catalog.DessertRecipe, false) : ReadyDesserts;
 		}
 
-		/// <summary>Something that can be made now; null when there is nothing.</summary>
-		Drink Another(long number, bool noMilk)
+		/// <summary>Something on the menu that can be made now; -1 when there is nothing.</summary>
+		int Another(long number, bool noMilk)
 		{
-			var count = Catalog.Drinks.Count;
+			var count = AllDrinks.Length;
 			var first = (int)(Chance.Of(number, 203) * count);
 			for (var i = 0; i < count; i++)
 			{
-				var drink = Catalog.Drinks[(first + i) % count];
-				if (!(noMilk && NeedsMilk(drink)) && Lacks(drink.Recipe, false) < 0) return drink;
+				var at = (first + i) % count;
+				if (_menu[at].On && !(noMilk && NeedsMilk(AllDrinks[at])) && Lacks(AllDrinks[at].Recipe, false) < 0) return at;
 			}
-			return null;
+			return -1;
 		}
 
 		double Use(Part[] recipe, bool plantMilk)
@@ -306,10 +308,11 @@ namespace WebArtWork.CoffeeShop
 			_guestsWanted = Demand(false);
 			_guestsServed = ServedPerHour * OpenHours * 0.95;
 			Array.Clear(_perGuest, 0, _perGuest.Length);
-			foreach (var drink in Catalog.Drinks)
-				foreach (var part in drink.Recipe)
+			if (!MenuIsReady) WorkOutMenu();
+			for (var i = 0; i < AllDrinks.Length; i++)
+				foreach (var part in AllDrinks[i].Recipe)
 				{
-					var amount = part.Amount / (double)Catalog.Drinks.Count;
+					var amount = part.Amount * _drinkShares[i];
 					if (part.Goods == Milk)
 					{
 						_perGuest[Milk] += amount * (1 - PlantMilkShare);
@@ -318,7 +321,9 @@ namespace WebArtWork.CoffeeShop
 					else _perGuest[part.Goods] += amount;
 				}
 			// About two of three guests sit down, and those take a dessert more often.
-			var desserts = 0.24 * (1 + 0.8 * Best(RoleIds.PastryCook));
+			var desserts = DessertShare * (1 + 0.8 * Best(RoleIds.PastryCook)) * _dessertTaste;
+			// Also before the first ones have come.
+			_perGuest[Sandwiches] += SandwichShare * SnackTaste(SandwichOnMenu, Catalog.SandwichPrice);
 			if (Best(RoleIds.PastryCook) == 0) _perGuest[ReadyDesserts] += desserts;
 			else foreach (var part in Catalog.DessertRecipe) _perGuest[part.Goods] += part.Amount * desserts;
 		}
@@ -426,7 +431,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The first goods come at once: when the shop opens, or in the first minute of a save without a stock. So do new ones when an empty shop opens again.</summary>
 		void FirstStock()
 		{
-			if (State.LastDeliveryId > 0 && (State.Deliveries.Count > 0 || Another(0, false) != null)) return;
+			if (State.LastDeliveryId > 0 && (State.Deliveries.Count > 0 || Another(0, false) >= 0)) return;
 			var supplier = Catalog.Supplier(SupplierIds.Wholesale);
 			Receive(new Delivery { Id = ++State.LastDeliveryId, SupplierId = supplier.Id, At = State.Tick, Lines = Missing(supplier, supplier.Price, true) }, null);
 		}

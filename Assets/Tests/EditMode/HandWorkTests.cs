@@ -260,7 +260,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				Assert.AreEqual(Help.Alone, business.HelpWith(skill), skill.Id);
 				Assert.IsFalse(Finish(business, 1, skill).Mastered, "Learned once");
 				Assert.AreEqual(skill.Needed, business.Learned(skill));
-				Assert.AreEqual(Learning.Of(skill.RoleId).Count() == 1, business.KnowsAll(skill.RoleId));
+				Assert.AreEqual(business.ToLearn(skill.RoleId).Count() == 1, business.KnowsAll(skill.RoleId));
 			}
 		}
 
@@ -294,6 +294,9 @@ namespace WebArtWork.CoffeeShop.Tests
 				for (var seed = 1; seed <= 80; seed++)
 				{
 					var business = NewShop();
+					// Everything that can be learned is on the menu, and its goods have come.
+					foreach (var line in business.Menu) business.SetOnMenu(line.Id, true);
+					business.Advance(Business.DayTicks * 2);
 					business.State.CustomerNumber = seed * 13;
 					business.StartShift(role.Id);
 					var job = Jobs.Create(role.Id, business, seed);

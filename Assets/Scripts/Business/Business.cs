@@ -12,6 +12,7 @@ namespace WebArtWork.CoffeeShop
 	{
 		public string Drink;
 		public bool Dessert;
+		public bool Sandwich;
 		public bool StaysInside;
 		public double Amount;
 		/// <summary>Took the order and ran.</summary>
@@ -85,6 +86,7 @@ namespace WebArtWork.CoffeeShop
 			// A save from before guests had patience knows only how many wait.
 			while (state.Line.Count < state.Queue) state.Line.Add(new Waiter { Number = state.Line.Count, Since = state.Tick, Patience = MostPatience });
 			SetUpShelves();
+			SetUpMenu();
 			// A save from before there was a plan.
 			if (Employed > Taxes2026.Group2People) state.TaxGroup = 3;
 			if (state.PlannedWeek < 0 && state.Team.Count > 0) PlanWeek();
@@ -152,11 +154,12 @@ namespace WebArtWork.CoffeeShop
 		double CapacityNow() => Capacity(Here(RoleIds.Barista) == 0 ? 0 : Math.Max(1e-9, Skill(RoleIds.Barista, true)), Here(RoleIds.Cashier) == 0 ? 0 : Math.Max(1e-9, Skill(RoleIds.Cashier, true)), Skill(RoleIds.Manager, true), PeopleHere);
 
 		/// <summary>From the skill in each place; 0 means nobody is planned there and the owner does it.</summary>
-		static double Capacity(double baristas, double cashiers, double manager, int people)
+		double Capacity(double baristas, double cashiers, double manager, int people)
 		{
+			if (!MenuIsReady) WorkOutMenu();
 			double capacity;
-			if (baristas == 0 && cashiers == 0) capacity = 5.8;
-			else capacity = Math.Min(baristas == 0 ? 7 : baristas * 11, cashiers == 0 ? 10 : cashiers * 22);
+			if (baristas == 0 && cashiers == 0) capacity = 5.8 / _effort;
+			else capacity = Math.Min((baristas == 0 ? 7 : baristas * 11) / _effort, cashiers == 0 ? 10 : cashiers * 22);
 			// A small team arranges itself; a big one without a manager gets in its own way.
 			if (manager > 0) capacity *= 1 + 0.10 * manager;
 			else if (people >= BigTeam) capacity *= 0.70;
@@ -170,7 +173,8 @@ namespace WebArtWork.CoffeeShop
 		{
 			var customers = 72 * (0.5 + (State.Rating - 1) / 4 * 1.5);
 			customers *= CurrentInterior?.Appeal ?? 1;
-			customers *= Catalog.PriceDemand[State.PriceLevel];
+			customers *= MenuDemand();
+			if (!now) customers *= HappyDay();
 			customers *= 1 + 0.35 * (now ? Skill(RoleIds.Marketing, true) : Planned(RoleIds.Marketing));
 			customers *= FollowersFactor;
 			if (HasSoftware(SoftwareIds.Loyalty)) customers *= 1.10;
@@ -338,12 +342,6 @@ namespace WebArtWork.CoffeeShop
 			LookAtTeam();
 			_ratesReady = false;
 			return true;
-		}
-
-		public void SetPriceLevel(int level)
-		{
-			State.PriceLevel = Math.Max(0, Math.Min(Catalog.PriceFactors.Length - 1, level));
-			_ratesReady = false;
 		}
 
 		public bool OpenShop()
@@ -517,6 +515,7 @@ namespace WebArtWork.CoffeeShop
 			var dayMood = 0.88 + 0.24 * Chance.Unit(Chance.Mix((ulong)Day * 104729));
 			var weekend = (Day - 1) % 7 >= 5 ? 1.2 : 1.0;
 			_arrivalsPerTick = Demand(true) * dayMood * weekend * HourWeights[hour] / OpenTicks;
+			if (State.HappyHour && IsHappy(hour)) _arrivalsPerTick *= HappyGuests;
 			_arrivalsReady = true;
 		}
 
@@ -543,6 +542,8 @@ namespace WebArtWork.CoffeeShop
 			_cook = Best(RoleIds.PastryCook) > 0;
 			_seats = CurrentInterior?.Seats ?? 0;
 			WorkOutFailures();
+			CheckGoodsOfMenu();
+			if (!MenuIsReady) WorkOutMenu();
 			_ratesReady = true;
 		}
 
@@ -550,7 +551,6 @@ namespace WebArtWork.CoffeeShop
 		/// sold out and they do not want anything else.</summary>
 		Order NextOrder(out int missing) => NextOrder(new Order(), out missing);
 
-		static readonly Drink[] Menu = new List<Drink>(Catalog.Drinks).ToArray();
 		/// <summary>Guests of the team are served at once, so all of them share one order.</summary>
 		readonly Order _teamOrder = new Order();
 
@@ -560,30 +560,42 @@ namespace WebArtWork.CoffeeShop
 			var s = State;
 			if (!_ratesReady) WorkOutRates(TickOfDay / HourTicks);
 			var luck = Chance.Mix((ulong)(++s.CustomerNumber) * 2654435761);
-			var drink = Menu[(int)(luck % (ulong)Menu.Length)];
+			var hour = Math.Min(OpenHours - 1, TickOfDay / HourTicks);
+			var line = ChooseDrink(Chance.Unit(luck), hour);
+			var drink = AllDrinks[line];
 			var plant = NeedsMilk(drink) && Chance.Of(s.CustomerNumber, 201) < PlantMilkShare;
 			var lacks = Lacks(drink.Recipe, plant);
 			if (lacks >= 0)
 			{
 				SoldOut(missing = lacks);
-				drink = Chance.Of(s.CustomerNumber, 202) < TakesAnother ? Another(s.CustomerNumber, plant) : null;
-				if (drink == null) return null;
+				line = Chance.Of(s.CustomerNumber, 202) < TakesAnother ? Another(s.CustomerNumber, plant) : -1;
+				if (line < 0) return null;
+				drink = AllDrinks[line];
 				plant = false;
 			}
 			var stays = s.SeatsBusy < _seats && Chance.Unit(Chance.Mix(luck + 1)) < 0.65;
-			var chance = (stays ? 0.30 : 0.12) * _dessertFactor * (s.FreshDesserts > 0 ? FreshDessertsFactor : 1);
+			var chance = (stays ? 0.30 : 0.12) * _dessertFactor * (s.FreshDesserts > 0 ? FreshDessertsFactor : 1) * _dessertTaste * DessertHours[hour];
 			var dessert = Chance.Unit(Chance.Mix(luck + 2)) < chance;
 			if (dessert && (lacks = LacksDesserts()) >= 0)
 			{
 				SoldOut(lacks);
 				dessert = false;
 			}
+			var sandwich = !dessert && _sandwichTaste > 0 && Chance.Of(s.CustomerNumber, 240) < SandwichShare * _sandwichTaste * SandwichHours[hour];
+			if (sandwich && !_shelves[Sandwiches].Has(1 + Reserved(Sandwiches)))
+			{
+				SoldOut(Sandwiches);
+				sandwich = false;
+			}
 			order.Drink = drink;
 			order.PlantMilk = plant;
 			order.Card = Chance.Of(s.CustomerNumber, 210) < Catalog.CardShare;
 			order.Dessert = dessert;
 			order.WantsToStay = stays;
-			order.Amount = Math.Round((drink.Price + (dessert ? Catalog.DessertPrice : 0)) * Catalog.PriceFactors[s.PriceLevel]);
+			order.Sandwich = sandwich;
+			order.Price = PriceNow(_menu[line], hour);
+			order.SnackPrice = dessert ? SnackPriceNow(DessertOnMenu, hour) : sandwich ? SnackPriceNow(SandwichOnMenu, hour) : 0;
+			order.Amount = order.Price + order.SnackPrice;
 			return order;
 		}
 
@@ -596,7 +608,7 @@ namespace WebArtWork.CoffeeShop
 			if (stays) s.SeatsBusy++;
 
 			var amount = order.Amount;
-			var ingredients = Use(order.Drink.Recipe, order.PlantMilk) + (order.Dessert ? TakeDessert() : 0);
+			var ingredients = Use(order.Drink.Recipe, order.PlantMilk) + (order.Dessert ? TakeDessert() : order.Sandwich ? _shelves[Sandwiches].Take(1) : 0);
 
 			Ring(order, unpaid, stays, personId);
 			Book(ref s.Today.Ingredients, ref s.Total.Ingredients, ingredients);
@@ -604,7 +616,7 @@ namespace WebArtWork.CoffeeShop
 			s.Today.Served++;
 			s.Total.Served++;
 			s.HourServed++;
-			return new Sale { Drink = order.Drink.Name, Dessert = order.Dessert, StaysInside = stays, Amount = amount, Unpaid = unpaid, Card = order.Card };
+			return new Sale { Drink = order.Drink.Name, Dessert = order.Dessert, Sandwich = order.Sandwich, StaysInside = stays, Amount = amount, Unpaid = unpaid, Card = order.Card };
 		}
 
 		void EndHour()

@@ -9,7 +9,9 @@ namespace WebArtWork.CoffeeShop
 	/// <summary>The goods of the shop: how long each lasts, what is on its way, and the rule it is ordered by.</summary>
 	public sealed class StockPanel
 	{
-		const float RowHeight = 40f;
+		/// <summary>All rows together; the rule of the chosen goods is below.</summary>
+		const float RowsHeight = 400f;
+		float _row = 40f;
 
 		readonly UiKit _kit;
 		readonly CoffeeShopGame _game;
@@ -26,10 +28,16 @@ namespace WebArtWork.CoffeeShop
 		public Action Fill(RectTransform panel, float x, float y, float width, Action rebuild)
 		{
 			var live = new List<Action>();
+			// Only what the menu needs or what is still there.
+			var shown = new List<Ingredient>();
 			foreach (var goods in Catalog.Ingredients)
+				if (Business.UsedPerDay(goods.Id) > 0 || Business.Left(goods.Id) > 0) shown.Add(goods);
+			if (!shown.Exists(g => g.Id == _chosen)) _chosen = GoodsIds.Cups;
+			_row = Mathf.Min(40f, RowsHeight / shown.Count);
+			foreach (var goods in shown)
 			{
 				live.Add(Row(panel, goods, x, y, width, rebuild));
-				y += RowHeight;
+				y += _row;
 			}
 			live.Add(Rule(panel, Catalog.Ingredients[Catalog.GoodsAt(_chosen)], x, y + 8f, width));
 			return () =>
@@ -41,20 +49,22 @@ namespace WebArtWork.CoffeeShop
 		Action Row(RectTransform panel, Ingredient goods, float x, float y, float width, Action rebuild)
 		{
 			var id = goods.Id;
-			var row = _kit.Button(panel, "", x, y, width, RowHeight - 4f, UiKit.Look.Quiet, () =>
+			var small = _row < 36f;
+			var high = _row - (small ? 2f : 4f);
+			var row = _kit.Button(panel, "", x, y, width, high, UiKit.Look.Quiet, () =>
 			{
 				_chosen = id;
 				rebuild();
 			}, 20);
 			row.name = "Goods " + id;
 			row.GetComponent<Image>().color = _chosen == id ? Palette.Amber : Palette.Oat;
-			var name = _kit.Text(row.transform, goods.Name, 14, 2, 186, 32, 22, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			var name = _kit.Text(row.transform, goods.Name, 14, 0, 190, high, small ? 18 : 22, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			const float barWidth = 130f;
-			_kit.Card("Back", row.transform, 206, 12, barWidth, 12, Palette.Line, 0.25f);
-			var bar = _kit.Card("Bar", row.transform, 206, 12, barWidth, 12, Palette.Good, 0.25f);
-			var left = _kit.Text(row.transform, "", 346, 2, 100, 32, 20, Palette.Ink, TextAnchor.MiddleRight, false, false);
-			var days = _kit.Text(row.transform, "", 452, 2, 116, 32, 20, Palette.Ink, TextAnchor.MiddleRight, true, false);
-			var next = _kit.Text(row.transform, "", 574, 2, 150, 32, 18, Palette.Muted, TextAnchor.MiddleRight, false, false);
+			_kit.Card("Back", row.transform, 206, high / 2 - 6, barWidth, 12, Palette.Line, 0.25f);
+			var bar = _kit.Card("Bar", row.transform, 206, high / 2 - 6, barWidth, 12, Palette.Good, 0.25f);
+			var left = _kit.Text(row.transform, "", 346, 0, 100, high, small ? 17 : 20, Palette.Ink, TextAnchor.MiddleRight, false, false);
+			var days = _kit.Text(row.transform, "", 452, 0, 116, high, small ? 17 : 20, Palette.Ink, TextAnchor.MiddleRight, true, false);
+			var next = _kit.Text(row.transform, "", 574, 0, 150, high, small ? 16 : 18, Palette.Muted, TextAnchor.MiddleRight, false, false);
 			return () =>
 			{
 				var amount = Business.Left(id);

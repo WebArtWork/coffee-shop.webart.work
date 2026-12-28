@@ -164,7 +164,12 @@ namespace WebArtWork.CoffeeShop
 		public List<string> OwnedInteriors = new List<string>();
 		public List<string> Software = new List<string>();
 		public List<Employee> Team = new List<Employee>();
+		/// <summary>The last price for the whole menu. A save from before the menu has only this.</summary>
 		public int PriceLevel = 1;
+		public List<MenuLine> Menu = new List<MenuLine>();
+		/// <summary>A drink with a dessert or a sandwich is cheaper; everything is cheaper in the quiet hours.</summary>
+		public bool Combo;
+		public bool HappyHour;
 
 		/// <summary>The plan of the week was made by the player and is repeated.</summary>
 		public bool OwnPlan;

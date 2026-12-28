@@ -80,6 +80,7 @@ namespace WebArtWork.CoffeeShop
 	{
 		public const string Beans = "beans", Milk = "milk", PlantMilk = "plant-milk", Tea = "tea", Cups = "cups", Sugar = "sugar";
 		public const string Desserts = "desserts", Flour = "flour", Eggs = "eggs", Butter = "butter";
+		public const string Cocoa = "cocoa", Matcha = "matcha", Lemons = "lemons", Syrup = "syrup", Sandwiches = "sandwiches";
 	}
 
 	/// <summary>Stable ids of the suppliers. They go into the save: never rename them.</summary>
@@ -128,7 +129,18 @@ namespace WebArtWork.CoffeeShop
 		public string Id;
 		public string Name;
 		public int Price;
+		/// <summary>How many of a hundred guests want it, and how that changes over the day. Game numbers.</summary>
+		public double Taste, Morning = 1, Noon = 1, Evening = 1;
+		/// <summary>The time of the barista: 1 is an average drink.</summary>
+		public double Effort = 1;
+		/// <summary>On the menu of a new shop.</summary>
+		public bool FromStart;
+		public bool Cold, Seasonal;
 		public Part[] Recipe;
+
+		/// <summary>From the hour after the opening.</summary>
+		public double TasteAt(int hour) => hour < 4 ? Morning : hour < 8 ? Noon : Evening;
+
 		/// <summary>What the recipe costs at normal prices.</summary>
 		public double Cost => Catalog.CostOf(Recipe);
 	}
@@ -193,6 +205,11 @@ namespace WebArtWork.CoffeeShop
 			new Ingredient { Id = GoodsIds.Flour, Name = "Flour", Unit = "kg", PerUnit = 1000, Price = 30, Days = 180, Pack = 1000 },
 			new Ingredient { Id = GoodsIds.Eggs, Name = "Eggs", Unit = "pcs", Price = 7, Days = 25, Pack = 10 },
 			new Ingredient { Id = GoodsIds.Butter, Name = "Butter", Unit = "kg", PerUnit = 1000, Price = 420, Days = 40, Pack = 500 },
+			new Ingredient { Id = GoodsIds.Sandwiches, Name = "Sandwiches", Unit = "pcs", Price = 68, Days = 3, Pack = 1 },
+			new Ingredient { Id = GoodsIds.Cocoa, Name = "Cocoa", Unit = "kg", PerUnit = 1000, Price = 420, Days = 365, Pack = 500 },
+			new Ingredient { Id = GoodsIds.Matcha, Name = "Matcha", Unit = "kg", PerUnit = 1000, Price = 4200, Days = 120, Pack = 100 },
+			new Ingredient { Id = GoodsIds.Lemons, Name = "Lemons", Unit = "pcs", Price = 8, Days = 20, Pack = 10 },
+			new Ingredient { Id = GoodsIds.Syrup, Name = "Syrup of the season", Unit = "l", PerUnit = 1000, Price = 380, Days = 180, Pack = 1000 },
 		};
 
 		public static readonly IReadOnlyList<GoodsSupplier> Suppliers = new[]
@@ -204,15 +221,21 @@ namespace WebArtWork.CoffeeShop
 
 		public static readonly IReadOnlyList<Drink> Drinks = new[]
 		{
-			new Drink { Id = "espresso", Name = "Espresso", Price = 60, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
-			new Drink { Id = "americano", Name = "Americano", Price = 65, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 10) } },
-			new Drink { Id = "cappuccino", Name = "Cappuccino", Price = 85, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 210), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
-			new Drink { Id = "latte", Name = "Latte", Price = 95, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 310), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
-			new Drink { Id = "flat-white", Name = "Flat white", Price = 100, Recipe = new[] { new Part(GoodsIds.Beans, 27), new Part(GoodsIds.Milk, 250), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
-			new Drink { Id = "tea", Name = "Tea", Price = 55, Recipe = new[] { new Part(GoodsIds.Tea, 1), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 10) } },
+			new Drink { Id = "espresso", Name = "Espresso", Price = 60, Taste = 12, Morning = 1.4, Noon = 1.0, Evening = 0.6, Effort = 0.8, FromStart = true, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Id = "americano", Name = "Americano", Price = 65, Taste = 22, Morning = 1.2, Noon = 1.0, Evening = 0.8, Effort = 0.9, FromStart = true, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 10) } },
+			new Drink { Id = "cappuccino", Name = "Cappuccino", Price = 85, Taste = 24, Morning = 1.3, Noon = 0.9, Evening = 0.8, Effort = 1.1, FromStart = true, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 210), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Id = "latte", Name = "Latte", Price = 95, Taste = 17, Morning = 0.9, Noon = 1.1, Evening = 1.0, Effort = 1.1, FromStart = true, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 310), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Id = "flat-white", Name = "Flat white", Price = 100, Taste = 11, Morning = 1.1, Noon = 1.0, Evening = 0.9, Effort = 1.1, FromStart = true, Recipe = new[] { new Part(GoodsIds.Beans, 27), new Part(GoodsIds.Milk, 250), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Id = "tea", Name = "Tea", Price = 55, Taste = 14, Morning = 0.6, Noon = 0.9, Evening = 1.6, Effort = 0.8, FromStart = true, Recipe = new[] { new Part(GoodsIds.Tea, 1), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 10) } },
+			new Drink { Id = "filter", Name = "Filter coffee", Price = 65, Taste = 9, Morning = 1.4, Noon = 0.9, Evening = 0.6, Effort = 0.6, FromStart = false, Recipe = new[] { new Part(GoodsIds.Beans, 16), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Id = "cocoa", Name = "Cocoa", Price = 95, Taste = 8, Morning = 0.7, Noon = 0.9, Evening = 1.5, Effort = 1.0, FromStart = false, Recipe = new[] { new Part(GoodsIds.Cocoa, 25), new Part(GoodsIds.Milk, 250), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 10) } },
+			new Drink { Id = "matcha", Name = "Matcha latte", Price = 125, Taste = 8, Morning = 0.8, Noon = 1.2, Evening = 1.0, Effort = 1.2, FromStart = false, Recipe = new[] { new Part(GoodsIds.Matcha, 3), new Part(GoodsIds.Milk, 230), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Id = "iced-latte", Name = "Iced latte", Price = 110, Taste = 10, Morning = 0.6, Noon = 1.4, Evening = 1.0, Effort = 1.0, FromStart = false, Cold = true, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 200), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Id = "lemonade", Name = "Lemonade", Price = 90, Taste = 8, Morning = 0.4, Noon = 1.4, Evening = 1.2, Effort = 0.9, FromStart = false, Cold = true, Recipe = new[] { new Part(GoodsIds.Lemons, 2), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 25) } },
+			new Drink { Id = "seasonal-latte", Name = "Seasonal latte", Price = 125, Taste = 11, Morning = 0.9, Noon = 1.0, Evening = 1.1, Effort = 1.2, FromStart = false, Seasonal = true, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 260), new Part(GoodsIds.Syrup, 25), new Part(GoodsIds.Cups, 1) } },
 		};
 
-		public const int DessertPrice = 110;
+		public const int DessertPrice = 110, SandwichPrice = 130;
 		/// <summary>One dessert made here, by the pastry cook or by the player. It costs a little more than half of a bought one.</summary>
 		public static readonly Part[] DessertRecipe = { new Part(GoodsIds.Flour, 60), new Part(GoodsIds.Eggs, 1), new Part(GoodsIds.Butter, 54), new Part(GoodsIds.Sugar, 40), new Part(GoodsIds.Milk, 90) };
 
@@ -232,7 +255,6 @@ namespace WebArtWork.CoffeeShop
 
 		public static readonly string[] PriceNames = { "Low", "Normal", "High" };
 		public static readonly double[] PriceFactors = { 0.88, 1.0, 1.15 };
-		public static readonly double[] PriceDemand = { 1.18, 1.0, 0.80 };
 
 		public static readonly string[] FirstNames =
 		{

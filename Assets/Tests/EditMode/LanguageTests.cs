@@ -34,7 +34,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Ukrainian_HasEverySentenceOfTheCode()
 		{
 			var missing = new List<string>();
-			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Screens/PagePanel.cs", "Screens/JournalPanel.cs", "Screens/StockPanel.cs", "Screens/ReceiptsPanel.cs", "Screens/TeamPanel.cs", "Screens/BillsPanel.cs", "Business/Staff.cs", "Business/Bills.cs", "Business/Receipts.cs", "Texts/GoodsTexts.cs", "Business/Stock.cs", "Shop/StaffView.cs", "Play/Mentor.cs", "Business/Learning.cs", "../../Packages/com.itkamianets.3d-unity-work/Runtime/WorkRun.cs" })
+			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Screens/PagePanel.cs", "Screens/JournalPanel.cs", "Screens/StockPanel.cs", "Screens/ReceiptsPanel.cs", "Screens/TeamPanel.cs", "Screens/BillsPanel.cs", "Screens/MenuPanel.cs", "Business/Menu.cs", "Business/Staff.cs", "Business/Bills.cs", "Business/Receipts.cs", "Texts/GoodsTexts.cs", "Business/Stock.cs", "Shop/StaffView.cs", "Play/Mentor.cs", "Business/Learning.cs", "../../Packages/com.itkamianets.3d-unity-work/Runtime/WorkRun.cs" })
 			{
 				var code = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", file));
 				foreach (Match match in Regex.Matches(code, "\"((?:[^\"\\\\\r\n]|\\\\.)*)\""))
@@ -45,7 +45,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			}
 			// Prefixes of the names of objects, and a reason shown as the price; never on the screen.
-			missing.RemoveAll(t => new[] { "Role ", "Hire ", "Software ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Talk ", "Handle activity ", "Goods ", "Supplier ", "Shop stock", "Shop doors", "Order automatically", "Order now", "Report ", "Pay ", "Contract ", "Tax group", "Team people", "Team week", "Team page", "Care for the team", "Shift ", "Call back", "About: Olena, barista", "Unknown role: " }.Contains(t) || t == "Not enough money");
+			missing.RemoveAll(t => new[] { "Role ", "Hire ", "Software ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Talk ", "Handle activity ", "Goods ", "Supplier ", "Shop ", "Menu ", "Cheaper ", "Dearer ", "Prices ", "Happy hour", "Order automatically", "Order now", "Report ", "Pay ", "Contract ", "Tax group", "Team people", "Team week", "Team page", "Care for the team", "Shift ", "Call back", "About: Olena, barista", "Unknown role: " }.Contains(t) || t == "Not enough money");
 			CollectionAssert.IsEmpty(missing);
 		}
 

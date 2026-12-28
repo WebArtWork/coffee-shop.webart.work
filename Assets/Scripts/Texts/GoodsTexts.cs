@@ -11,7 +11,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			foreach (var drink in Catalog.Drinks)
 				if (drink.Id == id) return Say.It(drink.Name);
-			return Say.It("Dessert");
+			return Say.It(id == Business.SandwichLine ? "Sandwich" : "Dessert");
 		}
 
 		public static string Amount(string id, double amount) => Amount(Catalog.Ingredients[Catalog.GoodsAt(id)], amount);

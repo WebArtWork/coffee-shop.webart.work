@@ -502,6 +502,8 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return Press("Shop stock");
 			foreach (var goods in Catalog.Ingredients)
 			{
+				// Only what the menu needs is in the list.
+				if (business.UsedPerDay(goods.Id) <= 0 && business.Left(goods.Id) <= 0) continue;
 				yield return Press("Goods " + goods.Id);
 				if (language == Language.Ukrainian) AssertUkrainian("Stock, " + goods.Id);
 			}
@@ -527,6 +529,41 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.Greater(business.Left(GoodsIds.Milk), 0);
 			yield return Press("Shop doors");
 			if (language == Language.Ukrainian) AssertUkrainian("Doors and prices");
+		}
+
+		[UnityTest]
+		public IEnumerator Menu_CanBeChanged()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			var business = _game.Business;
+			business.State.Cash = 200_000;
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Shop);
+			yield return null;
+			yield return Press("Shop menu");
+			AssertUkrainian("Menu");
+			var latte = business.OnMenu("latte").Price;
+			yield return Press("Dearer latte");
+			Assert.AreEqual(latte + 5, business.OnMenu("latte").Price);
+			var board = UnityEngine.Object.FindAnyObjectByType<MenuBoard>().GetComponent<TextMesh>();
+			StringAssert.Contains((latte + 5).ToString(), board.text);
+			yield return Press("Menu tea");
+			Assert.IsFalse(business.OnMenu("tea").On);
+			StringAssert.DoesNotContain(GoodsTexts.Item("tea"), board.text);
+			foreach (var line in business.Menu)
+				if (!line.On) yield return Press("Menu " + line.Id);
+			AssertUkrainian("Everything on the menu");
+			Assert.AreEqual(business.Menu.Count, business.MenuLength);
+			yield return Press("Shop stock");
+			AssertUkrainian("Stock of everything");
+			yield return Press("Shop menu");
+			yield return Press("Combo");
+			yield return Press("Happy hour");
+			Assert.IsTrue(business.State.Combo && business.State.HappyHour);
+			yield return Press("Prices 1");
+			Assert.AreEqual(latte, business.OnMenu("latte").Price);
+			LogAssert.NoUnexpectedReceived();
 		}
 
 		[UnityTest]
