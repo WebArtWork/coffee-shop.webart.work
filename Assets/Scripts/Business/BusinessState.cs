@@ -277,6 +277,13 @@ namespace WebArtWork.CoffeeShop
 		public Dictionary<string, int> Learned = new Dictionary<string, int>();
 		public List<string> Shown = new List<string>();
 
+		/// <summary>People who come again, how many there ever were, and how many went away.</summary>
+		public List<Regular> Regulars = new List<Regular>();
+		public int LastRegularId;
+		public int RegularsEver;
+		public int RegularsLost;
+		public long RegularsDay;
+
 		/// <summary>What guests wrote, and the page where they write it.</summary>
 		public ReviewBook Reviews = new ReviewBook();
 		public SocialPage Page = new SocialPage();

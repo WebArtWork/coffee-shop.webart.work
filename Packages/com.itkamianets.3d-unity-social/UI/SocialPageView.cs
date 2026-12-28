@@ -26,6 +26,12 @@ namespace ITKamianets.Engine.Social.UI
 		public string PostsTab, FeedbackTab, Back, NoPosts, NoFeedback;
 		public List<SocialPostCard> Posts = new List<SocialPostCard>();
 		public List<SocialReviewCard> Feedback = new List<SocialReviewCard>();
+		/// <summary>The name of a third tab with people the business knows; null for no such tab.</summary>
+		public string PeopleTab;
+		public string NoPeople;
+		/// <summary>One line above the people; null for none.</summary>
+		public string PeopleNote;
+		public List<SocialPersonCard> People = new List<SocialPersonCard>();
 	}
 
 	public sealed class SocialPostCard
@@ -48,6 +54,19 @@ namespace ITKamianets.Engine.Social.UI
 		public string Done;
 	}
 
+	/// <summary>Somebody who comes often.</summary>
+	public sealed class SocialPersonCard
+	{
+		public long Id;
+		public string Name, Text, About;
+		/// <summary>0 to 1: how much they like the business.</summary>
+		public float Trust;
+		public bool Alert;
+		/// <summary>Null when there is nothing to press.</summary>
+		public string Action;
+		public string Done;
+	}
+
 	/// <summary>
 	/// The page of a business as people know it from their phones: a profile, a grid of photos, one open post and the feedback
 	/// of guests. It keeps the open tab, the open post and the place in the list while the game draws it again.
@@ -65,16 +84,20 @@ namespace ITKamianets.Engine.Social.UI
 		RectTransform _root;
 		SocialContent _content;
 		float _width, _height;
-		bool _feedback;
+		int _tab;
 		long _open;
-		readonly float[] _scrolled = { 1f, 1f };
+		readonly float[] _scrolled = { 1f, 1f, 1f };
 
 		/// <summary>The player pressed the button of a review.</summary>
 		public Action<long> Pressed;
+		/// <summary>The player pressed the button of a person.</summary>
+		public Action<long> PersonPressed;
 		/// <summary>The feedback was opened: the player sees the new reviews now.</summary>
 		public Action FeedbackSeen;
 
-		public bool ShowsFeedback => _feedback;
+		const int PostsTab = 0, FeedbackTab = 1, PeopleTab = 2;
+
+		public bool ShowsFeedback => _tab == FeedbackTab;
 
 		public SocialPageView(ISocialSkin skin, SocialColours colours)
 		{
@@ -85,13 +108,14 @@ namespace ITKamianets.Engine.Social.UI
 		/// <summary>Which half is shown the next time the page is drawn.</summary>
 		public void Show(bool feedback)
 		{
-			_feedback = feedback;
+			_tab = feedback ? FeedbackTab : PostsTab;
 			_open = 0;
 		}
 
 		public void Draw(RectTransform parent, float x, float y, float width, float height, SocialContent content)
 		{
 			_content = content;
+			if (content.PeopleTab == null && _tab == PeopleTab) _tab = PostsTab;
 			_width = width;
 			_height = height;
 			_root = _skin.Card("SocialPage", parent, x, y, width, height, Color.clear, 1f);
@@ -108,11 +132,12 @@ namespace ITKamianets.Engine.Social.UI
 		{
 			DrawHeader();
 			var top = Header + Tabs + 14f;
-			var post = _feedback ? null : _content.Posts.Find(p => p.Id == _open);
+			var post = _tab != PostsTab ? null : _content.Posts.Find(p => p.Id == _open);
 			if (post != null) DrawPost(post, top);
-			else if (_feedback) DrawFeedback(top);
+			else if (_tab == FeedbackTab) DrawFeedback(top);
+			else if (_tab == PeopleTab) DrawPeople(top);
 			else DrawGrid(top);
-			if (_feedback) FeedbackSeen?.Invoke();
+			if (_tab == FeedbackTab) FeedbackSeen?.Invoke();
 		}
 
 		void DrawHeader()
@@ -128,14 +153,16 @@ namespace ITKamianets.Engine.Social.UI
 				_skin.Text(_root, _content.Stats[i].Value, 128 + i * step, 64, step - 6, 32, 27, _colours.Ink, TextAnchor.MiddleLeft, true, false);
 				_skin.Text(_root, _content.Stats[i].Label, 128 + i * step, 94, step - 6, 26, 19, _colours.Muted, TextAnchor.MiddleLeft, false, false);
 			}
-			var half = (_width - Gap) / 2f;
-			_skin.Button(_root, "Page posts", _content.PostsTab, 0, Header, half, Tabs, !_feedback, 24, () => Go(false));
-			_skin.Button(_root, "Page feedback", _content.FeedbackTab, half + Gap, Header, half, Tabs, _feedback, 24, () => Go(true));
+			var tabs = _content.PeopleTab == null ? 2 : 3;
+			var part = (_width - Gap * (tabs - 1)) / tabs;
+			_skin.Button(_root, "Page posts", _content.PostsTab, 0, Header, part, Tabs, _tab == PostsTab, 24, () => Go(PostsTab));
+			_skin.Button(_root, "Page feedback", _content.FeedbackTab, part + Gap, Header, part, Tabs, _tab == FeedbackTab, 24, () => Go(FeedbackTab));
+			if (tabs == 3) _skin.Button(_root, "Page people", _content.PeopleTab, 2 * (part + Gap), Header, part, Tabs, _tab == PeopleTab, 24, () => Go(PeopleTab));
 		}
 
-		void Go(bool feedback)
+		void Go(int to)
 		{
-			_feedback = feedback;
+			_tab = to;
 			_open = 0;
 			Again();
 		}
@@ -152,7 +179,7 @@ namespace ITKamianets.Engine.Social.UI
 			scroll.horizontal = false;
 			scroll.movementType = ScrollRect.MovementType.Clamped;
 			scroll.scrollSensitivity = 40f;
-			var tab = _feedback ? 1 : 0;
+			var tab = _tab;
 			scroll.verticalNormalizedPosition = _scrolled[tab];
 			scroll.onValueChanged.AddListener(at => _scrolled[tab] = at.y);
 			if (inside > height)
@@ -238,6 +265,35 @@ namespace ITKamianets.Engine.Social.UI
 				var id = review.Id;
 				if (review.Action != null) _skin.Button(box, "Answer review " + id, review.Action, width - 198, 76, 184, 40, true, 20, () => Pressed?.Invoke(id));
 				else if (review.Done != null) _skin.Text(box, review.Done, width - 218, 80, 200, 32, 19, _colours.Muted, TextAnchor.MiddleRight, false, false);
+			}
+		}
+
+		void DrawPeople(float top)
+		{
+			if (_content.PeopleNote != null)
+			{
+				_skin.Text(_root, _content.PeopleNote, 4, top - 4, _width - 8, 30, 20, _colours.Muted, TextAnchor.MiddleLeft, false, false);
+				top += 34f;
+			}
+			if (_content.People.Count == 0)
+			{
+				_skin.Text(_root, _content.NoPeople, 60, top + 60, _width - 120, 140, 26, _colours.Muted, TextAnchor.MiddleCenter, false, true);
+				return;
+			}
+			const float card = 84f;
+			var list = Scroll(top, _content.People.Count * (card + Gap) - Gap);
+			var width = _width - 14f;
+			for (var i = 0; i < _content.People.Count; i++)
+			{
+				var person = _content.People[i];
+				var box = _skin.Card("Person", list, 0, i * (card + Gap), width, card, _colours.Card, 1f);
+				_skin.Text(box, person.Name, 18, 8, 190, 34, 23, _colours.Ink, TextAnchor.MiddleLeft, true, false);
+				for (var heart = 0; heart < 5; heart++) Icon(box, Heart(), heart < Mathf.RoundToInt(person.Trust * 5f) ? _colours.Heart : _colours.NoStar, 18 + heart * 26, 46, 22);
+				_skin.Text(box, person.Text, 214, 8, width - 420, 34, 21, _colours.Ink, TextAnchor.MiddleLeft, false, false);
+				_skin.Text(box, person.About, 214, 42, width - 420, 32, 20, person.Alert ? _colours.Bad : _colours.Muted, TextAnchor.MiddleLeft, person.Alert, false);
+				var id = person.Id;
+				if (person.Action != null) _skin.Button(box, "Person " + id, person.Action, width - 198, 18, 184, 48, true, 20, () => PersonPressed?.Invoke(id));
+				else if (person.Done != null) _skin.Text(box, person.Done, width - 198, 18, 184, 48, 19, _colours.Muted, TextAnchor.MiddleRight, false, false);
 			}
 		}
 

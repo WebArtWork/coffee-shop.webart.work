@@ -83,7 +83,7 @@ namespace WebArtWork.CoffeeShop
 			new Location
 			{
 				Id = LocationIds.Office, Name = "Office district", About = "A rush in the morning and at noon, and quiet weekends.",
-				Rent = 2100, Price = 25000, Days = 3, People = 3.75, Weekend = 0.50, Hurry = 0.60, Table = 0.25, Wallet = 1.12, Talk = 0.9, Room = 0.8, Power = 15, Outdoor = 0.7, Terrace = 6, Months = SameMonths,
+				Rent = 2100, Price = 25000, Days = 3, People = 3.65, Weekend = 0.50, Hurry = 0.60, Table = 0.25, Wallet = 1.10, Talk = 0.9, Room = 0.8, Power = 15, Outdoor = 0.7, Terrace = 6, Months = SameMonths,
 				Hours = new[] { 1.7, 2.0, 1.2, 0.9, 1.4, 1.6, 0.9, 0.7, 0.6, 0.5, 0.3, 0.2 },
 				Rivals = new[] { new Rival { Name = "Coffee Window", Price = 0.95 }, new Rival { Name = "Two Spoons", Price = 1.05, Rating = 3.8 } },
 			},
@@ -98,7 +98,7 @@ namespace WebArtWork.CoffeeShop
 			new Location
 			{
 				Id = LocationIds.OldTown, Name = "Old town", About = "Tourists who pay well in summer, and empty streets in winter.",
-				Rent = 2900, Price = 35000, Days = 4, People = 1.15, Weekend = 1.4, Hurry = 0.20, Table = 0.70, Wallet = 1.24, Talk = 0.7, Room = 0.7, Power = 8, Outdoor = 1.3, Terrace = 10, Festivals = true,
+				Rent = 2900, Price = 35000, Days = 4, People = 1.22, Weekend = 1.4, Hurry = 0.20, Table = 0.70, Wallet = 1.26, Talk = 0.7, Room = 0.7, Power = 8, Outdoor = 1.3, Terrace = 10, Festivals = true,
 				Months = new[] { 0.85, 1.0, 1.15, 1.25, 1.35, 1.35, 1.15, 0.95, 0.75, 0.9, 0.65, 0.65 },
 				Hours = new[] { 0.4, 0.7, 1.0, 1.2, 1.3, 1.2, 1.1, 1.2, 1.2, 1.1, 0.9, 0.7 },
 				Rivals = new[] { new Rival { Name = "Old Clock", Price = 1.15, Rating = 3.9 }, new Rival { Name = "Bridge Coffee", Price = 1.05 } },
@@ -230,6 +230,7 @@ namespace WebArtWork.CoffeeShop
 			State.Line.Clear();
 			State.SeatsBusy = 0;
 			State.ArrivalPart = 0;
+			LeaveRegularsBehind();
 			ComeRivals();
 			WorkOutStay();
 			OutsideChanged();

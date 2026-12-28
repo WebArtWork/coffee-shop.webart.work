@@ -10,7 +10,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-outside] [-from number]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-outside] [-guests] [-from number]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -240,6 +240,49 @@ namespace WebArtWork.CoffeeShop
 			var clock = CoffeeShopGame.Now;
 			CoffeeShopGame.Now = () => clock() + 3 * 3600 * 1000;
 			yield return Shot("f8-away", 1f);
+			Application.Quit();
+		}
+
+		/// <summary>The regular guests: their list without and with loyalty cards, one of them in the shop, and the usual.</summary>
+		IEnumerator RegularGuests()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 900000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Garden);
+			_game.OpenShop();
+			foreach (var role in new[] { RoleIds.Barista, RoleIds.Barista, RoleIds.Cashier, RoleIds.Cleaner }) Take(role);
+			business.State.Cash = 900000;
+			business.Advance(Business.DayTicks * 35 + 200);
+			_screens.Open(GameScreens.Place.Page);
+			Press("Page people");
+			yield return Shot("g1-names");
+			_game.BuySoftware(SoftwareIds.Loyalty);
+			business.Regulars[1].LastDay = business.Day - 8;
+			business.Regulars[2].LastDay = business.Day - 9;
+			business.Regulars[2].InvitedDay = business.Day - 1;
+			_screens.Open(GameScreens.Place.None);
+			_screens.Open(GameScreens.Place.Page);
+			yield return Shot("g2-cards");
+			Press("Page feedback");
+			yield return Shot("g3-feedback");
+			_screens.Open(GameScreens.Place.None);
+			var greeted = false;
+			_game.Crowd.Greeted += (_, __) => greeted = true;
+			for (var i = 0; i < 6000 && !greeted; i++) yield return null;
+			yield return Shot("g4-hello", 0.3f);
+			foreach (var regular in business.State.Regulars) regular.Known = true;
+			business.MarkShown(RoleIds.Barista);
+			_game.StartShift(RoleIds.Barista);
+			var end = Time.time + 90f;
+			while (Time.time < end && !(business.MyOrder?.Regular != null && _game.Play.Job.Step?.Question != null))
+			{
+				if (_game.Play.Job.Step != null) AutoWorker.Work(_game.Play);
+				yield return null;
+			}
+			if (_game.Play.Job.Step != null) _game.Play.GoTo(_game.Play.NextSpot());
+			yield return Shot("g5-usual", 1f);
 			Application.Quit();
 		}
 
@@ -569,6 +612,11 @@ namespace WebArtWork.CoffeeShop
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-stock") >= 0)
 			{
 				yield return Stock();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-guests") >= 0)
+			{
+				yield return RegularGuests();
 				yield break;
 			}
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-outside") >= 0)

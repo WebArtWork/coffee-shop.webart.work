@@ -79,6 +79,7 @@ namespace WebArtWork.CoffeeShop
 			Game.Crowd.OrderHanded += (sale, place) => _floaters.Rise(UiKit.Signed(sale.Amount), place + Vector3.up * 1.9f, Palette.Brand);
 			Game.Crowd.TurnedAway += place => _floaters.Rise(Say.It("Queue too long"), place + Vector3.up * 1.9f, Palette.Danger);
 
+			Game.Crowd.Greeted += (guest, place) => _floaters.Rise(Say.It(guest.Name) + ": " + Say.It("Hello!"), place + Vector3.up * 1.9f, Palette.Brand);
 			Game.Crowd.GaveUp += place => _floaters.Rise(Say.It("Waited too long"), place + Vector3.up * 1.9f, Palette.Danger);
 			Game.Reviewed += review =>
 			{
@@ -98,7 +99,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				if (Playing) return;
 				_nextNews = Time.unscaledTime + 8f;
-				_floaters.Banner(JournalTexts.Title(activity) + (activity.Money < 0 ? "  " + UiKit.Money(activity.Money) : ""), activity.Negative ? Palette.Danger : Palette.Good);
+				_floaters.Banner(JournalTexts.Title(activity) + (activity.PersonName != null ? ": " + Say.It(activity.PersonName) : "") + (activity.Money < 0 ? "  " + UiKit.Money(activity.Money) : ""), activity.Negative ? Palette.Danger : Palette.Good);
 			};
 			Game.Claimed += money => _floaters.Banner(money > 0 ? Say.It("Came back: {0}", UiKit.Money(money)) : Say.It("Nothing came back"), money > 0 ? Palette.Good : Palette.Danger);
 			Rebuild();

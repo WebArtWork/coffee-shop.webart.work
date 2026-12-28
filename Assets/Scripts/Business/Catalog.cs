@@ -258,6 +258,13 @@ namespace WebArtWork.CoffeeShop
 			return cost;
 		}
 
+		public static Drink DrinkOf(string id)
+		{
+			foreach (var drink in Drinks)
+				if (drink.Id == id) return drink;
+			return null;
+		}
+
 		public static int GoodsAt(string id)
 		{
 			for (var i = 0; i < Ingredients.Count; i++)
@@ -267,6 +274,15 @@ namespace WebArtWork.CoffeeShop
 
 		public static readonly string[] PriceNames = { "Low", "Normal", "High" };
 		public static readonly double[] PriceFactors = { 0.88, 1.0, 1.15 };
+
+		/// <summary>Invented regular guests: none of these is a real person, and nobody of the team has the same name.</summary>
+		public static readonly string[] GuestNames =
+		{
+			"Alina", "Anton", "Halyna", "Valentyn", "Diana", "Viktor", "Yeva", "Hlib", "Zoriana", "Danylo", "Inna", "Yevhen",
+			"Karyna", "Zakhar", "Larysa", "Illia", "Liubov", "Kyrylo", "Marta", "Lev", "Myroslava", "Lukian", "Nina", "Mykola",
+			"Olha", "Matvii", "Polina", "Oleh", "Ruslana", "Pavlo", "Svitlana", "Rostyslav", "Tamara", "Semen", "Uliana", "Stepan",
+			"Khrystyna", "Tymofii", "Yaryna", "Vadym", "Bohdana", "Vasyl", "Emiliia", "Yaroslav", "Liliia", "Zenovii", "Nonna", "Fedir",
+		};
 
 		public static readonly string[] FirstNames =
 		{

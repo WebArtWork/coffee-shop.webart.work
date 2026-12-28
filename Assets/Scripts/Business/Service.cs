@@ -133,15 +133,15 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The last guest of the team: the object is used again for the next one.</summary>
 		Waiter _spareWaiter;
 
-		void Join()
+		void Join(long number)
 		{
 			var s = State;
 			s.Queue++;
 			var waiter = _spareWaiter ?? new Waiter();
 			_spareWaiter = null;
-			waiter.Number = s.Total.Arrived;
+			waiter.Number = number;
 			waiter.Since = s.Tick;
-			waiter.Patience = (int)Math.Round(WaitingLine.Patience(s.Total.Arrived, LeastPatience, MostPatience) * (KindOf(s.Total.Arrived) == GuestKind.Hurry ? HurryPatience : SeatedPatience));
+			waiter.Patience = (int)Math.Round(WaitingLine.Patience(number, LeastPatience, MostPatience) * (KindOf(number) == GuestKind.Hurry ? HurryPatience : SeatedPatience));
 			s.Line.Add(waiter);
 		}
 
@@ -165,12 +165,14 @@ namespace WebArtWork.CoffeeShop
 				if (_myPatience <= 0)
 				{
 					var idle = _attention.Idle;
-					TakeFromLine(true);
+					_guest = RegularOf(TakeFromLine(true).Number);
 					MyOrder = null;
 					WantsOrder = false;
 					Lose(1);
 					// Written first: behind the question mark it would only happen while somebody watches.
 					var angry = Write(1, idle ? ReasonIds.Forgotten : ReasonIds.Wait, OwnerId, null, ShiftRole, listener);
+					if (_guest != null) Disappointed(-_guest.Id, 0.25, listener);
+					_guest = null;
 					listener?.CustomerLeft(true, angry);
 				}
 			}
@@ -180,7 +182,10 @@ namespace WebArtWork.CoffeeShop
 				s.Line.RemoveAt(at);
 				s.Queue--;
 				Lose(1);
+				_guest = RegularOf(number);
 				var review = Complain(number, false, listener);
+				_guest = null;
+				Disappointed(number, 0.2, listener);
 				listener?.CustomerLeft(false, review);
 			}
 		}
@@ -312,7 +317,7 @@ namespace WebArtWork.CoffeeShop
 			var review = s.Reviews.Add(new Review
 			{
 				Tick = s.Tick, Stars = stars, Reason = reason, StaffId = staffId, StaffName = staffName, RoleId = roleId,
-				Variant = NextVariant(reason),
+				Variant = NextVariant(reason), Guest = _guest?.Name,
 			});
 			// Every star that people read moves the rating a little towards it, and some start or stop to follow the page.
 			s.Rating = Clamp(s.Rating + (stars - s.Rating) * 0.01, 1, 5);

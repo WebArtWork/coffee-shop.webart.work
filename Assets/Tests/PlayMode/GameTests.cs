@@ -533,6 +533,42 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[UnityTest]
+		public IEnumerator RegularGuests_AreKnown()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			var business = _game.Business;
+			business.State.Cash = 1_000_000;
+			_game.BuySoftware(SoftwareIds.Loyalty);
+			for (var i = 0; i < 4; i++)
+				business.State.Regulars.Add(new Regular { Id = ++business.State.LastRegularId, Name = Catalog.GuestNames[i], Drink = "latte", Budget = 300, Hour = i, Trust = 0.2 + 0.2 * i, LastDay = business.Day - (i == 1 ? 8 : 1), Visits = i + 1, Known = true });
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			screens.Open(GameScreens.Place.Page);
+			yield return null;
+			yield return Press("Page people");
+			AssertUkrainian("Guests");
+			yield return Press("Person 2");
+			Assert.AreEqual(business.Day, business.Regulars[1].InvitedDay);
+			screens.Open(GameScreens.Place.None);
+
+			// The first one waits, and the barista has to remember the usual drink.
+			business.State.Line.Clear();
+			business.State.Line.Add(new ITKamianets.Engine.Service.Waiter { Number = -business.Regulars[0].Id, Since = business.State.Tick, Patience = 600 });
+			business.State.Queue = 1;
+			_game.Crowd.Rebuild(business.State);
+			business.MarkShown(RoleIds.Barista);
+			_game.StartShift(RoleIds.Barista);
+			for (var i = 0; i < 900 && _game.Play.Job.Step == null; i++) yield return null;
+			Assert.AreSame(business.Regulars[0], business.MyOrder?.Regular);
+			var question = _game.Play.Job.Step.Question;
+			Assert.IsNotNull(question);
+			Assert.AreEqual(Say.It("Latte"), question.Options[question.Right]);
+			AssertUkrainian("The usual");
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		[UnityTest]
 		public IEnumerator Outside_IsShown()
 		{
 			Say.Fixed = Language.Ukrainian;

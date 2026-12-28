@@ -86,6 +86,7 @@ namespace WebArtWork.CoffeeShop
 			// The first Update finds the gap since the last save and reports it.
 			Refresh();
 			Crowd.Rebuild(Business.State);
+			Crowd.Knows = number => Business.RegularOf(number);
 			if (!Application.isEditor) Updater.Check();
 		}
 
@@ -159,6 +160,8 @@ namespace WebArtWork.CoffeeShop
 			Business.SetAutoService(on);
 			Decide(null, ShopSound.Click, false);
 		}
+
+		public void InviteGuest(int id) => Decide(Business.Invite(id), ShopSound.Good, false);
 
 		public void BuyTerrace() => Decide(Business.BuyTerrace(), ShopSound.Buy, false);
 
@@ -349,7 +352,11 @@ namespace WebArtWork.CoffeeShop
 
 		// ---- What the business reports while we watch ----
 
-		void IBusinessListener.CustomerJoined() => Crowd.Join();
+		void IBusinessListener.CustomerJoined()
+		{
+			var line = Business.State.Line;
+			Crowd.Join(line.Count > 0 ? Business.RegularOf(line[line.Count - 1].Number) : null);
+		}
 		void IBusinessListener.CustomerLost() => Crowd.TurnAway();
 		void IBusinessListener.CustomerServed(Sale sale) => Crowd.Serve(sale);
 

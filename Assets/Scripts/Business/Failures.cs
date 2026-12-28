@@ -14,6 +14,8 @@ namespace WebArtWork.CoffeeShop
 		public const string DessertTheft = "dessert-theft", Spoiled = "spoiled", ShortDelivery = "short-delivery", Broken = "broken";
 		// Equipment. Breaking down is negative, but not a failure: machines wear out.
 		public const string ServiceDone = "service-done", BrokeDown = "broke-down", Repaired = "repaired";
+		// Regular guests, by the loyalty program. The last one is negative, but no failure.
+		public const string GuestJoined = "guest-joined", PointsUsed = "points-used", GuestLost = "guest-lost";
 		// The world outside.
 		public const string PowerCut = "power-cut", NoWater = "no-water", Blogger = "blogger", Inspection = "inspection", BeansJump = "beans-jump";
 		public const string Chargeback = "chargeback", Late = "late", NotCollected = "not-collected", CardAbuse = "card-abuse";
@@ -148,19 +150,27 @@ namespace WebArtWork.CoffeeShop
 		void ServeByTeam(Order order, Waiter waiter, IBusinessListener listener)
 		{
 			var number = State.CustomerNumber;
-			var unpaid = Chance.Of(number, 101) < _unpaidChance;
+			// Somebody with a name does not run away.
+			var unpaid = _guest == null && Chance.Of(number, 101) < _unpaidChance;
 			OneOf(RoleIds.Cashier, number, out var person, out _);
 			var sale = Complete(order, unpaid, person);
-			sale.Refund = !unpaid && Chance.Of(number, 102) < _refundChance;
+			sale.Refund = !unpaid && order.Amount > 0 && Chance.Of(number, 102) < _refundChance;
 			listener?.CustomerServed(sale);
 			if (unpaid) Fail(ActivityIds.Unpaid, order.Amount, 1, RoleIds.Cashier, listener, LastReceipt);
 			else if (sale.Refund) GiveBack(order, number, listener);
 			else
 			{
 				if (!order.Card && Chance.Of(number, 103) < _changeChance) Fail(ActivityIds.ShortChange, 20 + 10 * (int)(Chance.Of(number, 104) * 9), 1, RoleIds.Cashier, listener, LastReceipt);
-				if (Chance.Of(number, 105) < _abuseChance) Fail(ActivityIds.CardAbuse, order.Price, 1, null, listener, LastReceipt);
+				if (_guest == null && Chance.Of(number, 105) < _abuseChance) Fail(ActivityIds.CardAbuse, order.Price, 1, null, listener, LastReceipt);
 				Praise(waiter, listener);
 			}
+			var (annoyed, coffee) = (waiter.Annoyed(State.Tick), CoffeeOfTeam);
+			if (_guest != null)
+			{
+				OneOf(RoleIds.Barista, _guest.Id + Day, out var barista, out _);
+				Visited(_guest, order, annoyed, coffee, sale.Refund, barista, listener);
+			}
+			else if (!unpaid && !sale.Refund) MayComeAgain(order, annoyed, coffee, listener);
 			_spareWaiter = waiter;
 		}
 
@@ -175,7 +185,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var number = State.Total.Served;
 			if (sale.Unpaid) return FailOfPlayer(ActivityIds.Unpaid, order.Amount);
-			if (ShiftRole == RoleIds.Barista && quality < RefundQuality)
+			if (ShiftRole == RoleIds.Barista && quality < RefundQuality && order.Amount > 0)
 			{
 				sale.Refund = true;
 				return FailOfPlayer(ActivityIds.Refund, order.Amount);

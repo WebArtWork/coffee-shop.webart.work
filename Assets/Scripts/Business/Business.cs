@@ -179,7 +179,7 @@ namespace WebArtWork.CoffeeShop
 
 		double Demand(bool now, Location location)
 		{
-			var customers = 72 * location.People * (1 + location.Talk * ((State.Rating - 1) / 4 * 1.5 - 0.5));
+			var customers = 72 * location.People * (1 + location.Talk * RatingPart * ((State.Rating - 1) / 4 * 1.5 - 0.5));
 			if (location == _location) customers *= RivalFactor();
 			customers *= CurrentInterior?.Appeal ?? 1;
 			customers *= MenuDemand(location);
@@ -437,6 +437,13 @@ namespace WebArtWork.CoffeeShop
 					EquipmentMorning(listener);
 					OutsideMorning(listener);
 				}
+				if (s.RegularsDay != Day)
+				{
+					s.RegularsDay = Day;
+					RegularsMorning(listener);
+					WorkOutArrivals(tick / HourTicks);
+				}
+				PlanRegulars(tick);
 				if (s.LastDeliveryId == 0) FirstStock();
 				if (_failureDay != Day) PlanFailures(tick);
 				_dayReady = true;
@@ -455,21 +462,9 @@ namespace WebArtWork.CoffeeShop
 			while (s.ArrivalPart >= 1)
 			{
 				s.ArrivalPart -= 1;
-				s.Today.Arrived++;
-				s.Total.Arrived++;
-				s.HourArrived++;
-				if (s.Queue < QueueLimit)
-				{
-					Join();
-					listener?.CustomerJoined();
-				}
-				else
-				{
-					Lose(1);
-					listener?.CustomerLost();
-					Complain(s.Total.Arrived, true, listener);
-				}
+				Arrive(0, listener);
 			}
+			if (tick >= _nextRegular) RegularsCome(tick, listener);
 
 			if (WantsOrder) TakeOrder(listener);
 
@@ -479,9 +474,11 @@ namespace WebArtWork.CoffeeShop
 			{
 				s.ServicePart -= 1;
 				var waiter = TakeFromLine(false);
+				_guest = RegularOf(waiter.Number);
 				var order = NextOrder(_teamOrder, out var missing);
 				if (order == null) LeaveWithout(waiter, missing, listener);
 				else ServeByTeam(order, waiter, listener);
+				_guest = null;
 			}
 			LosePatience(listener);
 			if (ShiftRole != null) Neglect(listener);
@@ -500,6 +497,28 @@ namespace WebArtWork.CoffeeShop
 			s.Tick++;
 			if ((tick + 1) % HourTicks == 0) EndHour();
 			if (tick + 1 == OpenTicks) EndDay(listener);
+		}
+
+		/// <summary>Somebody comes in and queues, or sees the queue and goes. The number of a stranger is the next one; a regular brings their own.</summary>
+		void Arrive(long number, IBusinessListener listener)
+		{
+			var s = State;
+			s.Today.Arrived++;
+			s.Total.Arrived++;
+			s.HourArrived++;
+			if (number == 0) number = s.Total.Arrived;
+			if (s.Queue < QueueLimit)
+			{
+				Join(number);
+				listener?.CustomerJoined();
+				return;
+			}
+			Lose(1);
+			listener?.CustomerLost();
+			_guest = RegularOf(number);
+			Complain(number, true, listener);
+			_guest = null;
+			Disappointed(number, 0.10, listener);
 		}
 
 		/// <summary>Counted at the start of an hour: what changes in between costs something from the next one.</summary>
@@ -529,7 +548,8 @@ namespace WebArtWork.CoffeeShop
 		void WorkOutArrivals(int hour)
 		{
 			var dayMood = 0.88 + 0.24 * Chance.Unit(Chance.Mix((ulong)Day * 104729));
-			_arrivalsPerTick = Moving ? 0 : Demand(true) * OutsideGuests * dayMood * StreetOn(_location, Day) * _location.Hours[hour] / OpenTicks;
+			CountStrangers();
+			_arrivalsPerTick = Moving ? 0 : _strangers * Demand(true) * OutsideGuests * dayMood * StreetOn(_location, Day) * _location.Hours[hour] / OpenTicks;
 			if (State.HappyHour && IsHappy(hour)) _arrivalsPerTick *= HappyGuests;
 			_arrivalsReady = true;
 		}
@@ -578,9 +598,10 @@ namespace WebArtWork.CoffeeShop
 			if (!_ratesReady) WorkOutRates(TickOfDay / HourTicks);
 			var luck = Chance.Mix((ulong)(++s.CustomerNumber) * 2654435761);
 			var hour = Math.Min(OpenHours - 1, TickOfDay / HourTicks);
-			var line = ChooseDrink(Chance.Unit(luck), hour);
+			var usual = _guest == null ? -1 : Favourite(_guest, hour);
+			var line = usual >= 0 ? usual : ChooseDrink(Chance.Unit(luck), hour);
 			var drink = AllDrinks[line];
-			var plant = NeedsMilk(drink) && Chance.Of(s.CustomerNumber, 201) < PlantMilkShare;
+			var plant = _guest == null && NeedsMilk(drink) && Chance.Of(s.CustomerNumber, 201) < PlantMilkShare;
 			var lacks = Lacks(drink.Recipe, plant);
 			if (lacks >= 0)
 			{
@@ -614,6 +635,9 @@ namespace WebArtWork.CoffeeShop
 			order.Price = PriceNow(_menu[line], hour);
 			order.SnackPrice = dessert ? SnackPriceNow(DessertOnMenu, hour) : sandwich ? SnackPriceNow(SandwichOnMenu, hour) : 0;
 			order.Amount = order.Price + order.SnackPrice;
+			order.FullPrice = (int)order.Price;
+			order.Regular = _guest;
+			if (_guest != null) UseCard(_guest, order);
 			return order;
 		}
 
@@ -661,6 +685,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var s = State;
 			// Whoever still waits at closing time goes home without coffee.
+			foreach (var waiter in s.Line) Disappointed(waiter.Number, 0.05, listener);
 			Lose(s.Queue);
 			s.HourLost = 0;
 			s.Queue = 0;

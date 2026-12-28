@@ -12,11 +12,11 @@ Written 2026-12-28 from a review of version 0.1.0 on `master`. Status: see the t
 | 2 | [Receipts, payments and the till](#2-receipts-payments-and-the-till) | 1 | Large | [x] 2026-12-28 |
 | 3 | [Staff as people](#3-staff-as-people) | | Large | [x] 2026-12-28 |
 | 4 | [Taxes, contracts and bills](#4-taxes-contracts-and-bills) | 2, 3 | Medium | [x] 2026-12-28 |
-| 5 | [Menu and prices](#5-menu-and-prices) | 1, 2 | Medium | [ ] |
-| 6 | [Location and competitors](#6-location-and-competitors) | 4, 5 | Large | [ ] |
-| 7 | [Equipment](#7-equipment) | 4 | Medium | [ ] |
-| 8 | [Outside events](#8-outside-events) | 1, 7 | Medium | [ ] |
-| 9 | [Regular guests](#9-regular-guests) | 2, 5 | Medium | [ ] |
+| 5 | [Menu and prices](#5-menu-and-prices) | 1, 2 | Medium | [x] 2026-12-28 |
+| 6 | [Location and competitors](#6-location-and-competitors) | 4, 5 | Large | [x] 2026-12-28 |
+| 7 | [Equipment](#7-equipment) | 4 | Medium | [x] 2026-12-28 |
+| 8 | [Outside events](#8-outside-events) | 1, 7 | Medium | [x] 2026-12-28 |
+| 9 | [Regular guests](#9-regular-guests) | 2, 5 | Medium | [x] 2026-12-28 |
 | 10 | [Goals, loans and a second shop](#10-goals-loans-and-a-second-shop) | 4, 6 | Large | [ ] |
 | Later | [Real software](#after-the-ten-phases-real-software) | 1, 2 | | [ ] |
 
@@ -380,6 +380,17 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 **Recorded by loyalty cards:** `guest-joined`, `points-used`, `guest-lost` (negative).
 
 **Tests:** good service grows regulars, bad service loses them; the list has a cap; no real person's name or data anywhere.
+
+**Done 2026-12-28. What is different from the plan:**
+- 48 invented first names, all different from those of the team. No surnames.
+- A regular visit is mostly instead of a stranger, so the shop does not get twice as many guests. The rating itself counts a little less.
+- Trust comes slowly and goes quickly. It moves towards how the visits feel: waiting, coffee and a clean room. The same barista helps a little.
+- Somebody with little trust comes seldom, and is gone after two weeks without a visit. A price that jumps by 40% hurts most.
+- The program for loyalty cards invites by itself after ten days without a visit. In `Page`, then `Guests`, the player can do it after a week.
+- The tenth coffee is really free now, and `points-used` says who got it.
+- After a move only friends of the shop come along.
+- "The usual?" is asked from the second time on that the player makes a drink for a regular.
+- A save leaves out empty fields of activities and reviews, to stay under 100,000 characters.
 
 ## 10. Goals, loans and a second shop
 
