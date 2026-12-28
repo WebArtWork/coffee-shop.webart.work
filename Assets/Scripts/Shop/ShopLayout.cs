@@ -30,6 +30,17 @@ namespace WebArtWork.CoffeeShop
 			ShowSome(CupStock, cups);
 		}
 
+		/// <summary>The looks of the coffee machine, and the sign and smoke of a broken one.</summary>
+		public GameObject[] Machines = new GameObject[0];
+		public GameObject Broken;
+
+		public void ShowMachine(int look, bool broken)
+		{
+			for (var i = 0; i < Machines.Length; i++)
+				if (Machines[i].activeSelf != (i == look)) Machines[i].SetActive(i == look);
+			if (Broken != null && Broken.activeSelf != broken) Broken.SetActive(broken);
+		}
+
 		public void ShowCakes(int count) => ShowSome(Cakes, count);
 
 		static void ShowSome(GameObject[] things, int count)

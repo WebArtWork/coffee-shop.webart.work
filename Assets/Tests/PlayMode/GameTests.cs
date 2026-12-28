@@ -532,6 +532,44 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[UnityTest]
+		public IEnumerator Equipment_CanBeBoughtAndServed()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			var business = _game.Business;
+			business.State.Cash = 1_000_000;
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Interior);
+			yield return null;
+			yield return Press("Tab equipment");
+			foreach (var kind in EquipmentKinds.All)
+			{
+				business.Owned(kind).Wear = 0.4;
+				yield return Press("Equipment " + kind);
+				AssertUkrainian(kind);
+			}
+			yield return Press("Equipment " + EquipmentKinds.Machine);
+			yield return Press("Call service");
+			Assert.Less(business.Owned(EquipmentKinds.Machine).Wear, 0.1);
+			yield return Press("Auto service");
+			Assert.IsFalse(business.State.AutoService);
+			yield return Press("Get machine-two");
+			Assert.AreEqual("machine-two", business.Model(EquipmentKinds.Machine).Id);
+			_game.ShowGoods();
+			Assert.IsTrue(_game.Layout.Machines[2].activeSelf);
+			Assert.IsFalse(_game.Layout.Machines[0].activeSelf);
+			business.Break(EquipmentKinds.Machine);
+			_game.ShowGoods();
+			Assert.IsTrue(_game.Layout.Broken.activeSelf);
+			yield return null;
+			AssertUkrainian("Broken");
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Reports);
+			yield return null;
+			AssertUkrainian("Reports with machines");
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		[UnityTest]
 		public IEnumerator Shop_CanMove()
 		{
 			Say.Fixed = Language.Ukrainian;

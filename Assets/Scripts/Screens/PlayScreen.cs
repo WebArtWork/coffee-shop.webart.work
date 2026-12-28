@@ -297,8 +297,10 @@ namespace WebArtWork.CoffeeShop
 			if (result.Review != null) return Say.It("Sold for {0}. The guest wrote: {1}", UiKit.Money(result.Sale.Value.Amount), Say.It(SocialTexts.Of(result.Review)));
 			if (result.Sale != null) return result.Tip > 0 ? Say.It("Sold for {0}, tip {1}", UiKit.Money(result.Sale.Value.Amount), UiKit.Money(result.Tip)) : Say.It("Sold for {0}, no tip", UiKit.Money(result.Sale.Value.Amount));
 			if (result.Counted) return Say.It("The till is closed. Tomorrow everybody is more careful with cash.");
+			if (result.Cleaned) return Say.It("The machine is clean. It lives twice as long like this.");
 			switch (result.RoleId)
 			{
+				case RoleIds.Manager when result.Serviced != null: return Say.It("The service comes: {0}", Say.It(EquipmentKinds.Name(result.Serviced)));
 				case RoleIds.Manager when result.Taught != null: return Say.It("{0} learned something from you.", Say.It(result.Taught));
 				case RoleIds.Manager: return Say.It(result.Quality >= 0.5 ? "Solved. The rating goes up." : "They are still upset. The rating goes down.");
 				case RoleIds.PastryCook: return result.Desserts > 0 ? Say.It("Fresh desserts: {0}", result.Desserts) : Say.It("No desserts this time");

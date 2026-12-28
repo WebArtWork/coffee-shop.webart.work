@@ -138,6 +138,18 @@ namespace WebArtWork.CoffeeShop
 		public bool Cold, Seasonal;
 		public Part[] Recipe;
 
+		/// <summary>Made with the coffee machine or its steam, and with ground coffee.</summary>
+		public bool Machine => Id != "tea" && Id != "filter" && Id != "lemonade";
+		public bool Beans
+		{
+			get
+			{
+				foreach (var part in Recipe)
+					if (Catalog.Ingredients[part.Goods].Id == GoodsIds.Beans) return true;
+				return false;
+			}
+		}
+
 		/// <summary>From the hour after the opening.</summary>
 		public double TasteAt(int hour) => hour < 4 ? Morning : hour < 8 ? Noon : Evening;
 

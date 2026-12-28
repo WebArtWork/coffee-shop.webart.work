@@ -8,7 +8,7 @@ namespace WebArtWork.CoffeeShop
 	/// <summary>Stable ids of the bills. They go into the save: never rename them.</summary>
 	public static class BillIds
 	{
-		public const string Rent = "rent", Power = "power", Software = "software", Tax = "tax", Social = "social", Fine = "fine";
+		public const string Rent = "rent", Power = "power", Software = "software", Tax = "tax", Social = "social", Fine = "fine", Equipment = "equipment";
 	}
 
 	/// <summary>Something that has to be paid until a day.</summary>
@@ -60,7 +60,7 @@ namespace WebArtWork.CoffeeShop
 		public int DayOfMonth => (int)((Day - 1) % MonthDays) + 1;
 
 		/// <summary>Costs of this month that have no bill yet.</summary>
-		double Growing => State.UntaxedSales * Taxes2026.UntaxedFine + State.RentOwed + State.PowerOwed + State.SoftwareOwed + State.TaxOwed + State.SocialOwed;
+		double Growing => State.UntaxedSales * Taxes2026.UntaxedFine + State.EquipmentOwed + State.RentOwed + State.PowerOwed + State.SoftwareOwed + State.TaxOwed + State.SocialOwed;
 
 		/// <summary>Everything the shop owes: wages, bills, and the costs of this month.</summary>
 		public double Owed
@@ -102,7 +102,7 @@ namespace WebArtWork.CoffeeShop
 			var s = State;
 			_rentPerHour = _location.Rent / OpenHours;
 			_softwarePerHour = SoftwarePerDay / OpenHours;
-			_powerPerHour = Catalog.DayPower / OpenHours;
+			_powerPerHour = (Catalog.DayPower + _morePower) / OpenHours;
 			_taxPerHour = (Taxes2026.OwnerSocial + (s.TaxGroup == 2 ? Taxes2026.Group2Tax + Taxes2026.Group2Levy : 0)) / MonthDays / OpenHours;
 			_taxRate = s.TaxGroup == 2 ? 0 : Taxes2026.Group3Tax + Taxes2026.Group3Levy;
 			_untaxedChance = UntaxedShare * (HasSoftware(SoftwareIds.Accounting) ? 0.6 : 1) * (1 - 0.9 * Math.Min(1, Best(RoleIds.Accountant)));
@@ -122,6 +122,7 @@ namespace WebArtWork.CoffeeShop
 			s.TaxOwed += _taxPerHour;
 			Book(ref s.Today.SocialTax, ref s.Total.SocialTax, _socialPerHour);
 			s.SocialOwed += _socialPerHour;
+			PayForEquipment(_equipmentPerHour);
 		}
 
 		/// <summary>The part of a sale that the state wants.</summary>
@@ -149,6 +150,7 @@ namespace WebArtWork.CoffeeShop
 				Send(BillIds.Software, ref s.SoftwareOwed, 3);
 				Send(BillIds.Rent, ref s.RentOwed, 5);
 				Send(BillIds.Power, ref s.PowerOwed, 10);
+				Send(BillIds.Equipment, ref s.EquipmentOwed, 12);
 				Report();
 				Send(BillIds.Tax, ref s.TaxOwed, 20);
 				Send(BillIds.Social, ref s.SocialOwed, 20);
@@ -329,6 +331,7 @@ namespace WebArtWork.CoffeeShop
 			Expect(BillIds.Software, s.SoftwareOwed, 3);
 			Expect(BillIds.Rent, s.RentOwed, 5);
 			Expect(BillIds.Power, s.PowerOwed, 10);
+			Expect(BillIds.Equipment, s.EquipmentOwed, 12);
 			Expect(BillIds.Tax, s.TaxOwed, 20);
 			Expect(BillIds.Social, s.SocialOwed, 20);
 			var wages = WagesPerDay;

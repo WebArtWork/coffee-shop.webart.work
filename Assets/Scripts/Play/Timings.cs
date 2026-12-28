@@ -30,6 +30,10 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Water through a paper filter, two and a half to three and a half minutes: an estimate.</summary>
 		public static readonly WorkTime Filter = new WorkTime(2.5 * Minute, 3.5 * Minute, 5 * Minute, 18);
 
+		/// <summary>Several short rinses with cleaning powder in the evening: an estimate.</summary>
+		public static readonly WorkTime Rinse = new WorkTime(40, 60, 90, 5);
+		public static readonly WorkTime SteamPipe = new WorkTime(5, 9, 16, Counter);
+
 		// ---- Cashier ----
 		/// <summary>A contactless payment takes about 8 to 16 seconds with the receipt.</summary>
 		public static readonly WorkTime Card = WorkTime.Of(12, Counter);

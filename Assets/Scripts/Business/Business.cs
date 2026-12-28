@@ -85,6 +85,7 @@ namespace WebArtWork.CoffeeShop
 			SetUpShelves();
 			SetUpMenu();
 			SetUpLocation();
+			SetUpEquipment();
 			// A save from before there was a plan.
 			if (Employed > Taxes2026.Group2People) state.TaxGroup = 3;
 			if (state.PlannedWeek < 0 && state.Team.Count > 0) PlanWeek();
@@ -156,13 +157,17 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (!MenuIsReady) WorkOutMenu();
 			double capacity;
-			if (baristas == 0 && cashiers == 0) capacity = 5.8 / _effort;
-			else capacity = Math.Min((baristas == 0 ? 7 : baristas * 11) / _effort, cashiers == 0 ? 10 : cashiers * 22);
+			if (baristas == 0 && cashiers == 0) capacity = 5.8 * Alone(_baristaSpeed * _tillSpeed) / _effort;
+			else capacity = Math.Min((baristas == 0 ? 7 : baristas * 11) * _baristaSpeed / _effort, (cashiers == 0 ? 10 : cashiers * 22) * _tillSpeed);
 			// A small team arranges itself; a big one without a manager gets in its own way.
 			if (manager > 0) capacity *= 1 + 0.10 * manager;
 			else if (people >= BigTeam) capacity *= 0.70;
-			return capacity;
+			// More people do not make the machine quicker.
+			return _machineCups > 0 ? Math.Min(capacity, _machineCups) : capacity;
 		}
+
+		/// <summary>One person who does everything waits less for machines, but a broken till hurts all the same.</summary>
+		static double Alone(double speed) => speed > 1 ? 1 + (speed - 1) * 0.3 : speed;
 
 		/// <summary>Customers who want to come in on an average day with the business as it is now.</summary>
 		public double CustomersPerDay => Demand(false);
@@ -206,7 +211,7 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
-		public double FixedCostsPerDay => _location.Rent + Catalog.DayPower + WagesPerDay + SoftwarePerDay;
+		public double FixedCostsPerDay => _location.Rent + Catalog.DayPower + _morePower + EquipmentPerDay + WagesPerDay + SoftwarePerDay;
 
 		/// <summary>Why the shop closed by itself; {0} is the day.</summary>
 		public const string OutOfMoney = "The shop ran out of money on day {0} and closed. Cut the costs and open again: working alone always pays the rent.";
@@ -426,6 +431,7 @@ namespace WebArtWork.CoffeeShop
 					BillsMorning(listener);
 					if (!s.Open) return;
 					RivalsMorning();
+					EquipmentMorning();
 				}
 				if (s.LastDeliveryId == 0) FirstStock();
 				if (_failureDay != Day) PlanFailures(tick);
@@ -539,7 +545,7 @@ namespace WebArtWork.CoffeeShop
 			WorkOutBills();
 
 			var cook = Here(RoleIds.PastryCook) > 0 ? Skill(RoleIds.PastryCook, true) : Best(RoleIds.PastryCook);
-			_dessertFactor = cook > 0 ? 1 + 0.8 * cook : 1;
+			_dessertFactor = (cook > 0 ? (1 + 0.8 * cook) * _ovenTaste : 1) * _displayTaste;
 			_cook = Best(RoleIds.PastryCook) > 0;
 			_seats = Seats;
 			WorkOutFailures();
@@ -625,13 +631,14 @@ namespace WebArtWork.CoffeeShop
 		{
 			var s = State;
 			// The owner wipes the tables too, but cannot keep up with a full shop.
-			s.Cleanliness = Clamp(s.Cleanliness - s.HourServed * 0.004 + 0.02 + 0.10 * Skill(RoleIds.Cleaner, true), 0.2, 1);
+			s.Cleanliness = Clamp(s.Cleanliness - s.HourServed * 0.004 + 0.02 + _washing + 0.10 * Skill(RoleIds.Cleaner, true), 0.2, 1);
 
 			if (s.HourServed + s.HourLost > 0)
 			{
 				var served = s.HourServed / (double)(s.HourServed + s.HourLost);
 				var baristas = Here(RoleIds.Barista);
 				var coffee = baristas > 0 ? Clamp((Skill(RoleIds.Barista, false) / baristas - 0.6) / 0.65, 0, 1) : 0.4;
+				coffee = Clamp(coffee + _coffeeQuality, 0, 1);
 				var score = 0.50 * served * served + 0.20 * s.Cleanliness + 0.15 * (CurrentInterior?.Comfort ?? 0) + 0.15 * coffee;
 				var target = 1 + 4 * score;
 				s.Rating = Clamp(s.Rating + (target - s.Rating) * 0.02, 1, 5);
@@ -663,6 +670,7 @@ namespace WebArtWork.CoffeeShop
 			s.Today = new Ledger();
 			RecordDay(day);
 			CloseTill(day);
+			EquipmentEvening(day);
 			OrderGoods();
 			StaffEvening(day, listener);
 			listener?.DayEnded(day);

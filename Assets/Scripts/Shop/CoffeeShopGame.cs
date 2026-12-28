@@ -131,6 +131,15 @@ namespace WebArtWork.CoffeeShop
 		public void UseInterior(string id) => Decide(Business.UseInterior(id), ShopSound.Buy, true);
 		public void CountPeople(string locationId) => Decide(Business.CountPeople(locationId), ShopSound.Buy, false);
 
+		public void BuyEquipment(string modelId) => Decide(Business.BuyEquipment(modelId), ShopSound.Buy, false);
+		public void CallService(string kind) => Decide(Business.CallService(kind), ShopSound.Hire, false);
+
+		public void SetAutoService(bool on)
+		{
+			Business.SetAutoService(on);
+			Decide(null, ShopSound.Click, false);
+		}
+
 		public void Move(string locationId)
 		{
 			Play.End();
@@ -298,6 +307,7 @@ namespace WebArtWork.CoffeeShop
 			_nextGoods = Time.unscaledTime + 0.5f;
 			if (Layout == null) return;
 			Layout.ShowCakes(Business.DessertsOnDisplay);
+			Layout.ShowMachine(Business.Model(EquipmentKinds.Machine).Look, Business.IsBroken(EquipmentKinds.Machine));
 			// While the player counts, the shelf stays as it was at the first look.
 			if (Play.Job is PurchasingJob) return;
 			Layout.ShowStock(PurchasingJob.OnShelf(Business, GoodsIds.Beans, out _), PurchasingJob.OnShelf(Business, GoodsIds.Milk, out _), PurchasingJob.OnShelf(Business, GoodsIds.Cups, out _));

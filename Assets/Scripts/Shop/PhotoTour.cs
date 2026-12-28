@@ -10,7 +10,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-from number]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-from number]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -239,6 +239,46 @@ namespace WebArtWork.CoffeeShop
 			var clock = CoffeeShopGame.Now;
 			CoffeeShopGame.Now = () => clock() + 3 * 3600 * 1000;
 			yield return Shot("f8-away", 1f);
+			Application.Quit();
+		}
+
+		/// <summary>The machines: their page, a worn and a broken one, each look, and the cleaning in the evening.</summary>
+		IEnumerator Equipment()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 900000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.BuySoftware(SoftwareIds.Stock);
+			_game.UseInterior(InteriorIds.Garden);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			business.Advance(Business.DayTicks * 31 + 200);
+			business.Owned(EquipmentKinds.Machine).Wear = 0.47;
+			_screens.Open(GameScreens.Place.Interior);
+			Press("Tab equipment");
+			yield return Shot("e1-machine");
+			Press("Equipment " + EquipmentKinds.Grinder);
+			yield return Shot("e2-grinder");
+			business.Break(EquipmentKinds.Machine);
+			_game.ShowGoods();
+			Press("Equipment " + EquipmentKinds.Machine);
+			yield return Shot("e3-broken");
+			_screens.Open(GameScreens.Place.None);
+			yield return Shot("e4-smoke", 1.5f);
+			_screens.Open(GameScreens.Place.Interior);
+			foreach (var model in new[] { "machine-one", "machine-two", "machine-three" })
+			{
+				Press("Get " + model);
+				yield return Shot("e5-" + model);
+			}
+			_screens.Open(GameScreens.Place.Reports);
+			yield return Shot("e6-reports");
+			_screens.Open(GameScreens.Place.None);
+			business.Advance(Business.OpenTicks - 50 - business.State.Tick % Business.DayTicks);
+			_game.StartShift(RoleIds.Barista);
+			yield return Shot("e7-cleaning", 1f);
 			Application.Quit();
 		}
 
@@ -482,6 +522,11 @@ namespace WebArtWork.CoffeeShop
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-stock") >= 0)
 			{
 				yield return Stock();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-equipment") >= 0)
+			{
+				yield return Equipment();
 				yield break;
 			}
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-place") >= 0)

@@ -30,7 +30,8 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The open tab of the reports: money, receipts, bills.</summary>
 		int _report;
 		readonly PlacePanel _place;
-		/// <summary>The open tab of the interior: interior, place.</summary>
+		readonly EquipmentPanel _equipment;
+		/// <summary>The open tab of the interior: interior, place, equipment.</summary>
 		int _interior;
 		bool _activities;
 
@@ -48,6 +49,7 @@ namespace WebArtWork.CoffeeShop
 			_receipts = new ReceiptsPanel(kit, game);
 			_bills = new BillsPanel(kit, game);
 			_place = new PlacePanel(kit, game);
+			_equipment = new EquipmentPanel(kit, game);
 		}
 
 		/// <summary>What the software place shows the next time it is drawn.</summary>
@@ -204,6 +206,7 @@ namespace WebArtWork.CoffeeShop
 			if (last != null && last.Profit < 0) return "You lost money yesterday. Do you need everybody on the team already?";
 			if (business.Count(RoleIds.PastryCook) == 0 && state.Cash > 15000 && business.CustomersPerDay > 110) return "Many guests, no cakes of your own. A pastry cook would pay off.";
 			if (business.Count(RoleIds.Marketing) == 0 && state.Cash > 15000) return "The team has time for more guests. A marketing specialist would bring them.";
+			if (business.IsBroken(EquipmentKinds.Machine)) return "The coffee machine is broken: there is only tea and filter coffee until it is repaired.";
 			if (business.PriceOfMenu > 1.2) return "Prices are far above the usual ones, and people tell each other. Look into Shop, Menu.";
 			if (business.MenuLength < 10 && state.Total.Served > 1000 && business.Count(RoleIds.Barista) > 0) return "The menu is short. Two or three new drinks bring more guests: Shop, Menu.";
 			foreach (var software in Catalog.SoftwareList)
@@ -264,8 +267,8 @@ namespace WebArtWork.CoffeeShop
 
 		Action Interior(RectTransform panel, Action rebuild)
 		{
-			Title(panel, "Interior", _interior == 1 ? "The place decides who walks past, and how many." : "What you bought stays yours: change it whenever you like.");
-			var names = new[] { "Interior", "Place" };
+			Title(panel, "Interior", _interior == 1 ? "The place decides who walks past, and how many." : _interior == 2 ? _equipment.About() : "What you bought stays yours: change it whenever you like.");
+			var names = new[] { "Interior", "Place", "Equipment" };
 			var part = (Inner - 8f * (names.Length - 1)) / names.Length;
 			for (var i = 0; i < names.Length; i++)
 			{
@@ -277,6 +280,7 @@ namespace WebArtWork.CoffeeShop
 				}, 24).name = "Tab " + names[i].ToLowerInvariant();
 			}
 			if (_interior == 1) return _place.Fill(panel, Left, 162, Inner, rebuild);
+			if (_interior == 2) return _equipment.Fill(panel, Left, 162, Inner, rebuild);
 			var live = new List<Action>();
 			for (var i = 0; i < Catalog.Interiors.Count; i++)
 			{
@@ -330,8 +334,8 @@ namespace WebArtWork.CoffeeShop
 			}
 			if (_report == 1) return _receipts.Fill(panel, Left, 160, Inner, rebuild);
 			if (_report == 2) return _bills.Fill(panel, Left, 160, Inner, rebuild);
-			var names = new[] { "Served", "Left without coffee", "Sales", "Ingredients", "Thrown away", "Wages", "Social tax for the team", "Rent", "Electricity", "Software", "Taxes", "Fines", "Card fees", "Failures and theft", "Profit" };
-			const float line = 27f;
+			var names = new[] { "Served", "Left without coffee", "Sales", "Ingredients", "Thrown away", "Wages", "Social tax for the team", "Rent", "Electricity", "Software", "Taxes", "Fines", "Machines and service", "Card fees", "Failures and theft", "Profit" };
+			const float line = 25.5f;
 			var heads = new[] { "Today", "Yesterday", "All time" };
 			var cells = new Text[names.Length, heads.Length];
 			for (var c = 0; c < heads.Length; c++) _kit.Text(panel, heads[c], 292 + c * 158, 154, 148, 32, 21, Palette.Muted, TextAnchor.MiddleRight, true, false);
@@ -367,13 +371,13 @@ namespace WebArtWork.CoffeeShop
 
 		static void Column(Text[,] cells, int c, Ledger ledger)
 		{
-			var values = new[] { ledger.Sales, -ledger.Ingredients, -ledger.Waste, -ledger.Wages, -ledger.SocialTax, -ledger.Rent, -ledger.Utilities, -ledger.Software, -ledger.Taxes, -ledger.Fines, -ledger.CardFees, -ledger.Losses, ledger.Profit };
+			var values = new[] { ledger.Sales, -ledger.Ingredients, -ledger.Waste, -ledger.Wages, -ledger.SocialTax, -ledger.Rent, -ledger.Utilities, -ledger.Software, -ledger.Taxes, -ledger.Fines, -ledger.Equipment, -ledger.CardFees, -ledger.Losses, ledger.Profit };
 			UiBuilder.SetText(cells[0, c], UiKit.Whole(ledger.Served));
 			UiBuilder.SetText(cells[1, c], UiKit.Whole(ledger.Lost));
 			for (var i = 0; i < values.Length; i++) UiBuilder.SetText(cells[i + 2, c], UiKit.Money(values[i]));
-			cells[10, c].color = ledger.Fines > 0.5 ? Palette.Danger : Palette.Ink;
-			cells[12, c].color = ledger.Losses > 0.5 ? Palette.Danger : Palette.Ink;
-			cells[13, c].color = ledger.Profit < -0.5 ? Palette.Danger : Palette.Good;
+			cells[11, c].color = ledger.Fines > 0.5 ? Palette.Danger : Palette.Ink;
+			cells[14, c].color = ledger.Losses > 0.5 ? Palette.Danger : Palette.Ink;
+			cells[15, c].color = ledger.Profit < -0.5 ? Palette.Danger : Palette.Good;
 		}
 
 		const float ChartHeight = 146f;

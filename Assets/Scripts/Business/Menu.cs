@@ -237,12 +237,13 @@ namespace WebArtWork.CoffeeShop
 				{
 					var taste = _menu[i].On ? TasteOf(AllDrinks[i], _menu[i], hour) : 0;
 					all += taste;
-					_drinkEnds[hour, i] = sum += _menu[i].Ready ? taste : 0;
+					_drinkEnds[hour, i] = sum += _menu[i].Ready && CanMake(AllDrinks[i]) ? taste : 0;
 				}
 				for (var i = 0; i < AllDrinks.Length; i++)
 					if (_menu[i].On) _drinkShares[i] += TasteOf(AllDrinks[i], _menu[i], hour) / all * _location.Hours[hour] / OpenHours;
 			}
 
+			_offered = OfferedPart();
 			var (effort, price, usual) = (0.0, 0.0, 0.0);
 			for (var i = 0; i < AllDrinks.Length; i++)
 			{
@@ -262,6 +263,18 @@ namespace WebArtWork.CoffeeShop
 			_menuReady = true;
 		}
 
+		/// <summary>1 when everything on the menu can be made. Without a machine many people turn around.</summary>
+		double _offered = 1;
+
+		double OfferedPart()
+		{
+			if (_machineWorks && _grinderWorks) return 1;
+			var part = 0.0;
+			for (var i = 0; i < AllDrinks.Length; i++)
+				if (CanMake(AllDrinks[i])) part += _drinkShares[i];
+			return 0.35 + 0.65 * part;
+		}
+
 		double SnackTaste(MenuLine line, int usual) => !line.On ? 0 : Math.Exp(-PriceTaste * (line.Price / (double)usual - 1)) * (State.Combo ? ComboTaste : 1);
 
 		/// <summary>Guests because of the menu and its prices: 1 for the first menu at normal prices.</summary>
@@ -271,7 +284,7 @@ namespace WebArtWork.CoffeeShop
 			var price = _menuPrice / location.Wallet;
 			// A place with good reviews may ask for a little more.
 			if (price > 1) price = Math.Max(1, price - PricePerStar * (State.Rating - 3.5));
-			return _variety * Math.Exp(-PriceDemand * (price - 1) - 5 * Math.Max(0, price - TooExpensive));
+			return _offered * _variety * Math.Exp(-PriceDemand * (price - 1) - 5 * Math.Max(0, price - TooExpensive));
 		}
 
 		/// <summary>Guests of a whole day because of the cheap hours.</summary>
@@ -291,8 +304,9 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < last; i++)
 				if (pick < _drinkEnds[hour, i]) return i;
 			for (var i = last; i > 0; i--)
-				if (_menu[i].On && _menu[i].Ready) return i;
-			return 0;
+				if (_menu[i].On && _menu[i].Ready && CanMake(AllDrinks[i])) return i;
+			// Nothing on the menu works without the machine: tea always does.
+			return CanMake(AllDrinks[0]) ? 0 : Array.FindIndex(AllDrinks, d => d.Id == "tea");
 		}
 
 		int PriceNow(MenuLine line, int hour) => State.HappyHour && IsHappy(hour) ? (int)Math.Round(line.Price * (1 - HappyDiscount)) : line.Price;
