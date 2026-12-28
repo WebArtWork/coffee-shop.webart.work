@@ -764,7 +764,7 @@ namespace WebArtWork.CoffeeShop
 			["Starts today"] = "Починає сьогодні",
 			["Starts on day {0}"] = "Починає в день {0}",
 			["Mood {0}%"] = "Настрій {0}%",
-			["Raise"] = "Підвищити",
+			["Raise"] = "Додати",
 			["Leaves on day {0}"] = "Іде в день {0}",
 			["Ill until day {0}"] = "Хворіє до дня {0}",
 			["Wants {0} a day"] = "Хоче {0} на день",

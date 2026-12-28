@@ -52,7 +52,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < Catalog.Roles.Count; i++)
 			{
 				var role = Catalog.Roles[i];
-				var button = _kit.Button(panel, Say.It(role.Name) + "\n" + Say.It("{0} of {1}", Business.Count(role.Id), Business.TeamLimit(role)), Left, 164 + i * 76, 220, 70, role.Id == _role ? UiKit.Look.Primary : UiKit.Look.Quiet, () =>
+				var button = _kit.Button(panel, Say.It(role.Name) + "\n" + Say.It("{0} of {1}", Business.Count(role.Id), Business.TeamLimit(role)), Left, 164 + i * 76, 178, 70, role.Id == _role ? UiKit.Look.Primary : UiKit.Look.Quiet, () =>
 				{
 					_role = role.Id;
 					rebuild();
@@ -61,8 +61,8 @@ namespace WebArtWork.CoffeeShop
 			}
 
 			var chosen = Catalog.Role(_role);
-			const float x = Left + 236f;
-			const float width = Inner - 236f;
+			const float x = Left + 190f;
+			const float width = Inner - 190f;
 			var play = _kit.Button(panel, "Play", x + width - 128, 162, 128, 44, UiKit.Look.Accent, () => _game.StartShift(chosen.Id), 24);
 			play.name = "Play as " + chosen.Id;
 			_kit.Text(panel, chosen.Name, x, 162, width - 140, 42, 30, Palette.Ink, TextAnchor.MiddleLeft, true, false);
@@ -94,7 +94,7 @@ namespace WebArtWork.CoffeeShop
 				{
 					if (y + 54f > Panels.Height - 14f) break;
 					var card = Card(panel, candidate, x, y, width, 54f);
-					_kit.Text(card, candidate.StartDay <= Business.Day ? Say.It("Starts today") : Say.It("Starts on day {0}", candidate.StartDay), 226, 0, 146, 54, 19, Palette.Muted);
+					_kit.Text(card, candidate.StartDay <= Business.Day ? Say.It("Starts today") : Say.It("Starts on day {0}", candidate.StartDay), 266, 0, 146, 54, 19, Palette.Muted);
 					var button = _kit.Button(card, "Hire", width - 122, 6, 114, 42, UiKit.Look.Primary, () => _game.Hire(candidate), 23);
 					button.name = "Hire " + candidate.Id;
 					live.Add(() => UiKit.SetState(button, Business.WhyNotHire(candidate.RoleId) == null, UiKit.Look.Primary, "Hire"));
@@ -113,24 +113,24 @@ namespace WebArtWork.CoffeeShop
 		RectTransform Card(RectTransform panel, Employee person, float x, float y, float width, float height)
 		{
 			var card = _kit.Card("Person", panel, x, y, width, height, Palette.Oat, 0.6f);
-			_kit.Text(card, person.Name, 14, height / 2 - 27, 108, 28, 22, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(card, Say.It("{0} a day", UiKit.Money(person.DayWage)), 14, height / 2, 108, 26, 18, Palette.Muted, TextAnchor.MiddleLeft, false, false);
-			_kit.Text(card, Say.It("Skill {0}%", Math.Round(person.Skill * 100)), 126, height / 2 - 27, 96, 28, 19, person.Skill >= 1.05 ? Palette.Good : person.Skill < 0.9 ? Palette.Danger : Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(card, person.Name, 14, height / 2 - 27, 128, 28, 22, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(card, Say.It("{0} a day", UiKit.Money(person.DayWage)), 14, height / 2, 128, 26, 18, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			_kit.Text(card, Say.It("Skill {0}%", Math.Round(person.Skill * 100)), 144, height / 2 - 27, 118, 28, 19, person.Skill >= 1.05 ? Palette.Good : person.Skill < 0.9 ? Palette.Danger : Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			return card;
 		}
 
 		Action Hired(RectTransform panel, Employee person, float x, float y, float width)
 		{
 			var card = Card(panel, person, x, y, width, 60f);
-			var mood = _kit.Text(card, "", 126, 30, 96, 26, 19, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-			var state = _kit.Text(card, "", 226, 3, 104, 54, 18, Palette.Muted);
-			var talk = _kit.Button(card, "Talk", width - 166, 9, 80, 42, UiKit.Look.Quiet, () =>
+			var mood = _kit.Text(card, "", 144, 30, 118, 26, 19, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			var state = _kit.Text(card, "", 266, 3, 102, 54, 18, Palette.Muted);
+			var talk = _kit.Button(card, "Talk", width - 176, 9, 86, 42, UiKit.Look.Quiet, () =>
 			{
 				if (Pays(person)) _game.Raise(person.Id);
 				else _game.Talk(person.Id);
 			}, 19);
 			talk.name = "Talk " + person.Id;
-			_kit.Button(card, "Let go", width - 82, 9, 76, 42, UiKit.Look.Quiet, () => _game.LetGo(person.Id), 19);
+			_kit.Button(card, "Let go", width - 86, 9, 80, 42, UiKit.Look.Quiet, () => _game.LetGo(person.Id), 19);
 			return () =>
 			{
 				UiBuilder.SetText(mood, Say.It("Mood {0}%", Math.Round(person.Mood * 100)));
