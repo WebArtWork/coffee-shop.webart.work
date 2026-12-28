@@ -290,14 +290,22 @@ namespace WebArtWork.CoffeeShop
 			foreach (var regular in State.Regulars) (regular.Trust, regular.LastDay) = (0.5, Day + _location.Days);
 		}
 
-		/// <summary>How good the coffee of the team is, 0 to 1.</summary>
-		double CoffeeOfTeam
+		/// <summary>The part of the people in it; below 0 when it has to be counted again. See <see cref="LookAtTeam"/>.</summary>
+		double _baristasCoffee = -1;
+		bool _baristasHere;
+
+		double BaristasCoffee
 		{
 			get
 			{
+				if (_baristasCoffee >= 0) return _baristasCoffee;
 				var baristas = Here(RoleIds.Barista);
-				return Clamp((baristas > 0 ? Clamp((Skill(RoleIds.Barista, false) / baristas - 0.6) / 0.55, 0, 1) : 0.5) + _coffeeQuality, 0, 1);
+				_baristasHere = baristas > 0;
+				return _baristasCoffee = _baristasHere ? Clamp((Skill(RoleIds.Barista, false) / baristas - 0.6) / 0.55, 0, 1) : 0.5;
 			}
 		}
+
+		/// <summary>How good the coffee of the team is, 0 to 1.</summary>
+		double CoffeeOfTeam => Clamp(BaristasCoffee + _coffeeQuality, 0, 1);
 	}
 }

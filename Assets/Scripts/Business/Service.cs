@@ -62,19 +62,24 @@ namespace WebArtWork.CoffeeShop
 		long HourNumber => (Day - 1) * OpenHours + Math.Min(TickOfDay / HourTicks, OpenHours - 1);
 
 		/// <summary>How likely this person takes a pause in an hour: people who know their work do it less, and a manager or a talk helps.</summary>
-		public double PauseChance(Employee employee)
+		public double PauseChance(Employee employee) => PauseChance(employee, SomebodyWatches);
+
+		/// <summary>A manager keeps the others at work, a person or the player.</summary>
+		bool SomebodyWatches => Here(RoleIds.Manager) > 0 || (ShiftRole == RoleIds.Manager && !_attention.Idle);
+
+		double PauseChance(Employee employee, bool watched)
 		{
 			var chance = 0.11 * Math.Max(0.05, 1.32 - employee.Skill) * Carelessness(employee);
-			if (employee.RoleId != RoleIds.Manager && (Here(RoleIds.Manager) > 0 || (ShiftRole == RoleIds.Manager && !_attention.Idle))) chance *= 0.4;
+			if (watched && employee.RoleId != RoleIds.Manager) chance *= 0.4;
 			if (Day - employee.TalkedDay < TalkDays) chance *= 0.35;
 			return chance;
 		}
 
-		bool Pause(Employee employee, out int from, out int to)
+		bool Pause(Employee employee, bool watched, out int from, out int to)
 		{
 			from = to = 0;
 			var hour = HourNumber;
-			return employee.AwakeHour != hour && Pauses.In(employee.Hash - 1, hour, PauseChance(employee), HourTicks, ShortestPause, LongestPause, out from, out to);
+			return employee.AwakeHour != hour && Pauses.In(employee.Hash - 1, hour, PauseChance(employee, watched), HourTicks, ShortestPause, LongestPause, out from, out to);
 		}
 
 		/// <summary>Stands with a phone instead of working.</summary>
@@ -86,6 +91,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			SeeWhoIsHere();
 			_askedRole = null;
+			_baristasCoffee = -1;
 			var count = _idle.Count;
 			var first = count > 0 ? _idle[0] : null;
 			_idle.Clear();
@@ -95,6 +101,7 @@ namespace WebArtWork.CoffeeShop
 				var minute = TickOfDay % HourTicks;
 				var hourStart = TickOfDay - minute;
 				var replaced = false;
+				var watched = SomebodyWatches;
 				foreach (var employee in State.Team)
 				{
 					if (!employee.Here || employee.Contract == Contract.Outsourced) continue;
@@ -104,7 +111,7 @@ namespace WebArtWork.CoffeeShop
 						replaced = true;
 						continue;
 					}
-					if (!Pause(employee, out var from, out var to)) continue;
+					if (!Pause(employee, watched, out var from, out var to)) continue;
 					if (minute >= from && minute < to) _idle.Add(employee);
 					if (minute < from) _nextChange = Math.Min(_nextChange, hourStart + from);
 					else if (minute < to) _nextChange = Math.Min(_nextChange, hourStart + to);
@@ -266,9 +273,9 @@ namespace WebArtWork.CoffeeShop
 		void Praise(Waiter waiter, IBusinessListener listener)
 		{
 			if (Chance.Of(waiter.Number, 41) >= 0.12) return;
-			var baristas = Here(RoleIds.Barista);
+			var coffee = BaristasCoffee;
 			See(ReasonIds.Quick, ReasonIds.Wait, 1 - waiter.Annoyed(State.Tick), 0.35);
-			See(ReasonIds.GoodCoffee, ReasonIds.BadCoffee, baristas > 0 ? Clamp((Skill(RoleIds.Barista, false) / baristas - 0.6) / 0.55, 0, 1) : 0.45, 0.30);
+			See(ReasonIds.GoodCoffee, ReasonIds.BadCoffee, _baristasHere ? coffee : 0.45, 0.30);
 			See(ReasonIds.Clean, ReasonIds.Dirty, State.Cleanliness, 0.20);
 			See(ReasonIds.Cozy, ReasonIds.Plain, CurrentInterior?.Comfort ?? 0, 0.15);
 			Tell(waiter.Number, listener);
