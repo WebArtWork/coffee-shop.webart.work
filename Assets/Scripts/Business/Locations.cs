@@ -37,6 +37,13 @@ namespace WebArtWork.CoffeeShop
 		public double Talk = 1;
 		/// <summary>The part of the seats of the interior that fits in.</summary>
 		public double Room = 1;
+		/// <summary>How much the weather matters: 1 for a normal street, below 0 where people hide from the rain.</summary>
+		public double Outdoor = 1;
+		/// <summary>Seats of a summer terrace; 0 when it is not allowed.</summary>
+		public int Terrace;
+		public bool Festivals;
+		/// <summary>The building has its own generators.</summary>
+		public bool OwnPower;
 		/// <summary>The electric power of the place in kilowatts.</summary>
 		public int Power;
 		public Rival[] Rivals;
@@ -68,7 +75,7 @@ namespace WebArtWork.CoffeeShop
 			new Location
 			{
 				Id = LocationIds.Estate, Name = "Housing estate", About = "Neighbours who come back, and everybody hears about mistakes.",
-				Rent = Catalog.DayRent, Price = 8000, Days = 2, Weekend = 1.2, Hurry = 0.35, Table = 0.60, Power = 10, Months = SameMonths,
+				Rent = Catalog.DayRent, Price = 8000, Days = 2, Weekend = 1.2, Hurry = 0.35, Table = 0.60, Power = 10, Terrace = 6, Festivals = true, Months = SameMonths,
 				// The numbers of the game before there were places: an old shop goes on as it was.
 				Hours = new[] { 1.2, 1.6, 1.1, 0.8, 1.1, 1.3, 0.9, 0.8, 1.0, 1.2, 0.7, 0.3 },
 				Rivals = new[] { new Rival { Name = "Corner Cup" }, new Rival { Name = "Warm Beans" } },
@@ -76,14 +83,14 @@ namespace WebArtWork.CoffeeShop
 			new Location
 			{
 				Id = LocationIds.Office, Name = "Office district", About = "A rush in the morning and at noon, and quiet weekends.",
-				Rent = 2100, Price = 25000, Days = 3, People = 3.1, Weekend = 0.50, Hurry = 0.60, Table = 0.25, Wallet = 1.12, Talk = 0.9, Room = 0.8, Power = 15, Months = SameMonths,
+				Rent = 2100, Price = 25000, Days = 3, People = 3.75, Weekend = 0.50, Hurry = 0.60, Table = 0.25, Wallet = 1.12, Talk = 0.9, Room = 0.8, Power = 15, Outdoor = 0.7, Terrace = 6, Months = SameMonths,
 				Hours = new[] { 1.7, 2.0, 1.2, 0.9, 1.4, 1.6, 0.9, 0.7, 0.6, 0.5, 0.3, 0.2 },
 				Rivals = new[] { new Rival { Name = "Coffee Window", Price = 0.95 }, new Rival { Name = "Two Spoons", Price = 1.05, Rating = 3.8 } },
 			},
 			new Location
 			{
 				Id = LocationIds.Mall, Name = "Shopping centre", About = "Many people every day, many cafes, and a high rent.",
-				Rent = 3100, Price = 45000, Days = 4, People = 1.72, Weekend = 1.4, Hurry = 0.30, Table = 0.65, Wallet = 1.05, Talk = 0.6, Power = 25,
+				Rent = 3100, Price = 45000, Days = 4, People = 1.53, Weekend = 1.4, Hurry = 0.30, Table = 0.65, Wallet = 1.05, Talk = 0.6, Power = 25, Outdoor = -0.25, OwnPower = true,
 				Months = new[] { 1.0, 0.95, 0.9, 0.9, 0.85, 0.95, 1.05, 1.0, 1.15, 1.35, 0.95, 0.95 },
 				Hours = new[] { 0.3, 0.4, 0.6, 0.9, 1.1, 1.3, 1.2, 1.3, 1.4, 1.5, 1.2, 0.8 },
 				Rivals = new[] { new Rival { Name = "Big Bean", Price = 1.1, Rating = 3.8 }, new Rival { Name = "Quick Sip", Price = 0.9, Rating = 3.3 }, new Rival { Name = "Sweet Floor", Price = 1.05 } },
@@ -91,7 +98,7 @@ namespace WebArtWork.CoffeeShop
 			new Location
 			{
 				Id = LocationIds.OldTown, Name = "Old town", About = "Tourists who pay well in summer, and empty streets in winter.",
-				Rent = 2900, Price = 35000, Days = 4, People = 1.12, Weekend = 1.4, Hurry = 0.20, Table = 0.70, Wallet = 1.24, Talk = 0.7, Room = 0.7, Power = 8,
+				Rent = 2900, Price = 35000, Days = 4, People = 1.15, Weekend = 1.4, Hurry = 0.20, Table = 0.70, Wallet = 1.24, Talk = 0.7, Room = 0.7, Power = 8, Outdoor = 1.3, Terrace = 10, Festivals = true,
 				Months = new[] { 0.85, 1.0, 1.15, 1.25, 1.35, 1.35, 1.15, 0.95, 0.75, 0.9, 0.65, 0.65 },
 				Hours = new[] { 0.4, 0.7, 1.0, 1.2, 1.3, 1.2, 1.1, 1.2, 1.2, 1.1, 0.9, 0.7 },
 				Rivals = new[] { new Rival { Name = "Old Clock", Price = 1.15, Rating = 3.9 }, new Rival { Name = "Bridge Coffee", Price = 1.05 } },
@@ -99,7 +106,7 @@ namespace WebArtWork.CoffeeShop
 			new Location
 			{
 				Id = LocationIds.Kiosk, Name = "Kiosk at the station", About = "Cheap and small. No seats, everybody is in a hurry.",
-				Rent = 700, Price = 6000, Days = 1, People = 0.95, Weekend = 0.8, Hurry = 1, Wallet = 0.94, Talk = 0.8, Room = 0, Power = 5, Months = SameMonths,
+				Rent = 700, Price = 6000, Days = 1, People = 0.99, Weekend = 0.8, Hurry = 1, Wallet = 0.94, Talk = 0.8, Room = 0, Power = 5, Outdoor = 0.5, Months = SameMonths,
 				Hours = new[] { 1.9, 2.3, 1.2, 0.8, 1.0, 1.1, 0.8, 0.8, 0.9, 0.8, 0.3, 0.1 },
 				Rivals = new[] { new Rival { Name = "Platform 2", Price = 0.9, Rating = 3.3 }, new Rival { Name = "Morning Bird", Rating = 3.7 } },
 			},
@@ -225,7 +232,7 @@ namespace WebArtWork.CoffeeShop
 			State.ArrivalPart = 0;
 			ComeRivals();
 			WorkOutStay();
-			MenuChanged();
+			OutsideChanged();
 			return null;
 		}
 

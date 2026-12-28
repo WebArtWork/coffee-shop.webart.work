@@ -55,6 +55,7 @@ namespace WebArtWork.CoffeeShop
 			Row("Rent, a day", UiKit.Money(at.Rent));
 			Row("Seats", UiKit.Whole((business.CurrentInterior?.Seats ?? 0) * at.Room));
 			Row("People pay", at.Wallet > 1.05 ? Say.It("more than usual") : at.Wallet < 0.97 ? Say.It("less than usual") : Say.It("the usual prices"));
+			Row("Terrace allowed", at.Terrace > 0 ? Say.It("from April to September") : Say.It("no"));
 			Row("At the weekend", at.Weekend > 1.05 ? Say.It("more people") : Say.It("fewer people"));
 			Row("Guests for you, a day", counted ? Say.It("about {0}", Math.Round(business.GuestsAt(at))) : at.People > 1.5 ? Say.It("many") : at.People > 1 ? Say.It("quite a few") : Say.It("not so many"));
 
@@ -82,6 +83,17 @@ namespace WebArtWork.CoffeeShop
 			var bottom = y + 548;
 			if (mine)
 			{
+				if (!business.Moving && at.Terrace > 0)
+				{
+					if (business.HasTerrace) _kit.Text(panel, "Your terrace is open on warm dry days.", left, bottom, wide, 56, 21, Palette.Good, TextAnchor.MiddleLeft, true);
+					else
+					{
+						var terrace = _kit.Button(panel, "", left, bottom, wide, 56, UiKit.Look.Accent, () => _game.BuyTerrace(), 22);
+						terrace.name = "Terrace";
+						var why = business.WhyNotTerrace();
+						UiKit.SetState(terrace, why == null, why == null ? UiKit.Look.Accent : UiKit.Look.Quiet, Say.It("Summer terrace  {0}", UiKit.Money(Business.TerracePrice)));
+					}
+				}
 				if (business.Moving) _kit.Text(panel, Say.It("You are moving. The doors open on day {0}.", business.State.ReadyDay), left, bottom, wide, 56, 21, Palette.Danger, TextAnchor.MiddleLeft, true);
 				return null;
 			}

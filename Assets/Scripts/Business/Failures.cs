@@ -14,6 +14,8 @@ namespace WebArtWork.CoffeeShop
 		public const string DessertTheft = "dessert-theft", Spoiled = "spoiled", ShortDelivery = "short-delivery", Broken = "broken";
 		// Equipment. Breaking down is negative, but not a failure: machines wear out.
 		public const string ServiceDone = "service-done", BrokeDown = "broke-down", Repaired = "repaired";
+		// The world outside.
+		public const string PowerCut = "power-cut", NoWater = "no-water", Blogger = "blogger", Inspection = "inspection", BeansJump = "beans-jump";
 		public const string Chargeback = "chargeback", Late = "late", NotCollected = "not-collected", CardAbuse = "card-abuse";
 		// The normal day.
 		public const string DaySales = "day-sales", DaySupplies = "day-supplies", DayTaxes = "day-taxes", DayWages = "day-wages", Returned = "returned";

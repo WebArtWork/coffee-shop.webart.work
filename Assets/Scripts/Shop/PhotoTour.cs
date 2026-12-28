@@ -10,7 +10,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-from number]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-outside] [-from number]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -32,6 +32,7 @@ namespace WebArtWork.CoffeeShop
 			Say.Fixed = Array.IndexOf(args, "-ukrainian") >= 0 ? Language.Ukrainian : Language.English;
 			_start = CoffeeShopGame.RealNow();
 			CoffeeShopGame.SaveDirectory = save;
+			CoffeeShopGame.NewSeed = () => 0;
 			CoffeeShopGame.Now = () => _start + (long)(_time * 1000);
 			var tour = new GameObject("PhotoTour").AddComponent<PhotoTour>();
 			DontDestroyOnLoad(tour.gameObject);
@@ -239,6 +240,52 @@ namespace WebArtWork.CoffeeShop
 			var clock = CoffeeShopGame.Now;
 			CoffeeShopGame.Now = () => clock() + 3 * 3600 * 1000;
 			yield return Shot("f8-away", 1f);
+			Application.Quit();
+		}
+
+		/// <summary>Rain, snow, a warm day with a terrace, a power cut without and with a backup, and the pages about them.</summary>
+		IEnumerator OutsideWorld()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 900000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Garden);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			_game.BuyTerrace();
+			void GoTo(long from, Func<DayOutside, bool> what, Func<DayOutside, int> hour)
+			{
+				var day = from;
+				while (!what(business.OutsideOn(day))) day++;
+				business.State.Cash = 900000;
+				business.State.Tick = (day - 1) * Business.DayTicks + hour(business.OutsideOn(day)) * 60;
+				_game.SetPowerCuts(true);
+				business.Advance(30);
+				_game.Crowd.Rebuild(business.State);
+			}
+			GoTo(30, d => d.Weather == Weather.Rain, d => 3);
+			yield return Shot("o1-rain", 1.5f);
+			GoTo(110, d => d.Weather == Weather.Sun && d.Degrees > 20, d => 4);
+			yield return Shot("o2-terrace", 1.5f);
+			GoTo(280, d => d.Weather == Weather.Snow && !d.HasCut, d => 3);
+			yield return Shot("o3-snow", 1.5f);
+			GoTo(280, d => d.HasCut && d.CutFrom > 1, d => d.CutFrom);
+			yield return Shot("o4-dark", 1.5f);
+			_screens.Open(GameScreens.Place.Interior);
+			Press("Tab equipment");
+			Press("Equipment " + EquipmentKinds.Backup);
+			yield return Shot("o5-backups");
+			Press("Get " + BackupIds.Burner);
+			_screens.Open(GameScreens.Place.None);
+			business.Advance(5);
+			yield return Shot("o6-candles", 1.5f);
+			_screens.Open(GameScreens.Place.Interior);
+			Press("Tab place");
+			yield return Shot("o7-place");
+			_screens.Open(GameScreens.Place.Menu);
+			yield return Shot("o8-menu");
 			Application.Quit();
 		}
 
@@ -522,6 +569,11 @@ namespace WebArtWork.CoffeeShop
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-stock") >= 0)
 			{
 				yield return Stock();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-outside") >= 0)
+			{
+				yield return OutsideWorld();
 				yield break;
 			}
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-equipment") >= 0)

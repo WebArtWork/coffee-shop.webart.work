@@ -34,6 +34,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			}
 			public void Delivered(ITKamianets.Engine.Stock.Delivery delivery) { }
 			public void DayEnded(Ledger day) { }
+			public void Happened(Activity activity) { }
 			public void ShopClosed(string reason) { }
 		}
 

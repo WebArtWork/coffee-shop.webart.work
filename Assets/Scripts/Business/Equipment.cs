@@ -8,8 +8,8 @@ namespace WebArtWork.CoffeeShop
 	/// <summary>Stable ids of the kinds of equipment. They go into the save: never rename them.</summary>
 	public static class EquipmentKinds
 	{
-		public const string Machine = "machine", Grinder = "grinder", Fridge = "fridge", Display = "display", Oven = "oven", Dishwasher = "dishwasher", Till = "till";
-		public static readonly string[] All = { Machine, Grinder, Fridge, Display, Oven, Dishwasher, Till };
+		public const string Machine = "machine", Grinder = "grinder", Fridge = "fridge", Display = "display", Oven = "oven", Dishwasher = "dishwasher", Till = "till", Backup = "backup";
+		public static readonly string[] All = { Machine, Grinder, Fridge, Display, Oven, Dishwasher, Till, Backup };
 
 		public static string Name(string kind)
 		{
@@ -21,7 +21,8 @@ namespace WebArtWork.CoffeeShop
 				case Display: return "Dessert display";
 				case Oven: return "Oven";
 				case Dishwasher: return "Dishwasher";
-				default: return "Till";
+				case Till: return "Till";
+				default: return "Power cuts";
 			}
 		}
 	}
@@ -89,6 +90,11 @@ namespace WebArtWork.CoffeeShop
 			new EquipmentModel { Id = "dishwasher", Kind = EquipmentKinds.Dishwasher, Name = "Dishwasher", Price = 42000, Life = 150000, Service = 600, Repair = 2500, Power = 2, DayPower = 18 },
 			new EquipmentModel { Id = "till-tablet", Kind = EquipmentKinds.Till, Name = "Used tablet", Price = 3000, Life = 200000, Service = 200, Repair = 800, Power = 0.1 },
 			new EquipmentModel { Id = "till-quick", Kind = EquipmentKinds.Till, Name = "Quick till with a drawer", Price = 19000, Life = 300000, Speed = 1.06, Service = 300, Repair = 1200, Power = 0.1 },
+			// For power cuts. They need no power of the place.
+			new EquipmentModel { Id = BackupIds.None, Kind = EquipmentKinds.Backup, Name = "The doors close" },
+			new EquipmentModel { Id = BackupIds.Burner, Kind = EquipmentKinds.Backup, Name = "Gas burner and candles", Price = 3500 },
+			new EquipmentModel { Id = BackupIds.Battery, Kind = EquipmentKinds.Backup, Name = "Battery", Price = 48000 },
+			new EquipmentModel { Id = BackupIds.Generator, Kind = EquipmentKinds.Backup, Name = "Small generator", Price = 36000 },
 		};
 
 		/// <summary>Service comes by itself at this wear. Who calls it earlier or cleans every evening pays less.</summary>
@@ -256,7 +262,7 @@ namespace WebArtWork.CoffeeShop
 			if (HasSoftware(SoftwareIds.Stock)) State.Journal.Add(new Activity { Tick = State.Tick, App = SoftwareIds.Stock, Kind = activity, Negative = negative, Money = Math.Round(money), ItemId = kind });
 		}
 
-		void EquipmentMorning()
+		void EquipmentMorning(IBusinessListener listener)
 		{
 			if (State.EquipmentDay == Day) return;
 			State.EquipmentDay = Day;
@@ -280,28 +286,28 @@ namespace WebArtWork.CoffeeShop
 				}
 				var chance = 0.0004 + 0.12 * Math.Max(0, owned.Wear - Worn);
 				if (Chance.Of(Day * 8 + i, 260) >= chance) continue;
-				Break(owned.Kind);
+				Break(owned.Kind, listener);
 			}
 			if (changed) WorkOutEquipment();
 		}
 
 		/// <summary>It breaks now, and somebody comes tomorrow or the day after.</summary>
-		public void Break(string kind)
+		public void Break(string kind, IBusinessListener listener = null)
 		{
 			var i = KindAt(kind);
 			_owned[i].RepairedDay = Day + 1 + (Chance.Of(Day * 8 + i, 261) < 0.5 ? 0 : 1);
 			var price = _models[i].Rent > 0 ? 0 : _models[i].Repair;
 			PayForEquipment(price);
 			RecordEquipment(ActivityIds.BrokeDown, kind, -price, true);
-			if (kind == EquipmentKinds.Fridge) Warm(0.4);
+			if (kind == EquipmentKinds.Fridge) Warm(0.4, listener);
 			WorkOutEquipment();
 		}
 
 		/// <summary>A part of the milk gets warm and is thrown away.</summary>
-		void Warm(double part)
+		void Warm(double part, IBusinessListener listener)
 		{
 			var litres = (int)(Free(Milk) * part / 1000);
-			if (litres > 0) Fail(ActivityIds.Spoiled, _shelves[Milk].Take(litres * 1000), litres, null, null);
+			if (litres > 0) Fail(ActivityIds.Spoiled, _shelves[Milk].Take(litres * 1000), litres, null, listener);
 		}
 
 		/// <summary>Every cup is a little wear.</summary>
@@ -327,6 +333,6 @@ namespace WebArtWork.CoffeeShop
 
 		static bool NeedsMachine(Drink drink) => drink.Machine;
 
-		bool CanMake(Drink drink) => (_machineWorks || !NeedsMachine(drink)) && (_grinderWorks || !drink.Beans);
+		bool CanMake(Drink drink) => (_machineWorks && _supply == Supply.Normal || !NeedsMachine(drink)) && (_grinderWorks || !drink.Beans);
 	}
 }

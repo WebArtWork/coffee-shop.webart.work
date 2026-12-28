@@ -38,7 +38,7 @@ namespace WebArtWork.CoffeeShop
 		bool Playing => Game.Play.Playing;
 		Action _panelLive;
 
-		Text _cash, _today, _clock, _status, _rating, _condition;
+		Text _cash, _today, _clock, _status, _date, _next, _rating, _condition;
 		double _shownCash;
 		Rect _lastSafe;
 		float _nextLive, _nextNews;
@@ -94,6 +94,12 @@ namespace WebArtWork.CoffeeShop
 			};
 			Game.Crowd.Brought += (delivery, place) => _floaters.Rise(Say.It("Goods for {0}", UiKit.Money(delivery.Total())), place + Vector3.up * 1.9f, Palette.Brand);
 			Game.FailureHappened += ShowFailure;
+			Game.OutsideHappened += activity =>
+			{
+				if (Playing) return;
+				_nextNews = Time.unscaledTime + 8f;
+				_floaters.Banner(JournalTexts.Title(activity) + (activity.Money < 0 ? "  " + UiKit.Money(activity.Money) : ""), activity.Negative ? Palette.Danger : Palette.Good);
+			};
 			Game.Claimed += money => _floaters.Banner(money > 0 ? Say.It("Came back: {0}", UiKit.Money(money)) : Say.It("Nothing came back"), money > 0 ? Palette.Good : Palette.Danger);
 			Rebuild();
 			if (Game.IsNew) ShowWelcome();
@@ -117,11 +123,14 @@ namespace WebArtWork.CoffeeShop
 			_cash = _kit.Text(money, "", 26, 10, 330, 54, 44, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			_today = _kit.Text(money, "", 26, 62, 330, 34, 24, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 
-			var clock = _kit.Card("Clock", _safe, 0, 24, 400, 108, Palette.Cream);
+			var clock = _kit.Card("Clock", _safe, 0, 24, 400, 164, Palette.Cream);
 			clock.anchorMin = clock.anchorMax = clock.pivot = new Vector2(0.5f, 1f);
 			clock.anchoredPosition = new Vector2(0f, -24f);
 			_clock = _kit.Text(clock, "", 0, 10, 400, 54, 36, Palette.Ink, TextAnchor.MiddleCenter, true, false);
 			_status = _kit.Text(clock, "", 20, 62, 360, 34, 24, Palette.Muted, TextAnchor.MiddleCenter, false, false);
+
+			_date = _kit.Text(clock, "", 16, 94, 368, 30, 21, Palette.Ink, TextAnchor.MiddleCenter, false, false);
+			_next = _kit.Text(clock, "", 16, 123, 368, 30, 21, Palette.Brand, TextAnchor.MiddleCenter, true, false);
 
 			var rating = _kit.Card("Rating", _safe, 0, 24, 400, 108, Palette.Cream);
 			rating.anchorMin = rating.anchorMax = rating.pivot = Vector2.one;
@@ -388,7 +397,10 @@ namespace WebArtWork.CoffeeShop
 			UiBuilder.SetText(_nav[Place.Software].GetComponentInChildren<Text>(), Say.It(NameOf(Place.Software)));
 			UiBuilder.SetText(_today, Say.It("Today {0}", UiKit.Signed(state.Today.Profit)));
 			UiBuilder.SetText(_clock, Say.It("Day {0}", business.Day) + "   " + UiKit.Clock(business.ClockHours));
-			UiBuilder.SetText(_status, !state.Open ? Say.It("Closed") : business.Moving ? Say.It("Moving: opens on day {0}", state.ReadyDay) : business.IsNight ? Say.It("Night: opens at 08:00") : state.Queue == 0 ? Say.It("Open, no queue") : Say.It("Open, {0} waiting", state.Queue));
+			UiBuilder.SetText(_status, !state.Open ? Say.It("Closed") : business.Moving ? Say.It("Moving: opens on day {0}", state.ReadyDay) : business.IsNight ? Say.It("Night: opens at 08:00") : business.SupplyNow == Supply.Closed ? Say.It(business.NoPowerNow ? "No power: the doors are closed" : "No water: the doors are closed") : business.SupplyNow == Supply.Candles ? Say.It("Open by candlelight, {0} waiting", state.Queue) : state.Queue == 0 ? Say.It("Open, no queue") : Say.It("Open, {0} waiting", state.Queue));
+			UiBuilder.SetText(_date, OutsideTexts.Today(business));
+			UiBuilder.SetText(_next, OutsideTexts.Next(business, out var bad));
+			_next.color = bad ? Palette.Danger : Palette.Brand;
 			UiBuilder.SetText(_rating, Say.It("Rating {0} / 5", state.Rating.ToString("0.0")));
 			UiBuilder.SetText(_condition, Say.It("Clean {0}%   Served {1}", Math.Round(state.Cleanliness * 100), UiKit.Whole(state.Today.Served)));
 		}

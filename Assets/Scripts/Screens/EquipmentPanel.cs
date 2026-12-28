@@ -35,7 +35,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				var kind = EquipmentKinds.All[i];
 				var bad = business.IsBroken(kind) || business.Owned(kind).Wear > 0.6;
-				_kit.Button(panel, EquipmentKinds.Name(kind), x, y + i * 62, List - 12, 55, kind == _chosen ? UiKit.Look.Primary : bad ? UiKit.Look.Danger : UiKit.Look.Quiet, () =>
+				_kit.Button(panel, EquipmentKinds.Name(kind), x, y + i * 60, List - 12, 53, kind == _chosen ? UiKit.Look.Primary : bad ? UiKit.Look.Danger : UiKit.Look.Quiet, () =>
 				{
 					_chosen = kind;
 					rebuild();
@@ -54,6 +54,7 @@ namespace WebArtWork.CoffeeShop
 				_kit.Card("Bar", panel, left, y + 63, wide, 14, Palette.Line, 0.3f);
 				if (owned.Wear > 0.01) _kit.Card("Wear", panel, left, y + 63, wide * (float)owned.Wear, 14, owned.Wear > 0.6 ? Palette.Danger : owned.Wear > 0.35 ? Palette.Amber : Palette.Good, 0.3f);
 			}
+			else if (_chosen == EquipmentKinds.Backup) _kit.Text(panel, model.Id == BackupIds.None ? "Without power nobody can make coffee, and the doors close for some hours." : string.Join(", ", Effects(model)), left, y + 32, wide, 52, 18, Palette.Muted, TextAnchor.UpperLeft);
 			var half = (wide - 8f) / 2f;
 			var service = _kit.Button(panel, "", left, y + 86, half, 48, UiKit.Look.Accent, () => _game.CallService(_chosen), 18);
 			service.name = "Call service";
@@ -100,6 +101,15 @@ namespace WebArtWork.CoffeeShop
 			if (model.Id == "display-lit") yield return Say.It("18% more desserts");
 			if (model.Id == "oven-air") yield return Say.It("the cook sells 12% more desserts");
 			if (model.Id == "dishwasher") yield return Say.It("the shop stays cleaner");
+			switch (model.Id)
+			{
+				case BackupIds.Burner: yield return Say.It("tea and filter coffee by candlelight, for cash"); break;
+				case BackupIds.Battery: yield return Say.It("a small machine works for 3 hours, then tea and filter coffee"); break;
+				case BackupIds.Generator:
+					yield return Say.It("everything works, with machines up to 5 kW");
+					yield return Say.It("{0} an hour for fuel", UiKit.Money(Business.FuelPerHour));
+					break;
+			}
 			if (model.Power >= 1) yield return Say.It("{0} kW", Number(model.Power));
 		}
 	}

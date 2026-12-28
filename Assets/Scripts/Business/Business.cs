@@ -38,6 +38,8 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>A supplier brought goods.</summary>
 		void Delivered(Delivery delivery);
 		void DayEnded(Ledger day);
+		/// <summary>Something outside: no power, a blogger, an inspection.</summary>
+		void Happened(Activity activity);
 		void ShopClosed(string reason);
 	}
 
@@ -68,6 +70,7 @@ namespace WebArtWork.CoffeeShop
 
 		// Worked out from the state at the start of an hour, or after the player changed something.
 		bool _ratesReady;
+		double _stayNow = StayTicks;
 		bool _arrivalsReady;
 		double _arrivalsPerTick;
 		double _servicePerTick;
@@ -431,7 +434,8 @@ namespace WebArtWork.CoffeeShop
 					BillsMorning(listener);
 					if (!s.Open) return;
 					RivalsMorning();
-					EquipmentMorning();
+					EquipmentMorning(listener);
+					OutsideMorning(listener);
 				}
 				if (s.LastDeliveryId == 0) FirstStock();
 				if (_failureDay != Day) PlanFailures(tick);
@@ -441,7 +445,11 @@ namespace WebArtWork.CoffeeShop
 			if (tick == PostTick) PostOfTheDay(listener);
 			if (tick >= _nextFailure) FailuresOfTheDay(tick, listener);
 
-			if (tick % HourTicks == 0) CostsOfTheHour();
+			if (tick % HourTicks == 0)
+			{
+				CostsOfTheHour();
+				OutsideHour(tick / HourTicks, listener);
+			}
 
 			s.ArrivalPart += _arrivalsPerTick;
 			while (s.ArrivalPart >= 1)
@@ -480,7 +488,7 @@ namespace WebArtWork.CoffeeShop
 
 			if (s.SeatsBusy > 0)
 			{
-				s.LeavePart += s.SeatsBusy / _stayTicks;
+				s.LeavePart += s.SeatsBusy / _stayNow;
 				while (s.LeavePart >= 1 && s.SeatsBusy > 0)
 				{
 					s.LeavePart -= 1;
@@ -521,7 +529,7 @@ namespace WebArtWork.CoffeeShop
 		void WorkOutArrivals(int hour)
 		{
 			var dayMood = 0.88 + 0.24 * Chance.Unit(Chance.Mix((ulong)Day * 104729));
-			_arrivalsPerTick = Moving ? 0 : Demand(true) * dayMood * StreetOn(_location, Day) * _location.Hours[hour] / OpenTicks;
+			_arrivalsPerTick = Moving ? 0 : Demand(true) * OutsideGuests * dayMood * StreetOn(_location, Day) * _location.Hours[hour] / OpenTicks;
 			if (State.HappyHour && IsHappy(hour)) _arrivalsPerTick *= HappyGuests;
 			_arrivalsReady = true;
 		}
@@ -530,6 +538,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var s = State;
 			LookAtTeam();
+			WorkOutSupply(hour);
 			WorkOutArrivals(hour);
 			_servicePerTick = CapacityNow() / HourTicks;
 			var (wages, social) = (0.0, 0.0);
@@ -547,7 +556,8 @@ namespace WebArtWork.CoffeeShop
 			var cook = Here(RoleIds.PastryCook) > 0 ? Skill(RoleIds.PastryCook, true) : Best(RoleIds.PastryCook);
 			_dessertFactor = (cook > 0 ? (1 + 0.8 * cook) * _ovenTaste : 1) * _displayTaste;
 			_cook = Best(RoleIds.PastryCook) > 0;
-			_seats = Seats;
+			_seats = Seats + (TerraceIsOpen ? _location.Terrace : 0);
+			_stayNow = _stayTicks * WeatherStay;
 			WorkOutFailures();
 			CheckGoodsOfMenu();
 			if (!MenuIsReady) WorkOutMenu();
@@ -597,7 +607,7 @@ namespace WebArtWork.CoffeeShop
 			}
 			order.Drink = drink;
 			order.PlantMilk = plant;
-			order.Card = Chance.Of(s.CustomerNumber, 210) < Catalog.CardShare;
+			order.Card = _supply != Supply.Candles && Chance.Of(s.CustomerNumber, 210) < Catalog.CardShare;
 			order.Dessert = dessert;
 			order.WantsToStay = stays;
 			order.Sandwich = sandwich;
@@ -662,6 +672,7 @@ namespace WebArtWork.CoffeeShop
 
 			ThrowAway();
 			Counting = false;
+			WorkOutSupply(OpenHours);
 
 			var day = s.Today;
 			day.Day = s.Tick / DayTicks + 1;
@@ -676,9 +687,20 @@ namespace WebArtWork.CoffeeShop
 			listener?.DayEnded(day);
 
 			// Goods are money too: a big delivery alone never closes the shop.
-			if (Worth < Overdraft && day.Profit < 0)
+			if (Worth < Overdraft && day.Profit < 0 && ProfitOfTheWeek < 0)
 			{
 				CloseByItself(OutOfMoney, day.Day, listener);
+			}
+		}
+
+		/// <summary>One bad day happens: rain, a holiday, no power. A bad week is something else.</summary>
+		double ProfitOfTheWeek
+		{
+			get
+			{
+				var sum = 0.0;
+				for (var i = Math.Max(0, State.Days.Count - 7); i < State.Days.Count; i++) sum += State.Days[i].Profit;
+				return sum;
 			}
 		}
 

@@ -145,7 +145,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>One pack, or what the guests of a day use, by courier within the hour.</summary>
 		public long ExpressAmount(string id) => Packs.For(Math.Max(1, (long)UsedPerDay(id)), Catalog.Ingredients[Catalog.GoodsAt(id)].Pack);
 
-		public double ExpressPrice(string id) => ExpressAmount(id) * Catalog.Ingredients[Catalog.GoodsAt(id)].UnitPrice * Catalog.Supplier(SupplierIds.Express).Price;
+		public double ExpressPrice(string id) => ExpressAmount(id) * GoodsPrice(Catalog.GoodsAt(id)) * Catalog.Supplier(SupplierIds.Express).Price;
 
 		public string WhyNotOrderNow(string id)
 		{
@@ -161,7 +161,7 @@ namespace WebArtWork.CoffeeShop
 			if (problem != null) return problem;
 			var express = Catalog.Supplier(SupplierIds.Express);
 			var goods = Catalog.Ingredients[Catalog.GoodsAt(id)];
-			Send(express, new List<DeliveryLine> { new DeliveryLine { Id = id, Amount = ExpressAmount(id), Price = goods.UnitPrice * express.Price } });
+			Send(express, new List<DeliveryLine> { new DeliveryLine { Id = id, Amount = ExpressAmount(id), Price = GoodsPrice(Catalog.GoodsAt(id)) * express.Price } });
 			return null;
 		}
 
@@ -375,7 +375,7 @@ namespace WebArtWork.CoffeeShop
 				if (i == ReadyDesserts) have += State.FreshDesserts;
 				if (have >= Math.Max(least * 0.7, Need(i, from, level + wait))) continue;
 				var amount = Packs.For((long)Math.Ceiling(Math.Max(least, Need(i, from, days + wait))) - have, goods.Pack);
-				if (amount > 0) lines.Add(new DeliveryLine { Id = goods.Id, Amount = amount, Price = goods.UnitPrice * price });
+				if (amount > 0) lines.Add(new DeliveryLine { Id = goods.Id, Amount = amount, Price = GoodsPrice(i) * price });
 			}
 			return lines;
 		}

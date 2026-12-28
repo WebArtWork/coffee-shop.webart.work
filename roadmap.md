@@ -348,6 +348,18 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 
 **Tests:** a year has all seasons; a shop without a battery survives a bad month; the owner alone too; the same day gives the same weather after a load.
 
+**Done 2026-12-28. What is different from the plan:**
+- The game begins on Monday, 1 March 2027. Months have 30 days and the year 12 months, as in the bills, so holidays have fixed dates in this calendar.
+- Each shop has a `Seed`: two shops do not share the same weather. Nothing about the days is saved.
+- Without a backup the doors close for the hours without power, and the queue goes home. That is the automatic answer, and a small shop survives every winter with it.
+- The backup is an eighth kind of equipment: gas burner and candles (tea and filter coffee, only cash), battery (a small machine for three hours), small generator (all machines up to 5 kW, 130 hryvnia an hour for fuel).
+- The shopping centre has its own generators and no cuts. A bad day of rain brings people there.
+- The terrace is paid once for each place. It opens by itself on warm dry days from April to September.
+- One of rain, wind and heat was enough: there is no storm.
+- `power-cut`, `no-water` and `blogger` are recorded by the till, `inspection` by the accounting, `beans-jump` by stock control.
+- A shop now closes for debt only after a bad week, not after one bad day.
+- Temperatures are close to a normal year in the middle of Ukraine. The chances of rain, power cuts and visits are game numbers.
+
 ## 9. Regular guests
 
 **Why.** A shop in a housing estate lives from people who come every day. Now every guest is new.

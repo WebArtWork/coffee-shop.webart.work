@@ -25,6 +25,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			_now = 1_800_000_000_000;
 			CoffeeShopGame.SaveDirectory = _directory;
 			CoffeeShopGame.Now = () => _now;
+			CoffeeShopGame.NewSeed = () => 0;
 			Say.Fixed = Language.English;
 		}
 
@@ -529,6 +530,61 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.Greater(business.Left(GoodsIds.Milk), 0);
 			yield return Press("Shop doors");
 			if (language == Language.Ukrainian) AssertUkrainian("Doors and prices");
+		}
+
+		[UnityTest]
+		public IEnumerator Outside_IsShown()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			var business = _game.Business;
+			business.State.Cash = 1_000_000;
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			long Find(Func<DayOutside, bool> what)
+			{
+				for (var day = 270L; day < 2000; day++)
+					if (what(business.OutsideOn(day))) return day;
+				return 0;
+			}
+			IEnumerator GoTo(long day, int tick)
+			{
+				business.State.Tick = (day - 1) * Business.DayTicks + tick;
+				_game.SetPowerCuts(true);
+				business.Advance(1);
+				yield return null;
+				yield return new WaitForSecondsRealtime(0.4f);
+			}
+			yield return GoTo(Find(d => d.Weather == Weather.Snow && d.Degrees < 0), 0);
+			Assert.IsTrue(_game.Weather.Snow[0].gameObject.activeSelf);
+			Assert.IsFalse(_game.Weather.Rain[0].gameObject.activeSelf);
+			AssertUkrainian("Snow");
+			yield return GoTo(Find(d => d.Weather == Weather.Rain), 0);
+			Assert.IsTrue(_game.Weather.Rain[0].gameObject.activeSelf);
+			var dark = Find(d => d.HasCut && d.CutFrom > 0);
+			yield return GoTo(dark, business.OutsideOn(dark).CutFrom * 60);
+			Assert.AreEqual(Supply.Closed, business.SupplyNow);
+			Assert.AreEqual(0f, _game.DayLight.Lamps);
+			AssertUkrainian("No power");
+			screens.Open(GameScreens.Place.Interior);
+			yield return null;
+			yield return Press("Tab equipment");
+			yield return Press("Equipment " + EquipmentKinds.Backup);
+			AssertUkrainian("Backups");
+			yield return Press("Get " + BackupIds.Generator);
+			Assert.AreEqual(BackupIds.Generator, business.Backup.Id);
+			yield return Press("Tab place");
+			yield return Press("Terrace");
+			Assert.IsTrue(business.HasTerrace);
+			AssertUkrainian("Terrace");
+			yield return GoTo(Find(d => d.Weather == Weather.Sun && d.Degrees > 20 && Business.MonthIndex(d.Day) == 4), 0);
+			Assert.IsTrue(_game.Terrace.activeSelf);
+			screens.Open(GameScreens.Place.Menu);
+			yield return null;
+			yield return Press("Power cuts");
+			Assert.IsFalse(business.State.PowerCuts);
+			AssertUkrainian("Menu");
+			LogAssert.NoUnexpectedReceived();
 		}
 
 		[UnityTest]

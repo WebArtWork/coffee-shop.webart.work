@@ -46,6 +46,8 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			var game = root.AddComponent<CoffeeShopGame>();
 			game.Layouts = layouts.ToArray();
 			game.Places = places;
+			game.Weather = BuildWeather(world);
+			game.Terrace = BuildTerrace(world);
 			var basis = ShapeKit.Paint(Palette.Cream);
 
 			game.Crowd = new GameObject("Crowd").AddComponent<CrowdView>();

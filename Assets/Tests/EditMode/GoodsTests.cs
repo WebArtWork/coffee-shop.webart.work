@@ -33,6 +33,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				foreach (var line in delivery.Lines) Came[line.Id] = (Came.TryGetValue(line.Id, out var sum) ? sum : 0) + line.Amount;
 			}
 			public void DayEnded(Ledger day) { }
+			public void Happened(Activity activity) { }
 			public void ShopClosed(string reason) { }
 		}
 

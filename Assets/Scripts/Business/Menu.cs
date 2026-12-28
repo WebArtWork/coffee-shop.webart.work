@@ -220,7 +220,7 @@ namespace WebArtWork.CoffeeShop
 		bool MenuIsReady => _menuReady && _menuDay == Day;
 
 		/// <summary>How much people like a drink in an hour, with its price.</summary>
-		double TasteOf(Drink drink, MenuLine line, int hour) => drink.Taste * drink.TasteAt(hour) * SeasonOf(drink) * Math.Exp(-PriceTaste * (line.Price / (double)drink.Price - 1));
+		double TasteOf(Drink drink, MenuLine line, int hour) => drink.Taste * drink.TasteAt(hour) * SeasonOf(drink) * WeatherTaste(drink) * Math.Exp(-PriceTaste * (line.Price / (double)drink.Price - 1));
 
 		/// <summary>The drink of the season is news for half of it.</summary>
 		double SeasonOf(Drink drink) => !drink.Seasonal ? 1 : (Day - 1) % SeasonDays < SeasonDays / 2 ? 1.3 : 0.6;
@@ -256,7 +256,7 @@ namespace WebArtWork.CoffeeShop
 			_menuPrice = price / usual;
 			var length = MenuLength;
 			_effort = effort / UsualEffort * (1 + 0.035 * Math.Max(0, length - EasyMenu));
-			_variety = length < ShortMenu ? 1 - 0.05 * (ShortMenu - length) : 1 + 0.018 * (Math.Min(length, FullMenu) - ShortMenu);
+			_variety = length < ShortMenu ? 1 - 0.08 * (ShortMenu - length) : 1 + 0.018 * (Math.Min(length, FullMenu) - ShortMenu);
 			_dessertTaste = SnackTaste(DessertOnMenu, Catalog.DessertPrice);
 			_sandwichTaste = SandwichOnMenu.Ready ? SnackTaste(SandwichOnMenu, Catalog.SandwichPrice) : 0;
 			_menuDay = Day;
@@ -268,7 +268,7 @@ namespace WebArtWork.CoffeeShop
 
 		double OfferedPart()
 		{
-			if (_machineWorks && _grinderWorks) return 1;
+			if (_machineWorks && _grinderWorks && _supply == Supply.Normal) return 1;
 			var part = 0.0;
 			for (var i = 0; i < AllDrinks.Length; i++)
 				if (CanMake(AllDrinks[i])) part += _drinkShares[i];

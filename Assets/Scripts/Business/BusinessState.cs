@@ -190,6 +190,16 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Service, repairs and rent of machines this month.</summary>
 		public double EquipmentOwed;
 
+		/// <summary>Every shop has its own weather. 0 for a save from before there was any.</summary>
+		public long Seed;
+		public bool PowerCuts = true;
+		public long OutsideDay;
+		/// <summary>Places with a paid terrace.</summary>
+		public List<string> Terraces = new List<string>();
+		/// <summary>A blogger wrote about the shop: how many more come, until a day.</summary>
+		public double Fame = 1;
+		public long FameUntil;
+
 		/// <summary>The plan of the week was made by the player and is repeated.</summary>
 		public bool OwnPlan;
 		/// <summary>Raises and new people for those who leave happen by themselves.</summary>

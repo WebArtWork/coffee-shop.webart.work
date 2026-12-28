@@ -178,6 +178,7 @@ namespace WebArtWork.CoffeeShop
 			if (!business.HasSoftware(SoftwareIds.Pos)) return "Buy the till system. Without it you cannot take payments.";
 			if (!state.Open) return state.Cash < 0 ? "Let some people go before you open again. Working alone always pays the rent." : "Everything is ready. Open the door!";
 			if (business.HasLateBill) return "A bill is late and gets more expensive. Pay it in Reports, Bills.";
+			if (business.Outside.HasCut && !business.IsNight && business.Backup.Id == BackupIds.None && state.Cash > 10000) return "There is no power today, and the doors will close for some hours. A gas burner helps: Interior, Equipment.";
 			var last = state.Days.Count > 0 ? state.Days[state.Days.Count - 1] : null;
 			// The busiest hour brings about 1.6 times the average.
 			var rush = business.CustomersPerDay / Business.OpenHours * 1.6;
@@ -417,14 +418,16 @@ namespace WebArtWork.CoffeeShop
 		Action Menu(RectTransform panel, Action rebuild)
 		{
 			Title(panel, "Menu", Say.It("Coffee Shop Business Simulator {0}", Application.version));
-			_kit.Button(panel, "Language / Мова: English", Left, 124, Inner, 72, UiKit.Look.Quiet, () => _game.ChooseLanguage(Say.Language == Language.English ? Language.Ukrainian : Language.English));
-			_kit.Button(panel, _game.Sounds.Muted ? "Sound: off" : "Sound: on", Left, 210, Inner, 72, UiKit.Look.Quiet, () =>
+			_kit.Button(panel, "Language / Мова: English", Left, 112, Inner, 66, UiKit.Look.Quiet, () => _game.ChooseLanguage(Say.Language == Language.English ? Language.Ukrainian : Language.English));
+			_kit.Button(panel, _game.Sounds.Muted ? "Sound: off" : "Sound: on", Left, 187, Inner, 66, UiKit.Look.Quiet, () =>
 			{
 				_game.Sounds.Mute(!_game.Sounds.Muted);
 				rebuild();
 			});
-			_kit.Button(panel, "Website", Left, 296, Inner, 72, UiKit.Look.Quiet, () => Application.OpenURL(CoffeeShopGame.Website));
-			var update = _kit.Button(panel, "", Left, 382, Inner, 72, UiKit.Look.Quiet, () =>
+			var cuts = Business.State.PowerCuts;
+			_kit.Button(panel, cuts ? "Power cuts: on" : "Power cuts: off", Left, 262, Inner, 66, UiKit.Look.Quiet, () => _game.SetPowerCuts(!cuts)).name = "Power cuts";
+			_kit.Button(panel, "Website", Left, 337, Inner, 66, UiKit.Look.Quiet, () => Application.OpenURL(CoffeeShopGame.Website));
+			var update = _kit.Button(panel, "", Left, 412, Inner, 66, UiKit.Look.Quiet, () =>
 			{
 				if (_game.Updater.Available)
 				{
@@ -433,7 +436,7 @@ namespace WebArtWork.CoffeeShop
 				}
 				else _game.Updater.Check();
 			});
-			_kit.Button(panel, _sureToStartOver ? "Yes, delete my business and start over" : "Start over", Left, 468, Inner, 72, _sureToStartOver ? UiKit.Look.Danger : UiKit.Look.Quiet, () =>
+			_kit.Button(panel, _sureToStartOver ? "Yes, delete my business and start over" : "Start over", Left, 487, Inner, 66, _sureToStartOver ? UiKit.Look.Danger : UiKit.Look.Quiet, () =>
 			{
 				if (_sureToStartOver)
 				{
@@ -444,7 +447,7 @@ namespace WebArtWork.CoffeeShop
 				_sureToStartOver = true;
 				rebuild();
 			});
-			if (!Application.isMobilePlatform) _kit.Button(panel, "Save and quit", Left, 554, Inner, 72, UiKit.Look.Primary, () =>
+			if (!Application.isMobilePlatform) _kit.Button(panel, "Save and quit", Left, 562, Inner, 66, UiKit.Look.Primary, () =>
 			{
 				_game.Save();
 				UiShapes.Quit();

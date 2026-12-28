@@ -23,6 +23,8 @@ namespace WebArtWork.CoffeeShop
 		public ShopLayout[] Layouts = new ShopLayout[0];
 		/// <summary>What stands behind the shop in each place.</summary>
 		public PlaceView[] Places = new PlaceView[0];
+		public WeatherView Weather;
+		public GameObject Terrace;
 		public CrowdView Crowd;
 		public StaffView Staff;
 		public DayLight DayLight;
@@ -50,6 +52,8 @@ namespace WebArtWork.CoffeeShop
 		public event Action PagePosted;
 		/// <summary>Something went wrong while we watch; true when a program recorded it.</summary>
 		public event Action<Activity, bool> FailureHappened;
+		/// <summary>No power, a blogger, an inspection.</summary>
+		public event Action<Activity> OutsideHappened;
 		/// <summary>The owner asked for money back: how much came.</summary>
 		public event Action<double> Claimed;
 
@@ -57,6 +61,10 @@ namespace WebArtWork.CoffeeShop
 		int _idleVersion;
 		float _nextSave;
 		float _nextGoods;
+		float _nextEngine;
+
+		/// <summary>The weather of a new shop. Tests and pictures always use the same.</summary>
+		public static Func<long> NewSeed = () => 1 + RealNow() / 1000 % 9973;
 
 		public static long RealNow() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
@@ -65,8 +73,10 @@ namespace WebArtWork.CoffeeShop
 			Application.targetFrameRate = 60;
 			Say.Load();
 			_save = new BusinessSave(SaveDirectory);
-			Business = new Business(_save.LoadOrNew());
-			IsNew = Business.State.CalculatedToMs == 0;
+			var state = _save.LoadOrNew();
+			IsNew = state.CalculatedToMs == 0;
+			if (IsNew) state.Seed = NewSeed();
+			Business = new Business(state);
 			Crowd.OrderHanded += (sale, place) => Sounds.Play(ShopSound.Coin);
 			Updater.Repo = Repo;
 		}
@@ -100,7 +110,17 @@ namespace WebArtWork.CoffeeShop
 
 			// Somebody started or ended a pause.
 			if (_idleVersion != Business.IdleVersion) ShowTeam();
+			var outside = Business.Outside;
+			DayLight.Clouds = outside.Weather == WebArtWork.CoffeeShop.Weather.Sun ? 0f : outside.Weather == WebArtWork.CoffeeShop.Weather.Clouds ? 0.5f : 1f;
+			DayLight.Lamps = !Business.NoPowerNow ? 1f : Business.Backup.Id == BackupIds.Generator ? 0.8f : Business.Backup.Id == BackupIds.None ? 0f : 0.35f;
 			DayLight.Show(Business.ClockHours);
+			if (Weather != null) Weather.Show(outside.Weather, outside.Degrees);
+			if (Terrace != null && Terrace.activeSelf != Business.TerraceIsOpen) Terrace.SetActive(!Terrace.activeSelf);
+			if (Business.GeneratorRuns && Time.unscaledTime >= _nextEngine)
+			{
+				_nextEngine = Time.unscaledTime + ShopSounds.GeneratorSeconds;
+				Sounds.Play(ShopSound.Generator);
+			}
 			if (Time.unscaledTime >= _nextGoods) ShowGoods();
 			if (Time.unscaledTime >= _nextSave) Save();
 		}
@@ -137,6 +157,14 @@ namespace WebArtWork.CoffeeShop
 		public void SetAutoService(bool on)
 		{
 			Business.SetAutoService(on);
+			Decide(null, ShopSound.Click, false);
+		}
+
+		public void BuyTerrace() => Decide(Business.BuyTerrace(), ShopSound.Buy, false);
+
+		public void SetPowerCuts(bool on)
+		{
+			Business.SetPowerCuts(on);
 			Decide(null, ShopSound.Click, false);
 		}
 
@@ -260,7 +288,7 @@ namespace WebArtWork.CoffeeShop
 		public void StartOver()
 		{
 			Play.End();
-			Business = new Business(new BusinessState { CalculatedToMs = Now() });
+			Business = new Business(new BusinessState { CalculatedToMs = Now(), Seed = NewSeed() });
 			Decide(null, ShopSound.Click, true);
 		}
 
@@ -343,6 +371,12 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		void IBusinessListener.Delivered(Delivery delivery) => Crowd.Deliver(delivery);
+
+		void IBusinessListener.Happened(Activity activity)
+		{
+			OutsideHappened?.Invoke(activity);
+			Changed?.Invoke();
+		}
 
 		void IBusinessListener.DayEnded(Ledger day)
 		{
