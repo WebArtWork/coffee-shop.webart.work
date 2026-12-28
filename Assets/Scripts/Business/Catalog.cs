@@ -153,8 +153,8 @@ namespace WebArtWork.CoffeeShop
 
 		public static readonly IReadOnlyList<Role> Roles = new[]
 		{
-			new Role { Id = RoleIds.Barista, Name = "Barista", FirstDay = true, Limit = 3, DayWage = 1000, Duty = "Makes coffee and other drinks, and sets the grind, the water and the milk.", Effect = "About 11 drinks an hour each, and better coffee.", Subjects = "Cooking, Chemistry, English language" },
-			new Role { Id = RoleIds.Cashier, Name = "Cashier", FirstDay = true, Limit = 2, DayWage = 800, Duty = "Takes orders and payments, and closes the till at the end of the day.", Effect = "Takes about 22 orders an hour.", Subjects = "Maths, Ukrainian language, English language" },
+			new Role { Id = RoleIds.Barista, Name = "Barista", FirstDay = true, Limit = 3, DayWage = 950, Duty = "Makes coffee and other drinks, and sets the grind, the water and the milk.", Effect = "About 11 drinks an hour each, and better coffee.", Subjects = "Cooking, Chemistry, English language" },
+			new Role { Id = RoleIds.Cashier, Name = "Cashier", FirstDay = true, Limit = 2, DayWage = 770, Duty = "Takes orders and payments, and closes the till at the end of the day.", Effect = "Takes about 22 orders an hour.", Subjects = "Maths, Ukrainian language, English language" },
 			new Role { Id = RoleIds.Manager, Name = "Manager", Limit = 1, DayWage = 1500, Outside = 900, Duty = "Plans shifts, trains new people and solves problems of guests.", Effect = "A team of 5 or more works 30% slower without one.", Subjects = "Business, Maths, Ukrainian language" },
 			new Role { Id = RoleIds.PastryCook, Name = "Pastry cook", Limit = 1, DayWage = 1300, Outside = 800, Duty = "Makes desserts, sandwiches and pastries for the display.", Effect = "Desserts cost less to make and sell almost twice as often.", Subjects = "Cooking, Chemistry, Maths" },
 			new Role { Id = RoleIds.Purchasing, Name = "Purchasing manager", Limit = 1, DayWage = 1000, Outside = 450, Duty = "Orders beans, milk and cups, and watches stock and expiry dates.", Effect = "Buys straight from the makers: about 15% cheaper.", Subjects = "Maths, Business" },

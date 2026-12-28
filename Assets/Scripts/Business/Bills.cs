@@ -54,7 +54,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Why the shop closed by itself; {0} is the day.</summary>
 		public const string NoRent = "The rent was not paid for 30 days, and the landlord closed the shop on day {0}. Cut the costs and open again.";
 
-		double _powerPerTick, _taxPerTick, _socialPerTick, _untaxedChance;
+		double _rentPerHour, _softwarePerHour, _powerPerHour, _taxPerHour, _socialPerHour, _untaxedChance;
 
 		/// <summary>The day of the month, from 1.</summary>
 		public int DayOfMonth => (int)((Day - 1) % MonthDays) + 1;
@@ -100,10 +100,10 @@ namespace WebArtWork.CoffeeShop
 		void WorkOutBills()
 		{
 			var s = State;
-			_rentPerTick = Catalog.DayRent / OpenTicks;
-			_softwarePerTick = SoftwarePerDay / OpenTicks;
-			_powerPerTick = Catalog.DayPower / OpenTicks;
-			_taxPerTick = (Taxes2026.OwnerSocial + (s.TaxGroup == 2 ? Taxes2026.Group2Tax + Taxes2026.Group2Levy : 0)) / MonthDays / OpenTicks;
+			_rentPerHour = Catalog.DayRent / OpenHours;
+			_softwarePerHour = SoftwarePerDay / OpenHours;
+			_powerPerHour = Catalog.DayPower / OpenHours;
+			_taxPerHour = (Taxes2026.OwnerSocial + (s.TaxGroup == 2 ? Taxes2026.Group2Tax + Taxes2026.Group2Levy : 0)) / MonthDays / OpenHours;
 			_taxRate = s.TaxGroup == 2 ? 0 : Taxes2026.Group3Tax + Taxes2026.Group3Levy;
 			_untaxedChance = UntaxedShare * (HasSoftware(SoftwareIds.Accounting) ? 0.6 : 1) * (1 - 0.9 * Math.Min(1, Best(RoleIds.Accountant)));
 			if (s.BookMinutes > 0) _untaxedChance *= BooksFactor;
@@ -112,16 +112,16 @@ namespace WebArtWork.CoffeeShop
 		void GrowBills()
 		{
 			var s = State;
-			Book(ref s.Today.Rent, ref s.Total.Rent, _rentPerTick);
-			s.RentOwed += _rentPerTick;
-			Book(ref s.Today.Software, ref s.Total.Software, _softwarePerTick);
-			s.SoftwareOwed += _softwarePerTick;
-			Book(ref s.Today.Utilities, ref s.Total.Utilities, _powerPerTick);
-			s.PowerOwed += _powerPerTick;
-			Book(ref s.Today.Taxes, ref s.Total.Taxes, _taxPerTick);
-			s.TaxOwed += _taxPerTick;
-			Book(ref s.Today.SocialTax, ref s.Total.SocialTax, _socialPerTick);
-			s.SocialOwed += _socialPerTick;
+			Book(ref s.Today.Rent, ref s.Total.Rent, _rentPerHour);
+			s.RentOwed += _rentPerHour;
+			Book(ref s.Today.Software, ref s.Total.Software, _softwarePerHour);
+			s.SoftwareOwed += _softwarePerHour;
+			Book(ref s.Today.Utilities, ref s.Total.Utilities, _powerPerHour);
+			s.PowerOwed += _powerPerHour;
+			Book(ref s.Today.Taxes, ref s.Total.Taxes, _taxPerHour);
+			s.TaxOwed += _taxPerHour;
+			Book(ref s.Today.SocialTax, ref s.Total.SocialTax, _socialPerHour);
+			s.SocialOwed += _socialPerHour;
 		}
 
 		/// <summary>The part of a sale that the state wants.</summary>

@@ -73,9 +73,7 @@ namespace WebArtWork.CoffeeShop
 		bool _arrivalsReady;
 		double _arrivalsPerTick;
 		double _servicePerTick;
-		double _wagesPerTick;
-		double _rentPerTick;
-		double _softwarePerTick;
+		double _wagesPerHour;
 		double _taxRate;
 		double _dessertFactor;
 		bool _cook;
@@ -437,10 +435,7 @@ namespace WebArtWork.CoffeeShop
 			if (tick == PostTick) PostOfTheDay(listener);
 			if (tick >= _nextFailure) FailuresOfTheDay(tick, listener);
 
-			// People get their money twice a month.
-			Book(ref s.Today.Wages, ref s.Total.Wages, _wagesPerTick);
-			s.WagesOwed += _wagesPerTick;
-			GrowBills();
+			if (tick % HourTicks == 0) CostsOfTheHour();
 
 			s.ArrivalPart += _arrivalsPerTick;
 			while (s.ArrivalPart >= 1)
@@ -462,7 +457,7 @@ namespace WebArtWork.CoffeeShop
 				}
 			}
 
-			TakeOrder(listener);
+			if (WantsOrder) TakeOrder(listener);
 
 			// Work does not pile up while nobody waits: at most one order can be ready in advance.
 			s.ServicePart = TeamServes ? s.ServicePart + _servicePerTick : Math.Min(1, s.ServicePart + _servicePerTick);
@@ -475,7 +470,7 @@ namespace WebArtWork.CoffeeShop
 				else ServeByTeam(order, waiter, listener);
 			}
 			LosePatience(listener);
-			Neglect(listener);
+			if (ShiftRole != null) Neglect(listener);
 
 			if (s.SeatsBusy > 0)
 			{
@@ -487,10 +482,20 @@ namespace WebArtWork.CoffeeShop
 				}
 			}
 
-			UseMinutes();
+			if ((s.AdMinutes | s.SupplyMinutes | s.BookMinutes) != 0) UseMinutes();
 			s.Tick++;
 			if ((tick + 1) % HourTicks == 0) EndHour();
 			if (tick + 1 == OpenTicks) EndDay(listener);
+		}
+
+		/// <summary>Counted at the start of an hour: what changes in between costs something from the next one.</summary>
+		void CostsOfTheHour()
+		{
+			var s = State;
+			// People get their money twice a month.
+			Book(ref s.Today.Wages, ref s.Total.Wages, _wagesPerHour);
+			s.WagesOwed += _wagesPerHour;
+			GrowBills();
 		}
 
 		void Lose(int count)
@@ -529,8 +534,8 @@ namespace WebArtWork.CoffeeShop
 					wages += wage;
 					if (employee.Contract != Contract.Outsourced) social += wage;
 				}
-			_wagesPerTick = wages / OpenTicks;
-			_socialPerTick = social * Taxes2026.WageSocial / OpenTicks;
+			_wagesPerHour = wages / OpenHours;
+			_socialPerHour = social * Taxes2026.WageSocial / OpenHours;
 			WorkOutBills();
 
 			var cook = Here(RoleIds.PastryCook) > 0 ? Skill(RoleIds.PastryCook, true) : Best(RoleIds.PastryCook);
