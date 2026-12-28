@@ -211,7 +211,7 @@ namespace WebArtWork.CoffeeShop
 			foreach (var part in recipe)
 			{
 				var goods = GoodsOf(part, plantMilk);
-				if (!_shelves[goods].Has(part.Amount + Reserved(goods))) return goods;
+				if (!_shelves[goods].Has(MyOrder == null ? part.Amount : part.Amount + Reserved(goods))) return goods;
 			}
 			return -1;
 		}
