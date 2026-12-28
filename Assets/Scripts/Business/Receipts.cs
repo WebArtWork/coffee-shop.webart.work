@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ITKamianets.Engine.Journal;
+using ITKamianets.Engine.Service;
 using ITKamianets.Engine.Till;
 
 namespace WebArtWork.CoffeeShop
@@ -75,6 +76,11 @@ namespace WebArtWork.CoffeeShop
 			if (order.Dessert) receipt.Add(DessertLine, dessert);
 			var amount = receipt.Pay(unpaid ? PaymentKind.None : order.Card ? PaymentKind.Card : PaymentKind.Cash);
 
+			if (amount > 0 && !unpaid && Chance.Of(s.CustomerNumber, 231) < _untaxedChance)
+			{
+				receipt.Untaxed = true;
+				Untaxed(amount);
+			}
 			if (receipt.Payment == PaymentKind.Cash) s.Drawer.Take(amount);
 			else if (receipt.Payment == PaymentKind.Card)
 			{

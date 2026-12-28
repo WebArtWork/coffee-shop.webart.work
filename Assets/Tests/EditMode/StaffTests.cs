@@ -50,6 +50,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void FullPlaces_AreNeverTooFull()
 		{
 			var business = NewShop();
+			business.ChooseTaxGroup(3);
 			foreach (var role in Catalog.Roles)
 				for (var i = 0; i < Business.TeamLimit(role); i++) Crew.One(business, role.Id);
 			business.Advance(1);

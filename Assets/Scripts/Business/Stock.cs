@@ -51,7 +51,7 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>What the business has: money and goods.</summary>
-		public double Worth => State.Cash + State.Drawer.Money + State.CardMoney + StockValue - State.WagesOwed;
+		public double Worth => State.Cash + State.Drawer.Money + State.CardMoney + StockValue - Owed;
 
 		/// <summary>In the smallest unit.</summary>
 		public long Left(string id) => _shelves[Catalog.GoodsAt(id)].Left();
@@ -267,7 +267,7 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>Desserts that a guest can see. The pastry cook fills the display as long as there is something to bake from.</summary>
-		public int DessertsOnDisplay => State.FreshDesserts + (int)_shelves[ReadyDesserts].Left() + (BakedBy() > 0 ? CanBake : 0);
+		public int DessertsOnDisplay => State.FreshDesserts + (int)_shelves[ReadyDesserts].Left() + (Best(RoleIds.PastryCook) > 0 ? CanBake : 0);
 
 		void Bake(int desserts)
 		{
@@ -318,8 +318,8 @@ namespace WebArtWork.CoffeeShop
 					else _perGuest[part.Goods] += amount;
 				}
 			// About two of three guests sit down, and those take a dessert more often.
-			var desserts = 0.24 * (1 + 0.8 * BakedBy());
-			if (BakedBy() == 0) _perGuest[ReadyDesserts] += desserts;
+			var desserts = 0.24 * (1 + 0.8 * Best(RoleIds.PastryCook));
+			if (Best(RoleIds.PastryCook) == 0) _perGuest[ReadyDesserts] += desserts;
 			else foreach (var part in Catalog.DessertRecipe) _perGuest[part.Goods] += part.Amount * desserts;
 		}
 
@@ -352,7 +352,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			WorkOutNeeds();
 			var lines = new List<DeliveryLine>();
-			var tight = State.Cash - State.WagesOwed < TightCash;
+			var tight = FreeCash < TightCash;
 			// Days before the goods come have to be covered too.
 			var from = Day + (IsNight ? 1 : 0);
 			var wait = Math.Max(0, Day + supplier.Days - from);

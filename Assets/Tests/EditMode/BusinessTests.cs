@@ -19,6 +19,8 @@ namespace WebArtWork.CoffeeShop.Tests
 
 		static void HireFullTeam(Business business)
 		{
+			// More than ten people are not allowed in tax group 2.
+			business.ChooseTaxGroup(3);
 			foreach (var role in Catalog.Roles)
 				while (business.WhyNotHire(role.Id) == null)
 					Crew.One(business, role.Id);
@@ -120,16 +122,17 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Books_Balance()
 		{
 			var business = NewShop();
+			business.State.Cash = 300000;
 			var start = business.Worth;
 			HireFullTeam(business);
-			business.Advance(Business.DayTicks * 20 + 100);
+			business.Advance(Business.DayTicks * 40 + 100);
 			var state = business.State;
 			// Goods in the shop are paid for, but no cost yet.
-			Assert.AreEqual(start + state.Total.Profit, state.Cash + state.Drawer.Money + state.CardMoney + business.StockValue - state.WagesOwed, 0.01);
+			Assert.AreEqual(start + state.Total.Profit, state.Cash + state.Drawer.Money + state.CardMoney + business.StockValue - business.Owed, 0.01);
 			Assert.AreEqual(state.Total.Arrived, state.Total.Served + state.Total.Lost + state.Queue);
-			Assert.AreEqual(20, state.Days.Count);
+			Assert.AreEqual(40, state.Days.Count);
 			Assert.AreEqual(1, state.Days[0].Day);
-			Assert.AreEqual(20, state.Days[19].Day);
+			Assert.AreEqual(40, state.Days[39].Day);
 		}
 
 		[Test]

@@ -45,6 +45,8 @@ namespace WebArtWork.CoffeeShop
 		public string Subjects;
 		public int Limit;
 		public int DayWage;
+		/// <summary>What a company from outside takes a day for this work, seven days a week; 0 when it cannot be given away.</summary>
+		public int Outside;
 		/// <summary>Needed from the first day; until somebody is hired the owner does this work.</summary>
 		public bool FirstDay;
 	}
@@ -140,6 +142,8 @@ namespace WebArtWork.CoffeeShop
 	{
 		public const double StartingCash = 60000;
 		public const double DayRent = 1800;
+		/// <summary>Electricity and water: about 22 kWh a day at 8 hryvnia. A game number.</summary>
+		public const double DayPower = 180;
 		/// <summary>Four of five guests pay by card: https://kosht.media/yak-pratsiuie-kav-iarnia-rozbir-pro-prymishchennia-personal-i-bukhhalteriiu-z-keruiuchym-partnerom-escobar/</summary>
 		public const double CardShare = 0.80;
 		/// <summary>What the bank keeps of a card payment in 2026: https://www.monobank.ua/acquiring</summary>
@@ -149,21 +153,21 @@ namespace WebArtWork.CoffeeShop
 
 		public static readonly IReadOnlyList<Role> Roles = new[]
 		{
-			new Role { Id = RoleIds.Barista, Name = "Barista", FirstDay = true, Limit = 3, DayWage = 1050, Duty = "Makes coffee and other drinks, and sets the grind, the water and the milk.", Effect = "About 11 drinks an hour each, and better coffee.", Subjects = "Cooking, Chemistry, English language" },
-			new Role { Id = RoleIds.Cashier, Name = "Cashier", FirstDay = true, Limit = 2, DayWage = 850, Duty = "Takes orders and payments, and closes the till at the end of the day.", Effect = "Takes about 22 orders an hour.", Subjects = "Maths, Ukrainian language, English language" },
-			new Role { Id = RoleIds.Manager, Name = "Manager", Limit = 1, DayWage = 1500, Duty = "Plans shifts, trains new people and solves problems of guests.", Effect = "A team of 5 or more works 30% slower without one.", Subjects = "Business, Maths, Ukrainian language" },
-			new Role { Id = RoleIds.PastryCook, Name = "Pastry cook", Limit = 1, DayWage = 1300, Duty = "Makes desserts, sandwiches and pastries for the display.", Effect = "Desserts cost less to make and sell almost twice as often.", Subjects = "Cooking, Chemistry, Maths" },
-			new Role { Id = RoleIds.Purchasing, Name = "Purchasing manager", Limit = 1, DayWage = 1000, Duty = "Orders beans, milk and cups, and watches stock and expiry dates.", Effect = "Buys straight from the makers: about 15% cheaper.", Subjects = "Maths, Business" },
-			new Role { Id = RoleIds.Accountant, Name = "Accountant", Limit = 1, DayWage = 700, Duty = "Keeps the records, pays taxes and salaries, and files reports on time.", Effect = "Fines for late reports drop by 2.5% of sales.", Subjects = "Maths, Business, Informatics" },
-			new Role { Id = RoleIds.Marketing, Name = "Marketing specialist", Limit = 1, DayWage = 1100, Duty = "Runs social networks and advertising, and finds out what brings customers.", Effect = "About 35% more people walk in.", Subjects = "Business, Ukrainian language, Informatics" },
-			new Role { Id = RoleIds.Cleaner, Name = "Cleaner", Limit = 1, DayWage = 600, Duty = "Keeps the rooms clean and uses cleaning products safely.", Effect = "Keeps the shop clean when it gets busy.", Subjects = "Chemistry, Biology" },
+			new Role { Id = RoleIds.Barista, Name = "Barista", FirstDay = true, Limit = 3, DayWage = 1000, Duty = "Makes coffee and other drinks, and sets the grind, the water and the milk.", Effect = "About 11 drinks an hour each, and better coffee.", Subjects = "Cooking, Chemistry, English language" },
+			new Role { Id = RoleIds.Cashier, Name = "Cashier", FirstDay = true, Limit = 2, DayWage = 800, Duty = "Takes orders and payments, and closes the till at the end of the day.", Effect = "Takes about 22 orders an hour.", Subjects = "Maths, Ukrainian language, English language" },
+			new Role { Id = RoleIds.Manager, Name = "Manager", Limit = 1, DayWage = 1500, Outside = 900, Duty = "Plans shifts, trains new people and solves problems of guests.", Effect = "A team of 5 or more works 30% slower without one.", Subjects = "Business, Maths, Ukrainian language" },
+			new Role { Id = RoleIds.PastryCook, Name = "Pastry cook", Limit = 1, DayWage = 1300, Outside = 800, Duty = "Makes desserts, sandwiches and pastries for the display.", Effect = "Desserts cost less to make and sell almost twice as often.", Subjects = "Cooking, Chemistry, Maths" },
+			new Role { Id = RoleIds.Purchasing, Name = "Purchasing manager", Limit = 1, DayWage = 1000, Outside = 450, Duty = "Orders beans, milk and cups, and watches stock and expiry dates.", Effect = "Buys straight from the makers: about 15% cheaper.", Subjects = "Maths, Business" },
+			new Role { Id = RoleIds.Accountant, Name = "Accountant", Limit = 1, DayWage = 700, Outside = 50, Duty = "Keeps the records, pays taxes and salaries, and files reports on time.", Effect = "Almost no fines, and reports are never late.", Subjects = "Maths, Business, Informatics" },
+			new Role { Id = RoleIds.Marketing, Name = "Marketing specialist", Limit = 1, DayWage = 1100, Outside = 600, Duty = "Runs social networks and advertising, and finds out what brings customers.", Effect = "About 35% more people walk in.", Subjects = "Business, Ukrainian language, Informatics" },
+			new Role { Id = RoleIds.Cleaner, Name = "Cleaner", Limit = 1, DayWage = 600, Outside = 350, Duty = "Keeps the rooms clean and uses cleaning products safely.", Effect = "Keeps the shop clean when it gets busy.", Subjects = "Chemistry, Biology" },
 		};
 
 		public static readonly IReadOnlyList<Software> SoftwareList = new[]
 		{
 			new Software { Id = SoftwareIds.Pos, Name = "Till system (POS)", Price = 6000, DayFee = 60, Required = true, Does = "Orders and payments. Records who did not pay.", Effect = "Required to open the shop." },
 			new Software { Id = SoftwareIds.Stock, Name = "Stock control", Price = 4500, DayFee = 45, Does = "Counts the stock. Records theft and spoiled milk.", Effect = "Orders fit the need: less is thrown away." },
-			new Software { Id = SoftwareIds.Accounting, Name = "Accounting", Price = 5000, DayFee = 80, Does = "Taxes and salaries. Records missing and fake money.", Effect = "Fines for mistakes drop by 1.5% of sales." },
+			new Software { Id = SoftwareIds.Accounting, Name = "Accounting", Price = 5000, DayFee = 60, Does = "Taxes and salaries. Records missing and fake money.", Effect = "Reports on time and four of ten fines less." },
 			new Software { Id = SoftwareIds.Shifts, Name = "Shift planner", Price = 3500, DayFee = 50, Does = "Who works when. Records who comes late.", Effect = "No overtime in a normal week, fewer people late." },
 			new Software { Id = SoftwareIds.Loyalty, Name = "Loyalty cards", Price = 7000, DayFee = 120, Does = "Every tenth coffee free. Records misused cards.", Effect = "10% more customers." },
 			new Software { Id = SoftwareIds.OnlineOrders, Name = "Online orders", Price = 9000, DayFee = 180, Does = "Order from the phone. Records orders left behind.", Effect = "15% more customers." },

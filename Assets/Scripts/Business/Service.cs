@@ -96,7 +96,7 @@ namespace WebArtWork.CoffeeShop
 				var replaced = false;
 				foreach (var employee in State.Team)
 				{
-					if (!employee.Here) continue;
+					if (!employee.Here || employee.Contract == Contract.Outsourced) continue;
 					// The player took this place: the person is a colleague who helps now.
 					if (employee.RoleId == ShiftRole && !replaced)
 					{
