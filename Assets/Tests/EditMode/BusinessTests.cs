@@ -120,11 +120,12 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Books_Balance()
 		{
 			var business = NewShop();
-			var start = business.State.Cash;
+			var start = business.Worth;
 			HireFullTeam(business);
 			business.Advance(Business.DayTicks * 20 + 100);
 			var state = business.State;
-			Assert.AreEqual(start + state.Total.Profit, state.Cash, 0.01);
+			// Goods in the shop are paid for, but no cost yet.
+			Assert.AreEqual(start + state.Total.Profit, state.Cash + business.StockValue, 0.01);
 			Assert.AreEqual(state.Total.Arrived, state.Total.Served + state.Total.Lost + state.Queue);
 			Assert.AreEqual(20, state.Days.Count);
 			Assert.AreEqual(1, state.Days[0].Day);
@@ -154,7 +155,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			alone.Advance(Business.DayTicks * 30);
 			team.Advance(Business.DayTicks * 30);
 			Assert.Greater(team.State.Rating, alone.State.Rating);
-			Assert.Greater(team.State.Cash, alone.State.Cash);
+			Assert.Greater(team.Worth, alone.Worth);
 		}
 
 		[Test]
@@ -249,7 +250,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(8, report.Away.TotalHours, 0.001);
 			Assert.AreEqual(38, report.Days);
 			Assert.AreEqual(before, report.CashBefore);
-			Assert.AreEqual(report.CashAfter - report.CashBefore, report.Result.Profit, 0.01);
+			Assert.AreEqual(report.CashAfter + report.StockAfter - report.CashBefore - report.StockBefore, report.Result.Profit, 0.01);
 			Assert.Greater(report.Result.Served, 0);
 		}
 

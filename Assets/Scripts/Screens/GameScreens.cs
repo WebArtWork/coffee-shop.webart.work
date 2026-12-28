@@ -92,6 +92,7 @@ namespace WebArtWork.CoffeeShop
 				_floaters.Rise(Say.It("Thief! {0}", UiKit.Money(activity.Money)), place + Vector3.up * 1.9f, Palette.Danger);
 				Game.Sounds.Play(ShopSound.No);
 			};
+			Game.Crowd.Brought += (delivery, place) => _floaters.Rise(Say.It("Goods for {0}", UiKit.Money(delivery.Total())), place + Vector3.up * 1.9f, Palette.Brand);
 			Game.FailureHappened += ShowFailure;
 			Game.Claimed += money => _floaters.Banner(money > 0 ? Say.It("Came back: {0}", UiKit.Money(money)) : Say.It("Nothing came back"), money > 0 ? Palette.Good : Palette.Danger);
 			Rebuild();
@@ -257,6 +258,7 @@ namespace WebArtWork.CoffeeShop
 				("Customers served", UiKit.Whole(report.Result.Served), Palette.Ink),
 				("Left without coffee", UiKit.Whole(report.Result.Lost), report.Result.Lost > 0 ? Palette.Danger : Palette.Ink),
 				("Sales", UiKit.Money(report.Result.Sales), Palette.Ink),
+				("Thrown away", UiKit.Money(-report.Result.Waste), Palette.Ink),
 				("Costs", UiKit.Money(-report.Result.Costs), Palette.Ink),
 				("Failures and theft", Say.It("{0} cases, {1}", UiKit.Whole(report.Result.Failures), UiKit.Money(-report.Result.Losses)), report.Result.Failures > 0 ? Palette.Danger : Palette.Ink),
 				("Rating", Say.It("{0} to {1}", report.RatingBefore.ToString("0.0"), report.RatingAfter.ToString("0.0")), Palette.Ink),
@@ -264,8 +266,8 @@ namespace WebArtWork.CoffeeShop
 			};
 			for (var i = 0; i < rows.Length; i++)
 			{
-				_kit.Text(card, rows[i].name, 48, 148 + i * 50, 380, 46, 28, Palette.Ink, TextAnchor.MiddleLeft, false, false);
-				_kit.Text(card, rows[i].value, 412, 148 + i * 50, 300, 46, 28, rows[i].colour, TextAnchor.MiddleRight, true, false);
+				_kit.Text(card, rows[i].name, 48, 146 + i * 45, 380, 43, 28, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+				_kit.Text(card, rows[i].value, 412, 146 + i * 45, 300, 43, 28, rows[i].colour, TextAnchor.MiddleRight, true, false);
 			}
 			_kit.Card("Line", card, 48, 508, 664, 3, Palette.Line, 0.1f);
 			var profit = report.Result.Profit;
@@ -373,6 +375,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var unseen = Game.Business.State.Reviews.Unseen;
 			if (place == Place.Page && unseen > 0) return Say.It("Page ({0})", unseen);
+			if (place == Place.Shop && Game.Business.SomethingRunsOut) return Say.It("Shop (!)");
 			var failures = Game.Business.State.Journal.UnseenFailures;
 			return place == Place.Software && failures > 0 ? Say.It("Software ({0})", failures) : place.ToString();
 		}
@@ -381,6 +384,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var business = Game.Business;
 			UiBuilder.SetText(_nav[Place.Page].GetComponentInChildren<Text>(), Say.It(NameOf(Place.Page)));
+			UiKit.SetState(_nav[Place.Shop], true, Current == Place.Shop ? UiKit.Look.Primary : business.SomethingRunsOut ? UiKit.Look.Danger : UiKit.Look.Quiet, NameOf(Place.Shop));
 			UiBuilder.SetText(_nav[Place.Software].GetComponentInChildren<Text>(), Say.It(NameOf(Place.Software)));
 			UiBuilder.SetText(_today, Say.It("Today {0}", UiKit.Signed(state.Today.Profit)));
 			UiBuilder.SetText(_clock, Say.It("Day {0}", business.Day) + "   " + UiKit.Clock(business.ClockHours));

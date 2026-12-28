@@ -20,6 +20,8 @@ namespace ITKamianets.Engine.Journal
 		public double Money;
 		/// <summary>How many: sales, desserts, cups; 0 when it does not matter.</summary>
 		public int Count;
+		/// <summary>The id of the goods it is about; null when it is not about goods.</summary>
+		public string ItemId;
 		/// <summary>Who it is about. The name stays readable after the person left.</summary>
 		public string PersonId;
 		public string PersonName;

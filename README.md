@@ -30,7 +30,7 @@ A new player is not alone. The person you hired for the role (or a trainer) show
 | Cashier | Enter the order, add it up, take the card or give change | The sale and a tip |
 | Manager | Listen to a guest or a colleague, answer, fix the problem | Rating |
 | Pastry cook | Follow the recipe, mix, bake, fill the display | Fresh desserts, more dessert sales |
-| Purchasing manager | Count the stock, choose the best offer | Cheaper ingredients for a while |
+| Purchasing manager | Count the real stock, choose the best offer | A real order of what is missing, cheaper, and less waste for a while |
 | Accountant | Take the papers, sort them, work out the profit | Fewer fines for a while |
 | Marketing specialist | Photograph the shop, write and publish a post | More guests for a while |
 | Cleaner | Choose a safe product, mop, wipe a table | A cleaner shop |
@@ -46,15 +46,23 @@ Every shop loses some money. Good people, a manager and the right programs make 
 | Program | Records |
 | --- | --- |
 | Till system | A guest left without paying, money back for a bad drink, too much change given |
-| Stock control | Desserts stolen, milk spoiled, a delivery that was too small, broken cups |
+| Stock control | Desserts stolen, milk spoiled, a delivery that was too small, broken cups, goods out of date, what sold out |
 | Accounting | Money stolen from the till, a fake banknote, a payment the bank took back |
 | Shift planner | Somebody came late |
 | Loyalty cards | A free coffee taken twice |
 | Online orders | An order nobody picked up |
 
-At closing time the programs also record the normal day: sales, ingredients, taxes, wages. The owner can ask for some of the money back, or talk to the person. How often things go wrong and what they cost are game numbers, not statistics.
+At closing time the programs also record the normal day: sales, ingredients, taxes, wages, deliveries and a count of the stock. The owner can ask for some of the money back, or talk to the person. How often things go wrong and what they cost are game numbers, not statistics.
 
 **For the next version:** real software connects through `IActivitySink` of [3d-unity-journal](Packages/com.itkamianets.3d-unity-journal/README.md). Every activity has a stable id, a program, an amount and a person, and the outbox repeats what did not arrive. Nothing is sent anywhere yet.
+
+## Goods
+
+Every drink and dessert has a recipe: an espresso is 18 g of beans and one cup. The goods are real: they are bought, they wait on the shelf with a date, the oldest is used first, and what is out of date is thrown away at night. What is sold out cannot be sold: the guest takes something else or leaves.
+
+Goods are ordered by themselves, a little too much. In `Shop`, then `Stock`, you see how many days each one lasts and what is on its way, and you can set your own rule, choose the supplier, or call a courier who comes in an hour for a quarter more. Stock control and a purchasing manager order better, so less is thrown away.
+
+Prices, dates and pack sizes are game numbers close to a wholesale shop, not a price list.
 
 ## How long things take
 

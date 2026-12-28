@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ITKamianets.Engine.Stock;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -72,11 +73,60 @@ namespace WebArtWork.CoffeeShop
 		public double Comfort;
 	}
 
+	/// <summary>Stable ids of what the shop buys. They go into the save: never rename them.</summary>
+	public static class GoodsIds
+	{
+		public const string Beans = "beans", Milk = "milk", PlantMilk = "plant-milk", Tea = "tea", Cups = "cups", Sugar = "sugar";
+		public const string Desserts = "desserts", Flour = "flour", Eggs = "eggs", Butter = "butter";
+	}
+
+	/// <summary>Stable ids of the suppliers. They go into the save: never rename them.</summary>
+	public static class SupplierIds
+	{
+		public const string Wholesale = "wholesale", Maker = "maker", Express = "express";
+	}
+
+	public sealed class Ingredient
+	{
+		public string Id;
+		public string Name;
+		/// <summary>How the amount is written, and how many of the smallest unit that is: 1000 grams are one kilogram.</summary>
+		public string Unit;
+		public int PerUnit = 1;
+		/// <summary>The normal price of one <see cref="Unit"/>.</summary>
+		public double Price;
+		/// <summary>Good for so many days, the day of the delivery included; 0 when it does not go bad.</summary>
+		public int Days;
+		/// <summary>In the smallest unit.</summary>
+		public int Pack;
+
+		/// <summary>It goes bad within a week, so it is ordered every day.</summary>
+		public bool Fresh => Days > 0 && Days <= 7;
+		public double UnitPrice => Price / PerUnit;
+	}
+
+	public sealed class GoodsSupplier : Supplier
+	{
+		public string Name;
+		public string About;
+	}
+
+	/// <summary>One line of a recipe, in the smallest unit: grams, millilitres or pieces.</summary>
+	public readonly struct Part
+	{
+		/// <summary>The place in <see cref="Catalog.Ingredients"/>.</summary>
+		public readonly int Goods;
+		public readonly int Amount;
+		public Part(string id, int amount) { Goods = Catalog.GoodsAt(id); Amount = amount; }
+	}
+
 	public sealed class Drink
 	{
 		public string Name;
 		public int Price;
-		public int Cost;
+		public Part[] Recipe;
+		/// <summary>What the recipe costs at normal prices.</summary>
+		public double Cost => Catalog.CostOf(Recipe);
 	}
 
 	/// <summary>
@@ -95,7 +145,7 @@ namespace WebArtWork.CoffeeShop
 			new Role { Id = RoleIds.Cashier, Name = "Cashier", FirstDay = true, Limit = 2, DayWage = 900, Duty = "Takes orders and payments, and closes the till at the end of the day.", Effect = "Takes about 22 orders an hour.", Subjects = "Maths, Ukrainian language, English language" },
 			new Role { Id = RoleIds.Manager, Name = "Manager", Limit = 1, DayWage = 1500, Duty = "Plans shifts, trains new people and solves problems of guests.", Effect = "A team of 5 or more works 30% slower without one.", Subjects = "Business, Maths, Ukrainian language" },
 			new Role { Id = RoleIds.PastryCook, Name = "Pastry cook", Limit = 1, DayWage = 1300, Duty = "Makes desserts, sandwiches and pastries for the display.", Effect = "Desserts cost less to make and sell almost twice as often.", Subjects = "Cooking, Chemistry, Maths" },
-			new Role { Id = RoleIds.Purchasing, Name = "Purchasing manager", Limit = 1, DayWage = 1000, Duty = "Orders beans, milk and cups, and watches stock and expiry dates.", Effect = "Ingredients cost about 15% less.", Subjects = "Maths, Business" },
+			new Role { Id = RoleIds.Purchasing, Name = "Purchasing manager", Limit = 1, DayWage = 1000, Duty = "Orders beans, milk and cups, and watches stock and expiry dates.", Effect = "Buys straight from the makers: about 15% cheaper.", Subjects = "Maths, Business" },
 			new Role { Id = RoleIds.Accountant, Name = "Accountant", Limit = 1, DayWage = 700, Duty = "Keeps the records, pays taxes and salaries, and files reports on time.", Effect = "Fines for late reports drop by 2.5% of sales.", Subjects = "Maths, Business, Informatics" },
 			new Role { Id = RoleIds.Marketing, Name = "Marketing specialist", Limit = 1, DayWage = 1100, Duty = "Runs social networks and advertising, and finds out what brings customers.", Effect = "About 35% more people walk in.", Subjects = "Business, Ukrainian language, Informatics" },
 			new Role { Id = RoleIds.Cleaner, Name = "Cleaner", Limit = 1, DayWage = 600, Duty = "Keeps the rooms clean and uses cleaning products safely.", Effect = "Keeps the shop clean when it gets busy.", Subjects = "Chemistry, Biology" },
@@ -104,7 +154,7 @@ namespace WebArtWork.CoffeeShop
 		public static readonly IReadOnlyList<Software> SoftwareList = new[]
 		{
 			new Software { Id = SoftwareIds.Pos, Name = "Till system (POS)", Price = 6000, DayFee = 60, Required = true, Does = "Orders and payments. Records who did not pay.", Effect = "Required to open the shop." },
-			new Software { Id = SoftwareIds.Stock, Name = "Stock control", Price = 4500, DayFee = 70, Does = "Counts the stock. Records theft and spoiled milk.", Effect = "7% less spent on ingredients." },
+			new Software { Id = SoftwareIds.Stock, Name = "Stock control", Price = 4500, DayFee = 70, Does = "Counts the stock. Records theft and spoiled milk.", Effect = "Orders fit the need: less is thrown away." },
 			new Software { Id = SoftwareIds.Accounting, Name = "Accounting", Price = 5000, DayFee = 80, Does = "Taxes and salaries. Records missing and fake money.", Effect = "Fines for mistakes drop by 1.5% of sales." },
 			new Software { Id = SoftwareIds.Shifts, Name = "Shift planner", Price = 3500, DayFee = 50, Does = "Who works when. Records who comes late.", Effect = "5% less paid in wages (no overtime)." },
 			new Software { Id = SoftwareIds.Loyalty, Name = "Loyalty cards", Price = 7000, DayFee = 120, Does = "Every tenth coffee free. Records misused cards.", Effect = "10% more customers." },
@@ -118,19 +168,55 @@ namespace WebArtWork.CoffeeShop
 			new Interior { Id = InteriorIds.Garden, Name = "Green Garden", Price = 65000, Seats = 16, Appeal = 1.35, Comfort = 1.00, Look = "Light terrazzo, sage walls and plants everywhere." },
 		};
 
+		/// <summary>What the shop buys. The recipes below cost what the drinks cost before there was a stock, so the balance did not move.</summary>
+		public static readonly IReadOnlyList<Ingredient> Ingredients = new[]
+		{
+			new Ingredient { Id = GoodsIds.Beans, Name = "Coffee beans", Unit = "kg", PerUnit = 1000, Price = 520, Days = 90, Pack = 1000 },
+			new Ingredient { Id = GoodsIds.Milk, Name = "Milk", Unit = "l", PerUnit = 1000, Price = 42, Days = 5, Pack = 1000 },
+			new Ingredient { Id = GoodsIds.PlantMilk, Name = "Plant milk", Unit = "l", PerUnit = 1000, Price = 90, Days = 30, Pack = 1000 },
+			new Ingredient { Id = GoodsIds.Tea, Name = "Tea", Unit = "pcs", Price = 3.8, Days = 365, Pack = 50 },
+			new Ingredient { Id = GoodsIds.Cups, Name = "Cups with lids", Unit = "pcs", Price = 4.6, Pack = 50 },
+			new Ingredient { Id = GoodsIds.Sugar, Name = "Sugar", Unit = "kg", PerUnit = 1000, Price = 40, Pack = 1000 },
+			new Ingredient { Id = GoodsIds.Desserts, Name = "Ready desserts", Unit = "pcs", Price = 65, Days = 3, Pack = 1 },
+			new Ingredient { Id = GoodsIds.Flour, Name = "Flour", Unit = "kg", PerUnit = 1000, Price = 30, Days = 180, Pack = 1000 },
+			new Ingredient { Id = GoodsIds.Eggs, Name = "Eggs", Unit = "pcs", Price = 7, Days = 25, Pack = 10 },
+			new Ingredient { Id = GoodsIds.Butter, Name = "Butter", Unit = "kg", PerUnit = 1000, Price = 420, Days = 40, Pack = 500 },
+		};
+
+		public static readonly IReadOnlyList<GoodsSupplier> Suppliers = new[]
+		{
+			new GoodsSupplier { Id = SupplierIds.Wholesale, Name = "City wholesale", About = "Normal prices, comes the next morning.", Price = 1, Days = 1, Late = 0.02, Short = 0.06 },
+			new GoodsSupplier { Id = SupplierIds.Maker, Name = "Straight from the makers", About = "Cheaper, but two days, big orders and more mistakes.", Price = 0.90, Days = 2, Smallest = 2000, Late = 0.06, Short = 0.12 },
+			new GoodsSupplier { Id = SupplierIds.Express, Name = "Express courier", About = "A quarter more expensive, comes in an hour.", Price = 1.25, Days = 0 },
+		};
+
 		public static readonly IReadOnlyList<Drink> Drinks = new[]
 		{
-			new Drink { Name = "Espresso", Price = 60, Cost = 14 },
-			new Drink { Name = "Americano", Price = 65, Cost = 15 },
-			new Drink { Name = "Cappuccino", Price = 85, Cost = 24 },
-			new Drink { Name = "Latte", Price = 95, Cost = 28 },
-			new Drink { Name = "Flat white", Price = 100, Cost = 30 },
-			new Drink { Name = "Tea", Price = 55, Cost = 9 },
+			new Drink { Name = "Espresso", Price = 60, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Name = "Americano", Price = 65, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 10) } },
+			new Drink { Name = "Cappuccino", Price = 85, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 210), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Name = "Latte", Price = 95, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 310), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Name = "Flat white", Price = 100, Recipe = new[] { new Part(GoodsIds.Beans, 27), new Part(GoodsIds.Milk, 250), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Name = "Tea", Price = 55, Recipe = new[] { new Part(GoodsIds.Tea, 1), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 10) } },
 		};
 
 		public const int DessertPrice = 110;
-		public const int DessertBoughtCost = 65;
-		public const int DessertHomeCost = 38;
+		/// <summary>One dessert made here, by the pastry cook or by the player. It costs a little more than half of a bought one.</summary>
+		public static readonly Part[] DessertRecipe = { new Part(GoodsIds.Flour, 60), new Part(GoodsIds.Eggs, 1), new Part(GoodsIds.Butter, 54), new Part(GoodsIds.Sugar, 40), new Part(GoodsIds.Milk, 90) };
+
+		public static double CostOf(Part[] recipe)
+		{
+			var cost = 0.0;
+			foreach (var part in recipe) cost += part.Amount * Ingredients[part.Goods].UnitPrice;
+			return cost;
+		}
+
+		public static int GoodsAt(string id)
+		{
+			for (var i = 0; i < Ingredients.Count; i++)
+				if (Ingredients[i].Id == id) return i;
+			throw new KeyNotFoundException(id);
+		}
 
 		public static readonly string[] PriceNames = { "Low", "Normal", "High" };
 		public static readonly double[] PriceFactors = { 0.88, 1.0, 1.15 };
@@ -144,6 +230,7 @@ namespace WebArtWork.CoffeeShop
 
 		public static Role Role(string id) => Find(Roles, r => r.Id == id);
 		public static Software Software(string id) => Find(SoftwareList, s => s.Id == id);
+		public static GoodsSupplier Supplier(string id) => Find(Suppliers, s => s.Id == id);
 		public static Interior Interior(string id) => Find(Interiors, i => i.Id == id);
 
 		static T Find<T>(IReadOnlyList<T> list, System.Func<T, bool> match) where T : class

@@ -139,7 +139,7 @@ namespace WebArtWork.CoffeeShop
 			foreach (var stain in Stains) stain.gameObject.SetActive(false);
 			if (_visitor != null) _visitor.gameObject.SetActive(false);
 			foreach (var person in PersonView.All) person.Hide(false);
-			ShowStock(PurchasingJob.MostOnShelf, PurchasingJob.MostOnShelf, PurchasingJob.MostOnShelf);
+			Game.ShowGoods();
 			EngineInput.Default.PlayerEnabled = true;
 			Lens.fieldOfView = _overheadView;
 			Lens.nearClipPlane = _overheadNear;
@@ -320,7 +320,7 @@ namespace WebArtWork.CoffeeShop
 			foreach (var guest in Guests)
 				if (Waits(Spot.Guest, guest.Index)) place = guest;
 			ShowVisitor(place);
-			if (Job is PurchasingJob stock) ShowStock(stock.Beans, stock.Milk, stock.Cups);
+			if (Job is PurchasingJob stock) Game.Layout.ShowStock(stock.Beans, stock.Milk, stock.Cups);
 
 			// Nobody is walked through with open eyes.
 			var eye = Motor.transform.position;
@@ -357,20 +357,6 @@ namespace WebArtWork.CoffeeShop
 			}
 			var to = Motor.transform.position - at;
 			_visitor.Face(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
-		}
-
-		void ShowStock(int beans, int milk, int cups)
-		{
-			var layout = Game.Layout;
-			if (layout == null) return;
-			ShowSome(layout.Beans, beans);
-			ShowSome(layout.Milk, milk);
-			ShowSome(layout.CupStock, cups);
-		}
-
-		static void ShowSome(GameObject[] things, int count)
-		{
-			for (var i = 0; i < things.Length; i++) Switch(things[i], i < count);
 		}
 	}
 }

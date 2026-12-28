@@ -10,7 +10,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-from number]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-from number]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -242,6 +242,55 @@ namespace WebArtWork.CoffeeShop
 			Application.Quit();
 		}
 
+		/// <summary>Only the goods: the stock, a delivery, an empty display and what is sold out.</summary>
+		IEnumerator Stock()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 400000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.BuySoftware(SoftwareIds.Stock);
+			_game.UseInterior(InteriorIds.Cozy);
+			_game.OpenShop();
+			_game.Hire(business.Candidates(RoleIds.Barista).First());
+			_game.Hire(business.Candidates(RoleIds.Cashier).First());
+			business.Advance(Business.DayTicks * 9 + 200);
+			_screens.Open(GameScreens.Place.Shop);
+			yield return Shot("g1-shop");
+			Press("Shop stock");
+			yield return Shot("g2-stock");
+			business.State.Stock.Find(s => s.Id == GoodsIds.Milk).Batches.Clear();
+			business.State.Stock.Find(s => s.Id == GoodsIds.Desserts).Batches.Clear();
+			business.State.FreshDesserts = 0;
+			business.State.FreshDessertsValue = 0;
+			Press("Days more");
+			Press("Goods " + GoodsIds.Desserts);
+			Press("Order now");
+			yield return Shot("g3-sold-out");
+			Press("Shop doors");
+			yield return Shot("g4-advice");
+			_screens.Open(GameScreens.Place.None);
+			var brought = false;
+			_game.Crowd.Brought += (delivery, place) => brought = true;
+			var express = new ITKamianets.Engine.Stock.Delivery { SupplierId = SupplierIds.Wholesale };
+			express.Lines.Add(new ITKamianets.Engine.Stock.DeliveryLine { Id = GoodsIds.Milk, Amount = 20000, Price = 0.042 });
+			_game.Crowd.Deliver(express);
+			yield return Shot("g5-supplier", 5.5f);
+			while (!brought) yield return null;
+			yield return Shot("g6-brought", 0.4f);
+			_screens.Open(GameScreens.Place.Reports);
+			yield return Shot("g7-reports");
+			_screens.Open(GameScreens.Place.Software);
+			Press("Activities");
+			Press("Journal everything");
+			yield return Shot("g8-activities");
+			_screens.Open(GameScreens.Place.None);
+			var clock = CoffeeShopGame.Now;
+			CoffeeShopGame.Now = () => clock() + 3 * 3600 * 1000;
+			yield return Shot("g9-away", 1f);
+			Application.Quit();
+		}
+
 		static void Press(string name)
 		{
 			foreach (var button in FindObjectsByType<UnityEngine.UI.Button>())
@@ -272,6 +321,11 @@ namespace WebArtWork.CoffeeShop
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-failures") >= 0)
 			{
 				yield return Failures();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-stock") >= 0)
+			{
+				yield return Stock();
 				yield break;
 			}
 			yield return Shot("01-welcome", 1.5f);

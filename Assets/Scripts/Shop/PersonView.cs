@@ -29,6 +29,8 @@ namespace WebArtWork.CoffeeShop
 		public bool Pointing;
 		/// <summary>Looks at a phone in the hand instead of working.</summary>
 		public bool Texting;
+		/// <summary>Both hands hold a box.</summary>
+		public bool Carrying;
 		public bool Moving => _path.Count > 0;
 
 		/// <summary>Everybody in the shop and on the street now.</summary>
@@ -117,8 +119,8 @@ namespace WebArtWork.CoffeeShop
 
 			var carrying = Cup.activeSelf;
 			var work = Working ? Mathf.Sin(_phase * 9f) * 16f : 0f;
-			LeftArm.localRotation = Quaternion.Euler(Working ? -58f + work : -swing * 0.8f, 0f, 0f);
-			RightArm.localRotation = Quaternion.Euler(Texting ? -72f + Mathf.Sin(_phase * 14f) * 1.5f : Pointing ? -78f + Mathf.Sin(_phase * 3f) * 4f : Working ? -58f - work : carrying ? -62f + Mathf.Sin(_phase * 0.9f) * 8f : swing * 0.8f, 0f, 0f);
+			LeftArm.localRotation = Quaternion.Euler(Carrying ? -70f : Working ? -58f + work : -swing * 0.8f, 0f, 0f);
+			RightArm.localRotation = Quaternion.Euler(Carrying ? -70f : Texting ? -72f + Mathf.Sin(_phase * 14f) * 1.5f : Pointing ? -78f + Mathf.Sin(_phase * 3f) * 4f : Working ? -58f - work : carrying ? -62f + Mathf.Sin(_phase * 0.9f) * 8f : swing * 0.8f, 0f, 0f);
 
 			// Nobody is a statue: breathing when still, a small bounce when walking.
 			var bob = Moving ? Mathf.Abs(Mathf.Sin(_phase * 11f)) * 0.035f : Mathf.Sin(_phase * 3f) * 0.008f;

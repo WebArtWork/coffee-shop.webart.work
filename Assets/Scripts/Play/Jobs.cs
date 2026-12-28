@@ -32,7 +32,7 @@ namespace WebArtWork.CoffeeShop
 				case RoleIds.Cashier: return "Take the order, add it up and give the right change.";
 				case RoleIds.Manager: return "Listen to guests and the team, and solve their problems.";
 				case RoleIds.PastryCook: return "Follow the recipe, mix, bake and fill the display.";
-				case RoleIds.Purchasing: return "Count the stock and choose the best offer.";
+				case RoleIds.Purchasing: return "Count the real stock and order what is missing.";
 				case RoleIds.Accountant: return "Collect the papers, sort them and work out the profit.";
 				case RoleIds.Marketing: return "Take a photo of the shop and post it for the right people.";
 				default: return "Choose the right product, mop the floor and wipe the tables.";
@@ -233,6 +233,11 @@ namespace WebArtWork.CoffeeShop
 				Waiting = Say.It("The display is full. Wait until some desserts are sold.");
 				return;
 			}
+			if (Business.CanBake == 0)
+			{
+				Waiting = Say.It("No flour, eggs, butter, sugar or milk. New goods come in the morning.");
+				return;
+			}
 			var recipe = Pick(Recipes);
 			Note = Say.It("{0}: flour {1}, eggs {2}, butter {3}, sugar {4}", Say.It(recipe.Name), recipe.Flour, recipe.Eggs, recipe.Butter, recipe.Sugar);
 			Skill = Learning.Find(RoleIds.PastryCook, recipe.Name);
@@ -251,7 +256,24 @@ namespace WebArtWork.CoffeeShop
 	{
 		public const int MostOnShelf = 6;
 
-		/// <summary>What the shelf shows now, so counting is real.</summary>
+		/// <summary>One thing on the shelf stands for so many packs, so that six are enough for every shop.</summary>
+		static readonly int[] Scales = { 1, 2, 5, 10, 20, 50, 100, 200, 500 };
+
+		/// <summary>The real stock as things on the shelf, and how much each of them is.</summary>
+		public static int OnShelf(Business business, string id, out long each)
+		{
+			var left = business.Left(id);
+			var pack = Catalog.Ingredients[Catalog.GoodsAt(id)].Pack;
+			each = pack;
+			foreach (var scale in Scales)
+			{
+				each = pack * (long)scale;
+				if (left <= each * MostOnShelf) break;
+			}
+			return (int)Math.Min(MostOnShelf, (left + each - 1) / each);
+		}
+
+		/// <summary>What the shelf showed when the player began to count.</summary>
 		public int Beans { get; private set; } = MostOnShelf;
 		public int Milk { get; private set; } = MostOnShelf;
 		public int Cups { get; private set; } = MostOnShelf;
@@ -260,32 +282,35 @@ namespace WebArtWork.CoffeeShop
 
 		protected override void Plan()
 		{
-			Beans = 1 + Random.Next(MostOnShelf);
-			Milk = 1 + Random.Next(MostOnShelf);
-			Cups = 1 + Random.Next(MostOnShelf);
+			Beans = OnShelf(Business, GoodsIds.Beans, out var beans);
+			Milk = OnShelf(Business, GoodsIds.Milk, out var milk);
+			Cups = OnShelf(Business, GoodsIds.Cups, out var cups);
 			Note = Say.It("Count first, then order");
 			Skill = Learning.Find(RoleIds.Purchasing, "Counting and ordering");
-			Count(Spot.Beans, Say.It("Count the bags of beans"), Beans);
-			Count(Spot.Milk, Say.It("Count the milk"), Milk);
-			Count(Spot.CupStock, Say.It("Count the stacks of cups"), Cups);
+			Count(Spot.Beans, Say.It("Count the bags of beans"), Beans, GoodsIds.Beans, beans);
+			Count(Spot.Milk, Say.It("Count the milk"), Milk, GoodsIds.Milk, milk);
+			Count(Spot.CupStock, Say.It("Count the stacks of cups"), Cups, GoodsIds.Cups, cups);
 
 			// The cheapest kilogram is right, unless it goes bad before it is used.
-			var need = 8 + Random.Next(5);
-			var price = 380 + Random.Next(8) * 10;
+			// What the guests of five days really need.
+			int Need(string id, int least) => (int)Math.Max(least, Math.Ceiling(Business.UsedPerDay(id) * 5 / 1000));
+			var need = Need(GoodsIds.Beans, 4);
+			var litres = Need(GoodsIds.Milk, 5);
+			var price = 440 + Random.Next(8) * 10;
 			var shop = Say.It("Order beans");
 			if (Random.Next(2) == 0)
 				Ask(Spot.PurchasingDesk, Say.It("Choose the best offer"), shop, Say.It("You need {0} kg of beans. Which offer is the cheapest for one kilogram?", need), null, Item.Papers,
 					Say.It("{0} kg for {1}", need, UiKit.Money(need * price)), Say.It("{0} kg for {1}", need / 2, UiKit.Money(need / 2 * (price + 45))), Say.It("{0} kg for {1}", need + 2, UiKit.Money((need + 2) * (price + 25)))).Tip = Say.It("Divide each price by the kilograms, then compare.");
 			else
-				Ask(Spot.PurchasingDesk, Say.It("Choose the best offer"), Say.It("Order milk"), Say.It("You use {0} l of milk in 5 days. Which offer do you take?", need * 5), Say.It("Cheap milk that goes bad is the most expensive milk."), Item.Papers,
-					Say.It("{0} l, good for 7 days, {1} a litre", need * 5, UiKit.Money(42)), Say.It("{0} l, good for 2 days, {1} a litre", need * 5, UiKit.Money(34)), Say.It("{0} l, good for 7 days, {1} a litre", need * 5, UiKit.Money(49))).Tip = Say.It("Look at the date first and at the price second.");
+				Ask(Spot.PurchasingDesk, Say.It("Choose the best offer"), Say.It("Order milk"), Say.It("You use {0} l of milk in 5 days. Which offer do you take?", litres), Say.It("Cheap milk that goes bad is the most expensive milk."), Item.Papers,
+					Say.It("{0} l, good for 7 days, {1} a litre", litres, UiKit.Money(37)), Say.It("{0} l, good for 2 days, {1} a litre", litres, UiKit.Money(30)), Say.It("{0} l, good for 7 days, {1} a litre", litres, UiKit.Money(44))).Tip = Say.It("Look at the date first and at the price second.");
 			Add(StepKind.Wait, Spot.PurchasingDesk, Say.It("Send the order"), Timings.SendOrder, Item.Papers, ShopSound.Good).Tip = Say.It("Send it now, and wait until the supplier confirms it.");
 		}
 
-		void Count(Spot spot, string text, int count)
+		void Count(Spot spot, string text, int count, string id, long each)
 		{
 			var other = count > 1 ? count - 1 : count + 2;
-			Ask(spot, text, text, Say.It("How many are left on the shelf?"), null, Item.Papers, count.ToString(), (count + 1).ToString(), other.ToString()).Tip = Say.It("Look at both boards of the shelf before you say a number.");
+			Ask(spot, text, text, Say.It("How many are left on the shelf? Each one is {0}.", GoodsTexts.Amount(id, each)), null, Item.Papers, count.ToString(), (count + 1).ToString(), other.ToString()).Tip = Say.It("Look at both boards of the shelf before you say a number.");
 		}
 	}
 

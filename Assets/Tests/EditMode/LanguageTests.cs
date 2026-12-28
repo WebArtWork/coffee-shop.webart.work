@@ -16,6 +16,8 @@ namespace WebArtWork.CoffeeShop.Tests
 			Catalog.Roles.SelectMany(r => new[] { r.Name, r.Duty, r.Effect, r.Subjects })
 				.Concat(Catalog.SoftwareList.SelectMany(s => new[] { s.Name, s.Does, s.Effect }))
 				.Concat(Catalog.Interiors.SelectMany(i => new[] { i.Name, i.Look }))
+				.Concat(Catalog.Ingredients.SelectMany(g => new[] { g.Name, g.Unit }))
+				.Concat(Catalog.Suppliers.SelectMany(s => new[] { s.Name, s.About }))
 				.Concat(Catalog.Drinks.Select(d => d.Name))
 				.Concat(Learning.Skills.Select(s => s.Name))
 				.Concat(Catalog.PriceNames)
@@ -32,7 +34,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Ukrainian_HasEverySentenceOfTheCode()
 		{
 			var missing = new List<string>();
-			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Screens/PagePanel.cs", "Screens/JournalPanel.cs", "Shop/StaffView.cs", "Play/Mentor.cs", "Business/Learning.cs", "../../Packages/com.itkamianets.3d-unity-work/Runtime/WorkRun.cs" })
+			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Screens/PagePanel.cs", "Screens/JournalPanel.cs", "Screens/StockPanel.cs", "Texts/GoodsTexts.cs", "Business/Stock.cs", "Shop/StaffView.cs", "Play/Mentor.cs", "Business/Learning.cs", "../../Packages/com.itkamianets.3d-unity-work/Runtime/WorkRun.cs" })
 			{
 				var code = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", file));
 				foreach (Match match in Regex.Matches(code, "\"((?:[^\"\\\\\r\n]|\\\\.)*)\""))
@@ -43,7 +45,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			}
 			// Prefixes of the names of objects, and a reason shown as the price; never on the screen.
-			missing.RemoveAll(t => new[] { "Role ", "Hire ", "Software ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Talk ", "Handle activity ", "Call back", "About: Olena, barista", "Unknown role: " }.Contains(t) || t == "Not enough money");
+			missing.RemoveAll(t => new[] { "Role ", "Hire ", "Software ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Talk ", "Handle activity ", "Goods ", "Supplier ", "Shop stock", "Shop doors", "Order automatically", "Order now", "Call back", "About: Olena, barista", "Unknown role: " }.Contains(t) || t == "Not enough money");
 			CollectionAssert.IsEmpty(missing);
 		}
 

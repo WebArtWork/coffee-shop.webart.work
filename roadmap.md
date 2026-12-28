@@ -2,13 +2,13 @@
 
 Goal: make the simulator close to a real coffee shop, and then connect real software to it.
 
-Written 2026-12-28 from a review of version 0.1.0 on `master`. Status: nothing below is started. The owner approved all ten phases on 2026-12-28. The order is a recommendation.
+Written 2026-12-28 from a review of version 0.1.0 on `master`. Status: see the table. The owner approved all ten phases on 2026-12-28. The order is a recommendation.
 
 **For the agent who builds this:** read `AGENTS.md` first, then "Rules for every phase" here, then one phase. Build one phase at a time, each in its own pull request to `master`. When a phase is done, tick it in the table and write what changed from the plan.
 
 | # | Phase | Needs | Size | Status |
 | --- | --- | --- | --- | --- |
-| 1 | [Stock and suppliers](#1-stock-and-suppliers) | | Large | [ ] |
+| 1 | [Stock and suppliers](#1-stock-and-suppliers) | | Large | [x] 2026-12-28 |
 | 2 | [Receipts, payments and the till](#2-receipts-payments-and-the-till) | 1 | Large | [ ] |
 | 3 | [Staff as people](#3-staff-as-people) | | Large | [ ] |
 | 4 | [Taxes, contracts and bills](#4-taxes-contracts-and-bills) | 2, 3 | Medium | [ ] |
@@ -115,6 +115,14 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 **Tests:** used plus thrown away plus left equals bought; the oldest batch goes first; nothing is sold without stock; with the default rules a small team loses less than 2% of guests to missing goods in 60 days away; a shop that opens again after a long pause can order.
 
 **Trap:** time stands still while the shop is closed, so goods do not expire then either.
+
+**Done 2026-12-28. What is different from the plan:**
+- `written-off` and `ran-out` are negative activities but not rows of `Failure.All`: they follow from the rules and are not a matter of chance.
+- Goods are paid when they arrive. Tests compare `Business.Worth`, which is cash and goods.
+- There is a third supplier, a courier who comes in an hour and is a quarter dearer. The owner calls the courier by hand.
+- A purchasing manager also gets a price about 6% better. Without it the role was not worth its wage in a full business.
+- The first stock is there when the shop opens, also in an old save or after a long pause.
+- Measured in 60 days away: no guest lost to missing goods; thrown away is 7 to 8% of the goods without stock control and under 2% with it.
 
 ## 2. Receipts, payments and the till
 

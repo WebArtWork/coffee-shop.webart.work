@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ITKamianets.Engine.Journal;
+using ITKamianets.Engine.Stock;
 using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
@@ -28,6 +29,10 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>A thief has just taken something here.</summary>
 		public event Action<Activity, Vector3> Stolen;
 
+		/// <summary>A supplier put the goods down here.</summary>
+		public event Action<Delivery, Vector3> Brought;
+
+		GameObject _box;
 		const float RunSpeed = 4.8f;
 		float _walkSpeed;
 
@@ -84,6 +89,7 @@ namespace WebArtWork.CoffeeShop
 		public void Clear()
 		{
 			_held = null;
+			DropBox();
 			_queue.Clear();
 			_inside.Clear();
 			for (var i = 0; i < _seatTaken.Length; i++) _seatTaken[i] = false;
@@ -194,6 +200,42 @@ namespace WebArtWork.CoffeeShop
 				view.Speed = RunSpeed;
 				Leave(view, place, new Vector3(place.x, 0f, ShopPlaces.AisleZ));
 			}, ShopPlaces.DoorOutside, ShopPlaces.DoorInside, new Vector3(ShopPlaces.DoorInside.x, 0f, ShopPlaces.AisleZ), new Vector3(place.x, 0f, ShopPlaces.AisleZ), place);
+		}
+
+		/// <summary>A supplier comes in with a box, leaves it at the stock shelf and goes.</summary>
+		public void Deliver(Delivery delivery)
+		{
+			var way = ShopPlaces.ToStock;
+			var end = way[way.Length - 1];
+			// One supplier on the screen is enough: the goods of the others are there already.
+			if (People >= MostPeople || _box != null)
+			{
+				Brought?.Invoke(delivery, end);
+				return;
+			}
+			var view = Take();
+			view.Place(StreetEnd(), 0f);
+			view.Carrying = true;
+			_box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+			_box.name = "DeliveryBox";
+			Destroy(_box.GetComponent<Collider>());
+			_box.GetComponent<Renderer>().sharedMaterial = Palette.Paint(Basis, Palette.Line);
+			_box.transform.SetParent(view.Body, false);
+			_box.transform.localPosition = new Vector3(0f, 1.0f, 0.42f);
+			_box.transform.localScale = new Vector3(0.5f, 0.36f, 0.38f);
+			view.Walk(() =>
+			{
+				view.Carrying = false;
+				DropBox();
+				Brought?.Invoke(delivery, end);
+				view.Walk(() => Return(view), way[2], way[1], new Vector3(ShopPlaces.DoorLeaving.x, 0f, ShopPlaces.AisleZ), ShopPlaces.DoorLeaving, ShopPlaces.DoorOutside, StreetEnd());
+			}, ShopPlaces.DoorOutside, ShopPlaces.DoorInside, way[0], way[1], way[2], way[3]);
+		}
+
+		void DropBox()
+		{
+			if (_box != null) Destroy(_box);
+			_box = null;
 		}
 
 		/// <summary>Closing time: whoever still waits goes home; whoever has an order may still take it.</summary>
@@ -326,6 +368,7 @@ namespace WebArtWork.CoffeeShop
 			if (_walkSpeed <= 0f) _walkSpeed = view.Speed;
 			view.Speed = _walkSpeed;
 			view.Working = false;
+			view.Carrying = false;
 			view.Dress(Basis, _number++, false, Palette.Brand);
 			return view;
 		}

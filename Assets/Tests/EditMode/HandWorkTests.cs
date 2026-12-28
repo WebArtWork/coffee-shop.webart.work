@@ -162,7 +162,7 @@ namespace WebArtWork.CoffeeShop.Tests
 						business.Advance(1);
 						if (works && i % 25 == 24) business.FinishWork(1);
 					}
-					return business.State.Cash;
+					return business.Worth;
 				}
 				// Several starts: what goes wrong on one day must not decide.
 				double Sum(bool works) => Enumerable.Range(0, 8).Sum(i => Cash(works, i * 7));

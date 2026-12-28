@@ -11,6 +11,8 @@ namespace WebArtWork.CoffeeShop
 	{
 		public Drink Drink;
 		public bool Dessert;
+		/// <summary>The guest does not drink cow milk.</summary>
+		public bool PlantMilk;
 		public bool WantsToStay;
 		public double Amount;
 	}
@@ -26,7 +28,9 @@ namespace WebArtWork.CoffeeShop
 		public double Tip;
 		/// <summary>Desserts added to the display.</summary>
 		public int Desserts;
-		/// <summary>Shop minutes added to the advertising, the cheaper supplies or the books in order.</summary>
+		/// <summary>What the goods cost that the player ordered.</summary>
+		public double Ordered;
+		/// <summary>Shop minutes added to the advertising, the watched stock or the books in order.</summary>
 		public int Minutes;
 		/// <summary>Part of the shop that got clean, 0 to 1.</summary>
 		public double Clean;
@@ -57,7 +61,8 @@ namespace WebArtWork.CoffeeShop
 		public const int TaskMinutes = 120;
 		public const int TaskDesserts = 6;
 		public const double AdsFactor = 1.25;
-		public const double SuppliesFactor = 0.90;
+		/// <summary>The most a careful order by hand saves of the normal price.</summary>
+		public const double HandDiscount = 0.12;
 		public const double BooksFactor = 0.25;
 		public const double FreshDessertsFactor = 1.6;
 
@@ -111,10 +116,15 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
-		void TakeOrder()
+		void TakeOrder(IBusinessListener listener)
 		{
 			if (!WantsOrder || MyOrder != null || State.Queue == 0 || (ShiftRole != RoleIds.Barista && ShiftRole != RoleIds.Cashier)) return;
-			MyOrder = NextOrder();
+			MyOrder = NextOrder(out var missing);
+			if (MyOrder == null)
+			{
+				LeaveWithout(TakeFromLine(false), missing, listener);
+				return;
+			}
 			_myPatienceAtStart = (int)(LearnedPart(ShiftRole) < 0.34 ? ServedPatience * BeginnerTime : ServedPatience);
 			_myPatience = _myPatienceAtStart;
 		}
@@ -153,10 +163,13 @@ namespace WebArtWork.CoffeeShop
 					Rate(quality >= 0.5 ? 0.008 * quality : -0.004);
 					break;
 				case RoleIds.PastryCook:
-					result.Desserts = Math.Min(MostDesserts - s.FreshDesserts, (int)Math.Round(TaskDesserts * quality));
-					s.FreshDesserts += result.Desserts;
+					result.Desserts = Math.Min(Math.Min(MostDesserts - s.FreshDesserts, CanBake), (int)Math.Round(TaskDesserts * quality));
+					Bake(result.Desserts);
 					break;
-				case RoleIds.Purchasing: result.Minutes = Add(ref s.SupplyMinutes, quality); break;
+				case RoleIds.Purchasing:
+					result.Minutes = Add(ref s.SupplyMinutes, quality);
+					result.Ordered = OrderByHand(quality);
+					break;
 				case RoleIds.Accountant: result.Minutes = Add(ref s.BookMinutes, quality); break;
 				case RoleIds.Marketing:
 					result.Minutes = Add(ref s.AdMinutes, quality);
