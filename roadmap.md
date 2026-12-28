@@ -10,8 +10,8 @@ Written 2026-12-28 from a review of version 0.1.0 on `master`. Status: see the t
 | --- | --- | --- | --- | --- |
 | 1 | [Stock and suppliers](#1-stock-and-suppliers) | | Large | [x] 2026-12-28 |
 | 2 | [Receipts, payments and the till](#2-receipts-payments-and-the-till) | 1 | Large | [x] 2026-12-28 |
-| 3 | [Staff as people](#3-staff-as-people) | | Large | [ ] |
-| 4 | [Taxes, contracts and bills](#4-taxes-contracts-and-bills) | 2, 3 | Medium | [ ] |
+| 3 | [Staff as people](#3-staff-as-people) | | Large | [x] 2026-12-28 |
+| 4 | [Taxes, contracts and bills](#4-taxes-contracts-and-bills) | 2, 3 | Medium | [x] 2026-12-28 |
 | 5 | [Menu and prices](#5-menu-and-prices) | 1, 2 | Medium | [ ] |
 | 6 | [Location and competitors](#6-location-and-competitors) | 4, 5 | Large | [ ] |
 | 7 | [Equipment](#7-equipment) | 4 | Medium | [ ] |
@@ -186,6 +186,18 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 
 **Tests:** nobody is planned twice or while sick; wages paid equal shifts worked; a well treated team stays 120 days; a badly treated one does not; old saves put everybody into a plan automatically.
 
+**Done 2026-12-28. What is different from the plan:**
+- A day has two halves of six hours. The front (barista, cashier) is planned in halves, the other roles in whole days of eight hours. There is no separate `Plan` in the state: each `Employee` has `Shifts` (every week) and `Week` (this week, with who steps in). Overtime follows from the plan, so `OvertimeHours` is not saved.
+- `DayWage` stays the wage of a full open day. Overtime is paid double.
+- The shift planner saves the overtime of a normal week, and people are late less often.
+- One person at the front takes the weekend and three mornings. The owner stands there the rest of the week.
+- The first person for an empty place starts today, so the first steps of a new player do not wait. Everybody else needs one to five days.
+- "Find a replacement" and raises are one setting, on from the start.
+- Cakes last over the days off of the pastry cook, and posts are prepared before. Only an illness stops them.
+- The manager's shift board asks for tomorrow's guests from the real rules.
+- The wage of a barista went from 1,100 to 1,050, the daily fee of stock control from 70 to 45, and stock control now makes theft of desserts rarer: these three did not earn their price any more.
+- Books: wages that are earned and not paid are a debt, so `Worth` is less by `WagesOwed`.
+
 ## 4. Taxes, contracts and bills
 
 **Why.** These numbers are furthest from real life now.
@@ -216,6 +228,18 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 **Tests:** each month is paid once, also when a month passes away from the game; the limit moves the shop to group 3 only once a year; the small team earns 10 to 20% of sales; no 30 day block with a loss for the owner alone.
 
 **Trap:** law and rates change every January. These are the rates of 2026. The draft for 2027 has a military levy of 954.60 and a social contribution of at least 2,100.12 [4], so read the final numbers before you build. Keep them in one place in `Catalog` with the year in the name.
+
+**Done 2026-12-28. What is different from the plan:**
+- The rates are in `Taxes2026.cs`, not in `Catalog`. A month has 30 days and a year 12 months. The tax of a month is paid until day 20 of the next one, also in group 3, where the law has quarters.
+- At 90% of the limit the shop moves to group 3 by itself, at once. Sales above the limit cost 15%. The way back is open only when a year begins. An old save with more than 10 people starts in group 3.
+- Group 2 refuses the eleventh person. Somebody from outside does not count.
+- Half time does 60% of the work for half of the wage. Work from outside comes every day and does 60%.
+- Fines come from sales without a receipt for the tax office (4% of sales when nobody looks after the papers) and from late reports. They count as a cost on the day of the sale. How often it happens and that it costs the whole sale once more are game numbers: no source was found for a fine of this size.
+- Electricity costs 180 a day. This is a game number too.
+- Wages went down with the new social tax: barista 1,050 to 950, cashier 850 to 770. Accountant, marketing specialist and purchasing manager are one person each.
+- The accountant's own work pays the next bill and gives half of the forgotten sales a receipt. The papers to sort are still examples.
+- Rent, wages and programs are counted at the start of each hour, not each minute: a year away has to stay quick.
+- A small team keeps 16% of 12,200 a day after half a year.
 
 ## 5. Menu and prices
 

@@ -21,10 +21,34 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The day of the last talk with the owner.</summary>
 		public long TalkedDay = -100;
 
+		/// <summary>The shifts of a normal week, one bit for each morning and evening from Monday, and those of this week with changes for sick people.</summary>
+		public int Shifts;
+		public int Week;
+		/// <summary>0 to 1.</summary>
+		public double Mood = Business.GoodMood;
+		/// <summary>-1 for people from a save of before there was a plan: they know the shop.</summary>
+		public long HiredDay = -1;
+		/// <summary>The first day at work.</summary>
+		public long StartDay;
+		public int DaysWorked;
+		/// <summary>The last day at home.</summary>
+		public long SickUntil;
+		/// <summary>The last day at work after giving notice; 0 when they stay.</summary>
+		public long LeavingDay;
+		/// <summary>Since when they want more money; 0 when they do not.</summary>
+		public long AskedDay;
+		/// <summary>At work now. Worked out from the plan, not saved.</summary>
+		internal bool Here;
+		public Contract Contract;
+		public bool ShouldSerializeContract() => Contract != Contract.FullTime;
+
 		/// <summary>The id as a number, asked for every hour. Not saved.</summary>
 		internal ulong Hash => _hash != 0 ? _hash : _hash = Chance.Hash(Id) + 1;
 		ulong _hash;
 	}
+
+	/// <summary>Numbers go into saves: never change them.</summary>
+	public enum Contract { FullTime = 0, HalfTime = 1, Outsourced = 2 }
 
 	/// <summary>The player's own rule for one kind of goods, in days of normal use. Without a rule the order is worked out by itself.</summary>
 	public sealed class OrderRule
@@ -60,6 +84,10 @@ namespace WebArtWork.CoffeeShop
 		public double Rent;
 		public double Software;
 		public double Taxes;
+		/// <summary>The social contribution on wages, electricity, and fines for mistakes and late payments.</summary>
+		public double SocialTax;
+		public double Utilities;
+		public double Fines;
 		/// <summary>The part of the sales that was paid by card, and what the bank kept of it.</summary>
 		public double CardSales;
 		public double CardFees;
@@ -67,7 +95,7 @@ namespace WebArtWork.CoffeeShop
 		public double Losses;
 		public long Failures;
 
-		public double Costs => Ingredients + Waste + Wages + Rent + Software + Taxes + CardFees + Losses;
+		public double Costs => Ingredients + Waste + Wages + Rent + Software + Taxes + SocialTax + Utilities + Fines + CardFees + Losses;
 		public double Profit => Sales - Costs;
 
 		/// <summary>What was sold and how much in each open hour. Only for the last days; null for the rest and for the total.</summary>
@@ -114,6 +142,9 @@ namespace WebArtWork.CoffeeShop
 			Rent = Rent - before.Rent,
 			Software = Software - before.Software,
 			Taxes = Taxes - before.Taxes,
+			SocialTax = SocialTax - before.SocialTax,
+			Utilities = Utilities - before.Utilities,
+			Fines = Fines - before.Fines,
 			CardSales = CardSales - before.CardSales,
 			CardFees = CardFees - before.CardFees,
 			Losses = Losses - before.Losses,
@@ -134,6 +165,35 @@ namespace WebArtWork.CoffeeShop
 		public List<string> Software = new List<string>();
 		public List<Employee> Team = new List<Employee>();
 		public int PriceLevel = 1;
+
+		/// <summary>The plan of the week was made by the player and is repeated.</summary>
+		public bool OwnPlan;
+		/// <summary>Raises and new people for those who leave happen by themselves.</summary>
+		public bool CareForTeam = true;
+		public long PlannedWeek = -1;
+		/// <summary>The day whose morning was already looked at.</summary>
+		public long StaffDay;
+		public long LastLeaver = -100;
+		/// <summary>Earned by the team and not paid yet: wages are paid twice a month.</summary>
+		public double WagesOwed;
+		/// <summary>The pay day came without enough money.</summary>
+		public bool WagesLate;
+
+		/// <summary>The group of the single tax, and the sales of this year and the last one that decide about it.</summary>
+		public int TaxGroup = 2;
+		public double YearSales;
+		public double LastYearSales;
+		/// <summary>Sales of this month without a receipt for the tax office.</summary>
+		public double UntaxedSales;
+		/// <summary>Costs of this month that will be a bill, and the bills that wait for money or for their day.</summary>
+		public double RentOwed;
+		public double PowerOwed;
+		public double SoftwareOwed;
+		public double TaxOwed;
+		public double SocialOwed;
+		public List<Bill> Bills = new List<Bill>();
+		public long BillsDay;
+		public long BilledMonth = -1;
 
 		/// <summary>1 to 5 stars.</summary>
 		public double Rating = 2.5;

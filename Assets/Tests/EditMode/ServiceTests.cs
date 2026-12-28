@@ -37,7 +37,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.BuySoftware(SoftwareIds.Pos);
 			business.UseInterior(InteriorIds.Cozy);
 			business.OpenShop();
-			foreach (var role in team) Assert.IsNull(business.Hire(business.Candidates(role)[0]));
+			foreach (var role in team) Crew.Hire(business, role);
 			return business;
 		}
 
@@ -154,7 +154,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				var watcher = new Watcher();
 				business.Advance(1, watcher);
 				if (!busy || business.Idle.Count > 0) continue;
-				Assert.IsFalse(watcher.Reviews.Any(r => (r.Reason == ReasonIds.Queue || r.Reason == ReasonIds.Wait) && r.StaffId != null));
+				Assert.IsFalse(watcher.Reviews.Any(r => (r.Reason == ReasonIds.Queue || r.Reason == ReasonIds.Wait) && r.StaffId != null && r.StaffId != Business.OwnerId));
 			}
 			var last = new Dictionary<string, string>();
 			foreach (var review in business.State.Reviews.Latest)
@@ -187,7 +187,11 @@ namespace WebArtWork.CoffeeShop.Tests
 			var business = NewShop(RoleIds.Barista);
 			var barista = business.State.Team[0];
 			var chance = business.PauseChance(barista);
-			business.Hire(business.Candidates(RoleIds.Manager)[0]);
+			Crew.Hire(business, RoleIds.Manager);
+			// Managers are free on Monday.
+			Assert.AreEqual(chance, business.PauseChance(barista));
+			business.Advance(Business.DayTicks * 3);
+			barista.Mood = Business.GoodMood;
 			Assert.Less(business.PauseChance(barista), chance);
 		}
 

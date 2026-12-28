@@ -262,7 +262,8 @@ namespace WebArtWork.CoffeeShop.Tests
 					_game.StartShift(role.Id);
 					var play = _game.Play;
 					Assert.IsTrue(play.Mentor.Here);
-					Assert.AreEqual(Say.It(role.Id == RoleIds.Cleaner ? _game.Business.State.Team[0].Name : "Trainer"), play.Mentor.Name);
+					// The cleaner may have the day off by now.
+					Assert.AreEqual(Say.It(role.Id == RoleIds.Cleaner && _game.Business.IsHere(_game.Business.State.Team[0]) ? _game.Business.State.Team[0].Name : "Trainer"), play.Mentor.Name);
 					var end = Time.realtimeSinceStartup + 80f;
 					var seen = new System.Collections.Generic.HashSet<object>();
 					while (!_game.Business.WasShown(role.Id) && Time.realtimeSinceStartup < end)
@@ -526,6 +527,89 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.Greater(business.Left(GoodsIds.Milk), 0);
 			yield return Press("Shop doors");
 			if (language == Language.Ukrainian) AssertUkrainian("Doors and prices");
+		}
+
+		[UnityTest]
+		public IEnumerator Bills_AndContractsCanBeChosen()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			var business = _game.Business;
+			business.State.Cash = 1_000_000;
+			foreach (var role in new[] { RoleIds.Barista, RoleIds.Accountant })
+			{
+				var candidate = business.Candidates(role)[0];
+				candidate.StartDay = business.Day;
+				_game.Hire(candidate);
+			}
+			business.Advance(Business.DayTicks * 30 + 60);
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Reports);
+			yield return null;
+			AssertUkrainian("Money");
+			yield return Press("Report bills");
+			AssertUkrainian("Bills");
+			var bills = business.State.Bills.Count;
+			Assert.Greater(bills, 3);
+			yield return Press("Pay " + BillIds.Rent);
+			Assert.AreEqual(bills - 1, business.State.Bills.Count);
+			yield return Press("Tax group");
+			Assert.AreEqual(3, business.State.TaxGroup);
+			AssertUkrainian("Group 3");
+
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Team);
+			yield return Press("Role " + RoleIds.Accountant);
+			for (var i = 2; i >= 0; i--)
+			{
+				yield return Press("Contract " + i);
+				Assert.AreEqual((Contract)i, business.State.Team.Find(e => e.RoleId == RoleIds.Accountant).Contract);
+				AssertUkrainian("Contract " + i);
+			}
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		[UnityTest]
+		public IEnumerator Week_CanBePlannedByHandAndByItself()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			var business = _game.Business;
+			business.State.Cash = 1_000_000;
+			_game.ChooseTaxGroup(3);
+			for (var i = 0; i < 2; i++)
+				foreach (var role in Catalog.Roles)
+				{
+					var candidate = business.Candidates(role.Id)[0];
+					candidate.StartDay = business.Day;
+					_game.Hire(candidate);
+				}
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Team);
+			yield return null;
+			AssertUkrainian("People");
+			yield return Press("Team week");
+			AssertUkrainian("Week");
+			var person = business.State.Team[0];
+			var works = (person.Week & 1) != 0;
+			yield return Press("Shift " + person.Id + " 0");
+			Assert.AreEqual(!works, (person.Week & 1) != 0);
+			Assert.IsTrue(business.OwnPlan);
+			AssertUkrainian("Own plan");
+			yield return Press("Team page");
+			AssertUkrainian("Second page");
+			yield return Press("Plan it for me");
+			Assert.IsFalse(business.OwnPlan);
+			yield return Press("Care for the team");
+			Assert.IsFalse(business.State.CareForTeam);
+
+			// Only those who have a shift now stand in the shop.
+			business.Advance(Business.HalfTicks + 1);
+			yield return null;
+			yield return null;
+			Assert.AreEqual(business.PeopleHere + 1, _game.Staff.Tags.Count);
+			yield return Press("Team people");
+			AssertUkrainian("People again");
+			LogAssert.NoUnexpectedReceived();
 		}
 
 		[UnityTest]

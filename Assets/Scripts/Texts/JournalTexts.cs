@@ -30,6 +30,16 @@ namespace WebArtWork.CoffeeShop
 			[ActivityIds.StockCount] = "Stock counted",
 			[ActivityIds.WrittenOff] = "Out of date, thrown away: {1}",
 			[ActivityIds.RanOut] = "Sold out: {1}",
+			[ActivityIds.ShiftWorked] = "Shifts of the day, people: {0}",
+			[ActivityIds.Overtime] = "Overtime of the week, hours: {0}",
+			[ActivityIds.Sick] = "Ill, days: {0}",
+			[ActivityIds.Resigned] = "Leaves the shop, days left: {0}",
+			[ActivityIds.WagesPaid] = "Wages paid",
+			[ActivityIds.BillPaid] = "Bill paid: {1}",
+			[ActivityIds.TaxPaid] = "Taxes paid: {1}",
+			[ActivityIds.ReportFiled] = "Tax report filed",
+			[ActivityIds.LatePayment] = "Not paid in time: {1}",
+			[ActivityIds.Fine] = "Fine of the tax office",
 			[ActivityIds.ShiftOpened] = "Till opened, change in it: {0}",
 			[ActivityIds.ShiftClosed] = "Till closed, receipts: {0}",
 			[ActivityIds.CashDifference] = "The drawer does not match",
@@ -39,6 +49,15 @@ namespace WebArtWork.CoffeeShop
 
 		static string Goods(string id)
 		{
+			switch (id)
+			{
+				case BillIds.Rent: return Say.It("rent");
+				case BillIds.Power: return Say.It("electricity");
+				case BillIds.Software: return Say.It("software");
+				case BillIds.Tax: return Say.It("taxes");
+				case BillIds.Social: return Say.It("social tax");
+				case BillIds.Fine: return Say.It("fine");
+			}
 			foreach (var goods in Catalog.Ingredients)
 				if (goods.Id == id) return Say.It(goods.Name);
 			return Say.It(Catalog.Supplier(id)?.Name);

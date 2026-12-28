@@ -134,6 +134,26 @@ namespace WebArtWork.CoffeeShop
 
 		/// <summary>Back to work, and fewer pauses for some days.</summary>
 		public void Talk(string employeeId) => Decide(Business.Talk(employeeId) ? null : "Not here", ShopSound.Hire, false);
+
+		public void Raise(string employeeId) => Decide(Business.Raise(employeeId) ? null : "Not here", ShopSound.Hire, false);
+		public void SetShift(string employeeId, int slot, bool works) => Decide(Business.SetShift(employeeId, slot, works) ? null : "Not here", ShopSound.Click, false);
+
+		public void PlanByItself()
+		{
+			Business.PlanByItself();
+			Decide(null, ShopSound.Click, false);
+		}
+
+		public void SetContract(string employeeId, Contract contract) => Decide(Business.SetContract(employeeId, contract), ShopSound.Click, false);
+		public void PayBill(string kind) => Decide(Business.PayBill(kind) ? null : "Not enough money", ShopSound.Coin, false);
+		public void ChooseTaxGroup(int group) => Decide(Business.ChooseTaxGroup(group), ShopSound.Click, false);
+
+		public void SetCareForTeam(bool on)
+		{
+			Business.SetCareForTeam(on);
+			Decide(null, ShopSound.Click, false);
+		}
+
 		public void AnswerReview(long id) => Decide(Business.Answer(id) ? null : "Answered", ShopSound.Good, false);
 
 		/// <summary>Asks for the money of a failure, or talks to the person behind it.</summary>

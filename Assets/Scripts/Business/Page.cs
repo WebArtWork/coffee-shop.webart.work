@@ -48,7 +48,8 @@ namespace WebArtWork.CoffeeShop
 		{
 			foreach (var employee in State.Team)
 			{
-				if (employee.RoleId != RoleIds.Marketing) continue;
+				// Posts for the days off are prepared before; only an ill specialist posts nothing.
+				if (employee.RoleId != RoleIds.Marketing || employee.Week == 0 || !CanWork(employee, Day)) continue;
 				// Somebody on a pause posts nothing today. The player in this role makes the posts by hand.
 				if (IsIdle(employee) || ShiftRole == RoleIds.Marketing) return;
 				var number = State.Page.LastId;

@@ -36,6 +36,11 @@ namespace WebArtWork.CoffeeShop
 		public int Minutes;
 		/// <summary>The drawer was counted; the next day less cash goes wrong.</summary>
 		public bool Counted;
+		/// <summary>Who learned something from the manager.</summary>
+		public string Taught;
+		/// <summary>The bill the accountant paid; null when there was none.</summary>
+		public string PaidBill;
+		public double Paid;
 		/// <summary>Part of the shop that got clean, 0 to 1.</summary>
 		public double Clean;
 		/// <summary>What the guest wrote about it; null when they wrote nothing.</summary>
@@ -115,7 +120,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			get
 			{
-				var alone = (ShiftRole == RoleIds.Barista || ShiftRole == RoleIds.Cashier) && Count(ShiftRole) == 0;
+				var alone = (ShiftRole == RoleIds.Barista || ShiftRole == RoleIds.Cashier) && Here(ShiftRole) == 0;
 				return TeamQueue > (alone ? PatientQueue : 0);
 			}
 		}
@@ -173,6 +178,7 @@ namespace WebArtWork.CoffeeShop
 					break;
 				case RoleIds.Manager:
 					Rate(quality >= 0.5 ? 0.008 * quality : -0.004);
+					result.Taught = Teach(quality)?.Name;
 					break;
 				case RoleIds.PastryCook:
 					result.Desserts = Math.Min(Math.Min(MostDesserts - s.FreshDesserts, CanBake), (int)Math.Round(TaskDesserts * quality));
@@ -182,7 +188,13 @@ namespace WebArtWork.CoffeeShop
 					result.Minutes = Add(ref s.SupplyMinutes, quality);
 					result.Ordered = OrderByHand(quality);
 					break;
-				case RoleIds.Accountant: result.Minutes = Add(ref s.BookMinutes, quality); break;
+				case RoleIds.Accountant:
+					result.Minutes = Add(ref s.BookMinutes, quality);
+					// Sales that were forgotten get their receipt, and the next bill is paid.
+					Untaxed(-0.5 * quality * s.UntaxedSales);
+					var next = quality >= 0.5 ? NextBill : null;
+					if (next != null && Settle(next)) (result.PaidBill, result.Paid) = (next.Kind, next.Amount);
+					break;
 				case RoleIds.Marketing:
 					result.Minutes = Add(ref s.AdMinutes, quality);
 					if (Draft != null) result.Post = Publish(Draft, quality, OwnerId, null, null);
