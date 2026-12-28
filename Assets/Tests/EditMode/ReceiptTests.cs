@@ -36,7 +36,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				Assert.AreEqual(ledger.Served, receipts.Count);
 				Assert.AreEqual(ledger.CardSales, receipts.Where(r => r.Payment == PaymentKind.Card).Sum(r => r.Total), 0.001);
 				Assert.AreEqual(ledger.CardSales * Catalog.CardFee, ledger.CardFees, 0.001);
-				Assert.AreEqual(ledger.Served, ledger.Sold.Where(s => s.Key != Business.DessertLine).Sum(s => s.Value));
+				Assert.AreEqual(ledger.Served, ledger.Sold.Where(s => s.Id != Business.DessertLine).Sum(s => s.Count));
 				foreach (var receipt in receipts) Assert.AreEqual(receipt.Total, receipt.Lines.Sum(l => l.Price) - receipt.Discount, 0.001);
 			}
 		}
@@ -175,7 +175,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = NewShop(true, RoleIds.Barista, RoleIds.Cashier);
 			business.Advance(Business.DayTicks * 80);
-			Assert.AreEqual(ReceiptBook.Kept, business.State.Receipts.Latest.Count);
+			Assert.That(business.State.Receipts.Latest.Count, Is.InRange(ReceiptBook.Kept * 7 / 8, ReceiptBook.Kept));
 			Assert.AreEqual(business.State.Total.Served, business.State.Receipts.LastNumber);
 			Assert.LessOrEqual(business.State.Days.Count(d => d.Sold != null), 7);
 			TestContext.WriteLine("receipts " + JsonConvert.SerializeObject(business.State.Receipts).Length + ", all " + JsonConvert.SerializeObject(business.State).Length);

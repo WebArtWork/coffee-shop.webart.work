@@ -39,6 +39,10 @@ namespace WebArtWork.CoffeeShop
 		public long AskedDay;
 		/// <summary>At work now. Worked out from the plan, not saved.</summary>
 		internal bool Here;
+
+		/// <summary>The id as a number, asked for every hour. Not saved.</summary>
+		internal ulong Hash => _hash != 0 ? _hash : _hash = Chance.Hash(Id) + 1;
+		ulong _hash;
 	}
 
 	/// <summary>The player's own rule for one kind of goods, in days of normal use. Without a rule the order is worked out by itself.</summary>
@@ -48,6 +52,13 @@ namespace WebArtWork.CoffeeShop
 		public int Level;
 		/// <summary>Order so much that it lasts for these days.</summary>
 		public int Days;
+	}
+
+	/// <summary>How many of a drink or dessert were sold. The menu is short, so a list is quicker than a dictionary.</summary>
+	public sealed class SoldItem
+	{
+		public string Id;
+		public int Count;
 	}
 
 	/// <summary>Money and people over some time: a day, or everything since the start.</summary>
@@ -79,7 +90,7 @@ namespace WebArtWork.CoffeeShop
 		public double Profit => Sales - Costs;
 
 		/// <summary>What was sold and how much in each open hour. Only for the last days; null for the rest and for the total.</summary>
-		public Dictionary<string, int> Sold;
+		public List<SoldItem> Sold;
 		public int[] ByHour;
 
 		public void Count(int hour, double amount)
@@ -90,8 +101,10 @@ namespace WebArtWork.CoffeeShop
 
 		public void CountItem(string id)
 		{
-			if (Sold == null) Sold = new Dictionary<string, int>();
-			Sold[id] = (Sold.TryGetValue(id, out var count) ? count : 0) + 1;
+			if (Sold == null) Sold = new List<SoldItem>();
+			for (var i = 0; i < Sold.Count; i++)
+				if (Sold[i].Id == id) { Sold[i].Count++; return; }
+			Sold.Add(new SoldItem { Id = id, Count = 1 });
 		}
 
 		public void Forget()
