@@ -410,9 +410,57 @@ namespace WebArtWork.CoffeeShop
 					ticks -= rest;
 					continue;
 				}
+				var quiet = QuietMinutes(night, ticks);
+				if (quiet > 0)
+				{
+					ticks -= quiet;
+					continue;
+				}
 				Step(night, listener);
 				ticks--;
 			}
+		}
+
+		/// <summary>
+		/// Minutes in which nobody comes, waits or works by hand, and nothing is planned. The same sums as in <see cref="Step"/>, in the
+		/// same order, without asking every minute what could happen. Returns how many minutes passed; 0 when something happens now.
+		/// </summary>
+		int QuietMinutes(int tick, long most)
+		{
+			var s = State;
+			if (s.Queue > 0 || !_dayReady || !_ratesReady || !_arrivalsReady || ShiftRole != null || WantsOrder || (s.AdMinutes | s.SupplyMinutes | s.BookMinutes) != 0) return 0;
+			var inHour = tick % HourTicks;
+			// The first and the last minute of an hour have their own work.
+			if (inHour == 0) return 0;
+			var end = tick - inHour + HourTicks - 1;
+			end = Math.Min(end, Math.Min(_nextChange, _nextFailure));
+			if (tick <= PostTick) end = Math.Min(end, PostTick);
+			end = (int)Math.Min(end, Math.Min(tick + most, tick + (_nextDelivery - s.Tick)));
+			var (arrivals, service, leave, seats) = (s.ArrivalPart, s.ServicePart, s.LeavePart, s.SeatsBusy);
+			var (perTick, work, stay) = (_arrivalsPerTick, _servicePerTick, _stayNow);
+			var at = tick;
+			while (at < end)
+			{
+				var next = arrivals + perTick;
+				if (next >= 1) break;
+				arrivals = next;
+				service += work;
+				if (service > 1) service = 1;
+				if (seats > 0)
+				{
+					leave += seats / stay;
+					while (leave >= 1 && seats > 0)
+					{
+						leave -= 1;
+						seats--;
+					}
+				}
+				at++;
+			}
+			if (at == tick) return 0;
+			(s.ArrivalPart, s.ServicePart, s.LeavePart, s.SeatsBusy) = (arrivals, service, leave, seats);
+			s.Tick += at - tick;
+			return at - tick;
 		}
 
 		/// <summary>The first minute of a day, or the first one after the game was loaded.</summary>
@@ -483,7 +531,7 @@ namespace WebArtWork.CoffeeShop
 				if (order == null) LeaveWithout(waiter, missing, listener);
 				else ServeByTeam(order, waiter, listener);
 			}
-			LosePatience(listener);
+			if (s.Queue > 0) LosePatience(listener);
 			if (ShiftRole != null) Neglect(listener);
 
 			if (s.SeatsBusy > 0)
@@ -685,6 +733,8 @@ namespace WebArtWork.CoffeeShop
 			OrderGoods();
 			StaffEvening(day, listener);
 			listener?.DayEnded(day);
+
+			day.Round();
 
 			// Goods are money too: a big delivery alone never closes the shop.
 			if (Worth < Overdraft && day.Profit < 0 && ProfitOfTheWeek < 0)
