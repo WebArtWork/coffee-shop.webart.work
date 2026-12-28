@@ -38,6 +38,8 @@ namespace WebArtWork.CoffeeShop
 		bool Playing => Game.Play.Playing;
 		Action _panelLive;
 
+		RectTransform _other;
+		Text _otherText;
 		Text _cash, _today, _clock, _status, _date, _next, _rating, _condition;
 		double _shownCash;
 		Rect _lastSafe;
@@ -97,10 +99,17 @@ namespace WebArtWork.CoffeeShop
 			Game.FailureHappened += ShowFailure;
 			Game.OutsideHappened += activity =>
 			{
+				if (activity.Kind == ActivityIds.GoalReached && Game.Company.Shops[0].Won)
+				{
+					ShowMessage("You did it!", "Every goal is reached: a shop that earns, no debts, a rating of 4.5 and a second door. The business goes on as long as you like.", "Back to the business", null);
+					return;
+				}
 				if (Playing) return;
 				_nextNews = Time.unscaledTime + 8f;
 				_floaters.Banner(JournalTexts.Title(activity) + (activity.PersonName != null ? ": " + Say.It(activity.PersonName) : "") + (activity.Money < 0 ? "  " + UiKit.Money(activity.Money) : ""), activity.Negative ? Palette.Danger : Palette.Good);
 			};
+			Game.OtherClosed += reason => ShowMessage("The other shop is closed", Say.Reason(reason), "Go to the other shop", () => Game.GoToOther());
+			Game.Restarted += ShowWelcome;
 			Game.Claimed += money => _floaters.Banner(money > 0 ? Say.It("Came back: {0}", UiKit.Money(money)) : Say.It("Nothing came back"), money > 0 ? Palette.Good : Palette.Danger);
 			Rebuild();
 			if (Game.IsNew) ShowWelcome();
@@ -209,6 +218,7 @@ namespace WebArtWork.CoffeeShop
 				close.transform.SetAsLastSibling();
 			}
 			BuildGoals();
+			BuildOther();
 			_panelLive?.Invoke();
 			// The message, when there is one, stays above everything.
 			if (_message != null) _message.SetAsLastSibling();
@@ -253,9 +263,67 @@ namespace WebArtWork.CoffeeShop
 
 		void ShowWelcome()
 		{
-			ShowMessage("Your first coffee shop",
-				Say.It("You have {0} and an empty room.\n\nChoose how it looks, buy a till, open the door and hire your team. One second is one minute in the shop, and the business keeps running when the game is closed.", UiKit.Money(Game.Business.State.Cash)),
-				"Choose an interior", () => Open(Place.Interior));
+			_startSource = Game.Business.State.Source;
+			_startLevel = Game.Business.State.Level;
+			ShowStart();
+		}
+
+		string _startSource, _startLevel;
+
+		/// <summary>Whose money, and how close to a real start.</summary>
+		void ShowStart()
+		{
+			const float width = 1000f, inner = width - 96f, third = (inner - 32f) / 3f;
+			var card = Message("Your first coffee shop", width, 720);
+			var money = Business.MoneyOf(_startSource, _startLevel);
+			_kit.Text(card, Say.It("You have {0} and an empty room.\n\nChoose how it looks, buy a till, open the door and hire your team. One second is one minute in the shop, and the business keeps running when the game is closed.", UiKit.Money(money.All)), 48, 92, inner, 170, 25, Palette.Ink, TextAnchor.UpperLeft);
+
+			void Choice(string title, float y, string[] ids, string chosen, Func<string, string> name, Func<string, string> about, Action<string> choose)
+			{
+				_kit.Text(card, title, 48, y, inner, 32, 24, Palette.Brand, TextAnchor.MiddleLeft, true, false);
+				for (var i = 0; i < ids.Length; i++)
+				{
+					var id = ids[i];
+					_kit.Button(card, name(id), 48 + i * (third + 16f), y + 36, third, 54, id == chosen ? UiKit.Look.Primary : UiKit.Look.Quiet, () =>
+					{
+						choose(id);
+						Game.ChooseStart(_startSource, _startLevel);
+						ShowStart();
+					}, 25).name = "Start " + id;
+				}
+				_kit.Text(card, about(chosen), 48, y + 94, inner, 34, 21, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			}
+			Choice("Whose money?", 270, SourceIds.All, _startSource, SourceName, id => id == SourceIds.Loan ? Say.It("The bank gives {0} at {1}% a year, and you pay back for {2} months.", UiKit.Money(money.Other), Math.Round(Business.GoodRate * 100), Business.LoanMonths) : id == SourceIds.Partner ? Say.It("A partner gives {0} and gets {1}% of the profit of each month.", UiKit.Money(money.Other), Math.Round(Business.PartnerShare * 100)) : Say.It("Nobody waits for your money."), id => _startSource = id);
+			Choice("How real?", 412, LevelIds.All, _startLevel, LevelName, id => money.Opening > 0 ? Say.It("Repairs, papers and the deposit cost {0} on the day of the opening.", UiKit.Money(money.Opening)) : Say.It("The room is ready, and nothing costs extra."), id => _startLevel = id);
+			_kit.Button(card, "Choose an interior", 48, 612, inner, 76, UiKit.Look.Primary, () =>
+			{
+				CloseMessage();
+				Open(Place.Interior);
+			}, 30);
+		}
+
+		static string SourceName(string id) => id == SourceIds.Loan ? "A loan" : id == SourceIds.Partner ? "A partner" : "Own savings";
+		static string LevelName(string id) => id == LevelIds.Hard ? "Hard" : id == LevelIds.Normal ? "Normal" : "Easy";
+
+		/// <summary>With two shops: how the other one is, and the way there.</summary>
+		void BuildOther()
+		{
+			if (_other != null) Destroy(_other.gameObject);
+			_other = null;
+			_otherText = null;
+			if (Playing || Game.Company.Other == null) return;
+			_other = _kit.Card("Other", _safe, 24, 148, 380, 108, Palette.Cream);
+			_otherText = _kit.Text(_other, "", 24, 6, 332, 36, 21, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+			_kit.Button(_other, Say.It("Go to: {0}", Say.It(Game.Company.Other.Location.Name)), 18, 44, 344, 52, UiKit.Look.Quiet, () => Game.GoToOther(), 23).name = "Go to the other";
+			ShowOther();
+		}
+
+		void ShowOther()
+		{
+			var other = Game.Company.Other;
+			if (_otherText == null || other == null) return;
+			UiBuilder.SetText(_otherText, other.State.Open ? Say.It("Other shop: today {0}", UiKit.Signed(other.State.Today.Profit)) : Say.It("The other shop is closed"));
+			_otherText.color = other.State.Open ? Palette.Ink : Palette.Danger;
 		}
 
 		void ShowAway(AwayReport report)
@@ -271,7 +339,7 @@ namespace WebArtWork.CoffeeShop
 				("Thrown away", UiKit.Money(-report.Result.Waste), Palette.Ink),
 				("Costs", UiKit.Money(-report.Result.Costs), Palette.Ink),
 				("Failures and theft", Say.It("{0} cases, {1}", UiKit.Whole(report.Result.Failures), UiKit.Money(-report.Result.Losses)), report.Result.Failures > 0 ? Palette.Danger : Palette.Ink),
-				("Rating", Say.It("{0} to {1}", report.RatingBefore.ToString("0.0"), report.RatingAfter.ToString("0.0")), Palette.Ink),
+				report.Other != null ? ("Profit of the other shop", UiKit.Signed(report.Other.Profit), report.Other.Profit < 0 ? Palette.Danger : Palette.Ink) : ("Rating", Say.It("{0} to {1}", report.RatingBefore.ToString("0.0"), report.RatingAfter.ToString("0.0")), Palette.Ink),
 				("Reviews", Say.It("{0} good, {1} bad", report.GoodReviews, report.BadReviews), report.BadReviews > report.GoodReviews ? Palette.Danger : Palette.Ink),
 			};
 			for (var i = 0; i < rows.Length; i++)
@@ -283,9 +351,10 @@ namespace WebArtWork.CoffeeShop
 			var profit = report.Result.Profit;
 			_kit.Text(card, profit >= 0 ? "You earned" : "You lost", 48, 524, 300, 70, 34, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			_kit.Text(card, UiKit.Signed(profit), 312, 524, 400, 70, 48, profit >= 0 ? Palette.Good : Palette.Danger, TextAnchor.MiddleRight, true, false);
-			_kit.Button(card, report.ClosedReason == null ? "Back to work" : "The shop is closed: see why", 48, 626, 664, 76, UiKit.Look.Primary, () =>
+			_kit.Button(card, report.OtherClosed ? "The other shop is closed: go there" : report.ClosedReason == null ? "Back to work" : "The shop is closed: see why", 48, 626, 664, 76, UiKit.Look.Primary, () =>
 			{
 				CloseMessage();
+				if (report.OtherClosed) Game.GoToOther();
 				if (report.ClosedReason != null) ShowMessage("The shop is closed", Say.Reason(report.ClosedReason), "Go to the shop", () => Open(Place.Shop));
 			}, 30);
 			Game.Sounds.Play(ShopSound.DayEnd);
@@ -358,6 +427,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				_nextLive = Time.unscaledTime + 0.25f;
 				ShowNumbers(state);
+				ShowOther();
 				ShowAlert();
 				_panelLive?.Invoke();
 			}
@@ -373,7 +443,7 @@ namespace WebArtWork.CoffeeShop
 			if (_alert != null) Destroy(_alert.gameObject);
 			_alert = null;
 			if (idle == null) return;
-			_alert = _kit.Card("Alert", _safe, 24, _goals == null ? 148 : 480, 380, 164, Palette.Cream);
+			_alert = _kit.Card("Alert", _safe, 24, _other != null ? 268 : _goals == null ? 148 : 480, 380, 164, Palette.Cream);
 			_kit.Text(_alert, Say.It("{0}: on the phone", Say.It(idle.Name)), 24, 10, 332, 38, 26, Palette.Danger, TextAnchor.MiddleLeft, true, false);
 			_kit.Text(_alert, idle.RoleId == RoleIds.Barista || idle.RoleId == RoleIds.Cashier ? "The queue stands still and guests leave." : "The work is not done now.", 24, 48, 332, 34, 21, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 			_kit.Button(_alert, "Back to work, please!", 18, 92, 344, 56, UiKit.Look.Accent, () => Game.Talk(idle.Id), 25).name = "Call back";

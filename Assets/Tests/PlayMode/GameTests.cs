@@ -533,6 +533,70 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[UnityTest]
+		public IEnumerator AStartWithALoan_AndASecondShop()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			AssertUkrainian("Start");
+			yield return Press("Start " + SourceIds.Loan);
+			yield return Press("Start " + LevelIds.Normal);
+			AssertUkrainian("Loan and normal");
+			Assert.AreEqual(150000, _game.Business.State.Cash);
+			yield return StartBusiness();
+			var business = _game.Business;
+			Assert.IsTrue(business.State.OpeningPaid);
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			screens.Open(GameScreens.Place.Reports);
+			yield return null;
+			yield return Press("Report goals");
+			AssertUkrainian("Goals");
+			business.State.Cash = 1_000_000;
+			_game.ShowGoods();
+			screens.Open(GameScreens.Place.Reports);
+			yield return null;
+			yield return Press("Pay everything back");
+			Assert.IsNull(business.State.Loan);
+			Assert.Greater(business.GoalDay(GoalIds.NoDebts), 0);
+
+			business.Advance(Business.DayTicks);
+			business.State.Goals[GoalIds.FirstProfit] = 1;
+			var manager = business.Candidates(RoleIds.Manager)[0];
+			manager.StartDay = business.Day;
+			_game.Hire(manager);
+			business.State.Cash = 1_000_000;
+			screens.Open(GameScreens.Place.Interior);
+			yield return null;
+			yield return Press("Tab place");
+			yield return Press("Place " + LocationIds.Office);
+			AssertUkrainian("Second shop");
+			yield return Press("Second shop");
+			yield return Press("Second shop");
+			Assert.IsNotNull(_game.Company.Other);
+			screens.Open(GameScreens.Place.None);
+			yield return null;
+			AssertUkrainian("Other shop");
+			yield return Press("Go to the other");
+			Assert.AreEqual(LocationIds.Office, _game.Business.Location.Id);
+			_game.OpenShop();
+			Assert.IsTrue(_game.Business.State.Open);
+			screens.Open(GameScreens.Place.Reports);
+			yield return null;
+			AssertUkrainian("Goals of two shops");
+
+			// Away: one report for both shops, and the save brings both back.
+			var served = _game.Company.Shops[0].State.Total.Served;
+			_now += 3 * 60 * Minute;
+			for (var i = 0; i < 5; i++) yield return null;
+			AssertUkrainian("Away with two shops");
+			Assert.Greater(_game.Company.Shops[0].State.Total.Served, served);
+			_game.Save();
+			var loaded = new BusinessSave(_directory).LoadOrNew();
+			Assert.AreEqual(2, loaded.Shops.Count);
+			Assert.AreEqual(1, loaded.Active);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		[UnityTest]
 		public IEnumerator RegularGuests_AreKnown()
 		{
 			Say.Fixed = Language.Ukrainian;

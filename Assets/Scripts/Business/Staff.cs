@@ -421,6 +421,11 @@ namespace WebArtWork.CoffeeShop
 				if (!State.WagesLate) RecordBill(ActivityIds.LatePayment, WagesPayment, 0, true);
 				State.WagesLate = true;
 				foreach (var employee in State.Team) employee.Mood = Math.Max(0, employee.Mood - 0.08);
+				// They get what is there. Waiting for the whole sum would only make the debt grow.
+				if (State.Cash <= 0) return;
+				State.WagesOwed -= State.Cash;
+				RecordNormal(SoftwareIds.Shifts, ActivityIds.WagesPaid, -State.Cash, State.Team.Count);
+				State.Cash = 0;
 				return;
 			}
 			State.WagesLate = false;
