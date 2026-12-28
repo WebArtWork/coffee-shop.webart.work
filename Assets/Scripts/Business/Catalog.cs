@@ -236,16 +236,24 @@ namespace WebArtWork.CoffeeShop
 			"Mariia", "Roman", "Daryna", "Ihor", "Oksana", "Nazar", "Solomiia", "Petro", "Vira", "Artem", "Zlata", "Yurii",
 		};
 
-		public static Role Role(string id) => Find(Roles, r => r.Id == id);
-		public static Software Software(string id) => Find(SoftwareList, s => s.Id == id);
-		public static GoodsSupplier Supplier(string id) => Find(Suppliers, s => s.Id == id);
-		public static Interior Interior(string id) => Find(Interiors, i => i.Id == id);
+		// Asked for every hour of every day that is calculated.
+		static readonly Dictionary<string, Role> RolesById = ById(Roles, r => r.Id);
+		static readonly Dictionary<string, Software> SoftwareById = ById(SoftwareList, s => s.Id);
+		static readonly Dictionary<string, GoodsSupplier> SuppliersById = ById(Suppliers, s => s.Id);
+		static readonly Dictionary<string, Interior> InteriorsById = ById(Interiors, i => i.Id);
 
-		static T Find<T>(IReadOnlyList<T> list, System.Func<T, bool> match) where T : class
+		public static Role Role(string id) => Find(RolesById, id);
+		public static Software Software(string id) => Find(SoftwareById, id);
+		public static GoodsSupplier Supplier(string id) => Find(SuppliersById, id);
+		public static Interior Interior(string id) => Find(InteriorsById, id);
+
+		static Dictionary<string, T> ById<T>(IReadOnlyList<T> list, System.Func<T, string> id)
 		{
-			for (var i = 0; i < list.Count; i++)
-				if (match(list[i])) return list[i];
-			return null;
+			var all = new Dictionary<string, T>();
+			foreach (var item in list) all[id(item)] = item;
+			return all;
 		}
+
+		static T Find<T>(Dictionary<string, T> all, string id) where T : class => id != null && all.TryGetValue(id, out var found) ? found : null;
 	}
 }

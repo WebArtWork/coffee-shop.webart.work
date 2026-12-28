@@ -374,28 +374,41 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Moves the business on by game minutes. Stops early if the shop runs out of money.</summary>
 		public void Advance(long ticks, IBusinessListener listener = null)
 		{
-			for (; ticks > 0 && State.Open; ticks--) Step(listener);
+			while (ticks > 0 && State.Open)
+			{
+				// Nothing happens at night.
+				var night = TickOfDay;
+				if (night >= OpenTicks)
+				{
+					var rest = Math.Min(ticks, DayTicks - night);
+					State.Tick += rest;
+					ticks -= rest;
+					continue;
+				}
+				Step(night, listener);
+				ticks--;
+			}
 		}
 
-		void Step(IBusinessListener listener)
+		/// <summary>The first minute of a day, or the first one after the game was loaded.</summary>
+		bool _dayReady;
+
+		void Step(int tick, IBusinessListener listener)
 		{
 			var s = State;
-			var tick = TickOfDay;
-
-			if (tick >= OpenTicks)
-			{
-				s.Tick++;
-				return;
-			}
 
 			if (!_ratesReady || tick % HourTicks == 0 || tick >= _nextChange) WorkOutRates(tick / HourTicks);
 			else if (!_arrivalsReady) WorkOutArrivals(tick / HourTicks);
 
-			if (s.TillDay != Day) OpenTill();
-			if (s.LastDeliveryId == 0) FirstStock();
+			if (tick == 0 || !_dayReady)
+			{
+				if (s.TillDay != Day) OpenTill();
+				if (s.LastDeliveryId == 0) FirstStock();
+				if (_failureDay != Day) PlanFailures(tick);
+				_dayReady = true;
+			}
 			if (s.Tick >= _nextDelivery) Deliveries(listener);
 			if (tick == PostTick) PostOfTheDay(listener);
-			if (_failureDay != Day) PlanFailures(tick);
 			if (tick >= _nextFailure) FailuresOfTheDay(tick, listener);
 
 			Pay(ref s.Today.Wages, ref s.Total.Wages, _wagesPerTick);
@@ -430,7 +443,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				s.ServicePart -= 1;
 				var waiter = TakeFromLine(false);
-				var order = NextOrder(out var missing);
+				var order = NextOrder(_teamOrder, out var missing);
 				if (order == null) LeaveWithout(waiter, missing, listener);
 				else ServeByTeam(order, waiter, listener);
 			}
@@ -505,13 +518,19 @@ namespace WebArtWork.CoffeeShop
 
 		/// <summary>What the next guest wants. Worked out from the guest's number, so it is the same however time was cut. Null when it is
 		/// sold out and they do not want anything else.</summary>
-		Order NextOrder(out int missing)
+		Order NextOrder(out int missing) => NextOrder(new Order(), out missing);
+
+		static readonly Drink[] Menu = new List<Drink>(Catalog.Drinks).ToArray();
+		/// <summary>Guests of the team are served at once, so all of them share one order.</summary>
+		readonly Order _teamOrder = new Order();
+
+		Order NextOrder(Order order, out int missing)
 		{
 			missing = -1;
 			var s = State;
 			if (!_ratesReady) WorkOutRates(TickOfDay / HourTicks);
 			var luck = Chance.Mix((ulong)(++s.CustomerNumber) * 2654435761);
-			var drink = Catalog.Drinks[(int)(luck % (ulong)Catalog.Drinks.Count)];
+			var drink = Menu[(int)(luck % (ulong)Menu.Length)];
 			var plant = NeedsMilk(drink) && Chance.Of(s.CustomerNumber, 201) < PlantMilkShare;
 			var lacks = Lacks(drink.Recipe, plant);
 			if (lacks >= 0)
@@ -529,15 +548,13 @@ namespace WebArtWork.CoffeeShop
 				SoldOut(lacks);
 				dessert = false;
 			}
-			return new Order
-			{
-				Drink = drink,
-				PlantMilk = plant,
-				Card = Chance.Of(s.CustomerNumber, 210) < Catalog.CardShare,
-				Dessert = dessert,
-				WantsToStay = stays,
-				Amount = Math.Round((drink.Price + (dessert ? Catalog.DessertPrice : 0)) * Catalog.PriceFactors[s.PriceLevel]),
-			};
+			order.Drink = drink;
+			order.PlantMilk = plant;
+			order.Card = Chance.Of(s.CustomerNumber, 210) < Catalog.CardShare;
+			order.Dessert = dessert;
+			order.WantsToStay = stays;
+			order.Amount = Math.Round((drink.Price + (dessert ? Catalog.DessertPrice : 0)) * Catalog.PriceFactors[s.PriceLevel]);
+			return order;
 		}
 
 		Sale Complete(Order order, bool unpaid, string personId)

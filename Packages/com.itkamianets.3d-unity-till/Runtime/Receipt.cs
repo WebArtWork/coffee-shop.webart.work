@@ -38,19 +38,29 @@ namespace ITKamianets.Engine.Till
 		/// <summary>Money that went back to the guest or to the bank.</summary>
 		public double Refunded;
 
-		public void Add(string id, double price) => Lines.Add(new ReceiptLine { Id = id, Price = price });
+		/// <summary>Lines of an older receipt, used again.</summary>
+		readonly Stack<ReceiptLine> _spare = new Stack<ReceiptLine>();
+
+		public void Add(string id, double price)
+		{
+			var line = _spare.Count > 0 ? _spare.Pop() : new ReceiptLine();
+			line.Id = id;
+			line.Price = price;
+			Lines.Add(line);
+		}
 
 		/// <summary>Adds the lines up, less the discount.</summary>
 		public double Pay(PaymentKind payment)
 		{
 			Payment = payment;
 			Total = -Discount;
-			foreach (var line in Lines) Total += line.Price;
+			for (var i = 0; i < Lines.Count; i++) Total += Lines[i].Price;
 			return Total;
 		}
 
 		internal void Clear()
 		{
+			for (var i = Lines.Count - 1; i >= 0; i--) _spare.Push(Lines[i]);
 			Lines.Clear();
 			Discount = Total = Tip = Refunded = 0;
 			Payment = PaymentKind.None;
