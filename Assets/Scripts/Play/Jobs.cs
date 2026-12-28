@@ -96,8 +96,21 @@ namespace WebArtWork.CoffeeShop
 		protected override void Plan(Order order)
 		{
 			var name = order.Drink.Name;
-			Note = Say.It("Order: {0}", Say.It(name));
+			var guest = order.Regular;
+			var usual = guest != null && guest.Drink == order.Drink.Id;
+			Note = usual && guest.Known ? Say.It("{0} is here: the usual!", Say.It(guest.Name)) : guest != null ? Say.It("{0} orders: {1}", Say.It(guest.Name), Say.It(name)) : Say.It("Order: {0}", Say.It(name));
 			Skill = Learning.Find(RoleIds.Barista, name);
+			if (usual && guest.Known)
+			{
+				var options = new List<string> { Say.It(name) };
+				var first = Random.Next(Catalog.Drinks.Count);
+				for (var i = 0; options.Count < 3; i++)
+				{
+					var other = Catalog.Drinks[(first + i) % Catalog.Drinks.Count];
+					if (other.Id != order.Drink.Id && Business.OnMenu(other.Id).On || i > Catalog.Drinks.Count) options.Add(Say.It(other.Name));
+				}
+				Ask(Spot.HandOver, Say.It("The usual?"), Say.It(guest.Name), Say.It("Hello! The usual, please. What does this guest drink?"), Say.It("It is always: {0}.", Say.It(name)), Item.None, options.ToArray());
+			}
 			Add(StepKind.Do, Spot.Cups, Say.It("Take a cup")).Tip = Say.It("Every drink starts with a clean cup. They are by the grinder.");
 			// These two need no coffee.
 			if (name == "Lemonade")

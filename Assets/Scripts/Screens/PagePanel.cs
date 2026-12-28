@@ -29,6 +29,7 @@ namespace WebArtWork.CoffeeShop
 				Good = Palette.Good, Bad = Palette.Danger, Star = Palette.Amber, NoStar = Palette.Disabled, Heart = Palette.Terracotta,
 			});
 			_view.Pressed = _game.AnswerReview;
+			_view.PersonPressed = id => _game.InviteGuest((int)id);
 			_view.FeedbackSeen = () => Business.State.Reviews.MarkSeen();
 		}
 
@@ -39,14 +40,17 @@ namespace WebArtWork.CoffeeShop
 			// After starting over the numbers of the posts begin again.
 			if (_drawn != null && _drawn != Business) _booth.Forget();
 			_drawn = Business;
-			var (posts, reviews) = (Business.State.Page.LastId, Business.State.Reviews.LastId);
+			var (posts, reviews, people) = (Business.State.Page.LastId, Business.State.Reviews.LastId, PeopleVersion);
 			_view.Draw(panel, 32, 24, Panels.Width - 64, Panels.Height - 44, Content());
 			return () =>
 			{
 				// Something new appears while the page is open.
-				if (Business.State.Page.LastId != posts || Business.State.Reviews.LastId != reviews) rebuild();
+				if (Business.State.Page.LastId != posts || Business.State.Reviews.LastId != reviews || PeopleVersion != people) rebuild();
 			};
 		}
+
+		/// <summary>Somebody new, somebody gone, or a new day.</summary>
+		long PeopleVersion => (Business.Day * 1000 + Business.State.RegularsEver) * 1000 + Business.State.RegularsLost;
 
 		SocialContent Content()
 		{
@@ -68,6 +72,9 @@ namespace WebArtWork.CoffeeShop
 				Back = Say.It("All posts"),
 				NoPosts = Say.It("No posts yet. Work a shift in marketing, or hire a specialist who posts every day."),
 				NoFeedback = Say.It("Nobody has written anything yet."),
+				PeopleTab = Say.It("Guests ({0})", Business.Regulars.Count),
+				NoPeople = Say.It("Nobody comes regularly yet. Quick service, good coffee and a clean room bring people back."),
+				PeopleNote = Business.HasSoftware(SoftwareIds.Loyalty) ? Say.It("Who stays away for ten days gets an invitation by itself.") : Say.It("Loyalty cards show who stays away, and can invite them."),
 			};
 			for (var i = page.Posts.Count - 1; i >= 0; i--)
 			{
@@ -84,12 +91,28 @@ namespace WebArtWork.CoffeeShop
 					card.Replies[r] = Say.It(SocialTexts.Guest((int)(post.Id * 7 + r * 5))) + ": " + Say.It(SocialTexts.Comment(post.Quality, (int)post.Id + r));
 				content.Posts.Add(card);
 			}
+			var guests = new System.Collections.Generic.List<Regular>(Business.Regulars);
+			var cards = Business.HasSoftware(SoftwareIds.Loyalty);
+			guests.Sort((a, b) => cards && Business.IsMissing(a) != Business.IsMissing(b) ? (Business.IsMissing(a) ? -1 : 1) : a.Trust != b.Trust ? b.Trust.CompareTo(a.Trust) : a.Id.CompareTo(b.Id));
+			foreach (var guest in guests)
+			{
+				var missing = cards && Business.IsMissing(guest);
+				var why = Business.WhyNotInvite(guest);
+				content.People.Add(new SocialPersonCard
+				{
+					Id = guest.Id, Name = Say.It(guest.Name), Trust = (float)guest.Trust, Alert = missing,
+					Text = Say.It("{0}, about {1}:00", Say.It(Catalog.DrinkOf(guest.Drink)?.Name), Business.OpeningHour + guest.Hour),
+					About = missing ? Say.It("Has not come for {0} days", Business.DaysAway(guest)) : cards ? Say.It("Visits: {0}, spent {1}", guest.Visits, UiKit.Money(guest.Spent)) : Say.It("Visits: {0}", guest.Visits),
+					Action = missing && why == null ? Say.It("Invite") : null,
+					Done = missing && why != null ? Say.It("Invited") : null,
+				});
+			}
 			for (var i = state.Reviews.Latest.Count - 1; i >= 0; i--)
 			{
 				var review = state.Reviews.Latest[i];
 				content.Feedback.Add(new SocialReviewCard
 				{
-					Id = review.Id, Stars = review.Stars, Guest = Say.It(SocialTexts.Guest(review.Variant)), When = Ago(review.Tick),
+					Id = review.Id, Stars = review.Stars, Guest = Say.It(review.Guest ?? SocialTexts.Guest(review.Variant)), When = Ago(review.Tick),
 					Text = Say.It(SocialTexts.Of(review)), About = About(review),
 					Action = review.Answered ? null : Say.It(review.Bad ? "Say sorry" : "Say thank you"),
 					Done = review.Answered ? Say.It("You answered") : null,

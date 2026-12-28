@@ -62,19 +62,24 @@ namespace WebArtWork.CoffeeShop
 		long HourNumber => (Day - 1) * OpenHours + Math.Min(TickOfDay / HourTicks, OpenHours - 1);
 
 		/// <summary>How likely this person takes a pause in an hour: people who know their work do it less, and a manager or a talk helps.</summary>
-		public double PauseChance(Employee employee)
+		public double PauseChance(Employee employee) => PauseChance(employee, SomebodyWatches);
+
+		/// <summary>A manager keeps the others at work, a person or the player.</summary>
+		bool SomebodyWatches => Here(RoleIds.Manager) > 0 || (ShiftRole == RoleIds.Manager && !_attention.Idle);
+
+		double PauseChance(Employee employee, bool watched)
 		{
 			var chance = 0.11 * Math.Max(0.05, 1.32 - employee.Skill) * Carelessness(employee);
-			if (employee.RoleId != RoleIds.Manager && (Here(RoleIds.Manager) > 0 || (ShiftRole == RoleIds.Manager && !_attention.Idle))) chance *= 0.4;
+			if (watched && employee.RoleId != RoleIds.Manager) chance *= 0.4;
 			if (Day - employee.TalkedDay < TalkDays) chance *= 0.35;
 			return chance;
 		}
 
-		bool Pause(Employee employee, out int from, out int to)
+		bool Pause(Employee employee, bool watched, out int from, out int to)
 		{
 			from = to = 0;
 			var hour = HourNumber;
-			return employee.AwakeHour != hour && Pauses.In(employee.Hash - 1, hour, PauseChance(employee), HourTicks, ShortestPause, LongestPause, out from, out to);
+			return employee.AwakeHour != hour && Pauses.In(employee.Hash - 1, hour, PauseChance(employee, watched), HourTicks, ShortestPause, LongestPause, out from, out to);
 		}
 
 		/// <summary>Stands with a phone instead of working.</summary>
@@ -86,6 +91,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			SeeWhoIsHere();
 			_askedRole = null;
+			_baristasCoffee = -1;
 			var count = _idle.Count;
 			var first = count > 0 ? _idle[0] : null;
 			_idle.Clear();
@@ -95,6 +101,7 @@ namespace WebArtWork.CoffeeShop
 				var minute = TickOfDay % HourTicks;
 				var hourStart = TickOfDay - minute;
 				var replaced = false;
+				var watched = SomebodyWatches;
 				foreach (var employee in State.Team)
 				{
 					if (!employee.Here || employee.Contract == Contract.Outsourced) continue;
@@ -104,7 +111,7 @@ namespace WebArtWork.CoffeeShop
 						replaced = true;
 						continue;
 					}
-					if (!Pause(employee, out var from, out var to)) continue;
+					if (!Pause(employee, watched, out var from, out var to)) continue;
 					if (minute >= from && minute < to) _idle.Add(employee);
 					if (minute < from) _nextChange = Math.Min(_nextChange, hourStart + from);
 					else if (minute < to) _nextChange = Math.Min(_nextChange, hourStart + to);
@@ -133,15 +140,15 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The last guest of the team: the object is used again for the next one.</summary>
 		Waiter _spareWaiter;
 
-		void Join()
+		void Join(long number)
 		{
 			var s = State;
 			s.Queue++;
 			var waiter = _spareWaiter ?? new Waiter();
 			_spareWaiter = null;
-			waiter.Number = s.Total.Arrived;
+			waiter.Number = number;
 			waiter.Since = s.Tick;
-			waiter.Patience = (int)Math.Round(WaitingLine.Patience(s.Total.Arrived, LeastPatience, MostPatience) * (KindOf(s.Total.Arrived) == GuestKind.Hurry ? HurryPatience : SeatedPatience));
+			waiter.Patience = (int)Math.Round(WaitingLine.Patience(number, LeastPatience, MostPatience) * (KindOf(number) == GuestKind.Hurry ? HurryPatience : SeatedPatience));
 			s.Line.Add(waiter);
 		}
 
@@ -165,12 +172,14 @@ namespace WebArtWork.CoffeeShop
 				if (_myPatience <= 0)
 				{
 					var idle = _attention.Idle;
-					TakeFromLine(true);
+					_guest = RegularOf(TakeFromLine(true).Number);
 					MyOrder = null;
 					WantsOrder = false;
 					Lose(1);
 					// Written first: behind the question mark it would only happen while somebody watches.
 					var angry = Write(1, idle ? ReasonIds.Forgotten : ReasonIds.Wait, OwnerId, null, ShiftRole, listener);
+					if (_guest != null) Disappointed(-_guest.Id, 0.25, listener);
+					_guest = null;
 					listener?.CustomerLeft(true, angry);
 				}
 			}
@@ -180,7 +189,10 @@ namespace WebArtWork.CoffeeShop
 				s.Line.RemoveAt(at);
 				s.Queue--;
 				Lose(1);
+				_guest = RegularOf(number);
 				var review = Complain(number, false, listener);
+				_guest = null;
+				Disappointed(number, 0.2, listener);
 				listener?.CustomerLeft(false, review);
 			}
 		}
@@ -261,9 +273,9 @@ namespace WebArtWork.CoffeeShop
 		void Praise(Waiter waiter, IBusinessListener listener)
 		{
 			if (Chance.Of(waiter.Number, 41) >= 0.12) return;
-			var baristas = Here(RoleIds.Barista);
+			var coffee = BaristasCoffee;
 			See(ReasonIds.Quick, ReasonIds.Wait, 1 - waiter.Annoyed(State.Tick), 0.35);
-			See(ReasonIds.GoodCoffee, ReasonIds.BadCoffee, baristas > 0 ? Clamp((Skill(RoleIds.Barista, false) / baristas - 0.6) / 0.55, 0, 1) : 0.45, 0.30);
+			See(ReasonIds.GoodCoffee, ReasonIds.BadCoffee, _baristasHere ? coffee : 0.45, 0.30);
 			See(ReasonIds.Clean, ReasonIds.Dirty, State.Cleanliness, 0.20);
 			See(ReasonIds.Cozy, ReasonIds.Plain, CurrentInterior?.Comfort ?? 0, 0.15);
 			Tell(waiter.Number, listener);
@@ -312,7 +324,7 @@ namespace WebArtWork.CoffeeShop
 			var review = s.Reviews.Add(new Review
 			{
 				Tick = s.Tick, Stars = stars, Reason = reason, StaffId = staffId, StaffName = staffName, RoleId = roleId,
-				Variant = NextVariant(reason),
+				Variant = NextVariant(reason), Guest = _guest?.Name,
 			});
 			// Every star that people read moves the rating a little towards it, and some start or stop to follow the page.
 			s.Rating = Clamp(s.Rating + (stars - s.Rating) * 0.01, 1, 5);

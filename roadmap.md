@@ -12,12 +12,12 @@ Written 2026-12-28 from a review of version 0.1.0 on `master`. Status: see the t
 | 2 | [Receipts, payments and the till](#2-receipts-payments-and-the-till) | 1 | Large | [x] 2026-12-28 |
 | 3 | [Staff as people](#3-staff-as-people) | | Large | [x] 2026-12-28 |
 | 4 | [Taxes, contracts and bills](#4-taxes-contracts-and-bills) | 2, 3 | Medium | [x] 2026-12-28 |
-| 5 | [Menu and prices](#5-menu-and-prices) | 1, 2 | Medium | [ ] |
-| 6 | [Location and competitors](#6-location-and-competitors) | 4, 5 | Large | [ ] |
-| 7 | [Equipment](#7-equipment) | 4 | Medium | [ ] |
-| 8 | [Outside events](#8-outside-events) | 1, 7 | Medium | [ ] |
-| 9 | [Regular guests](#9-regular-guests) | 2, 5 | Medium | [ ] |
-| 10 | [Goals, loans and a second shop](#10-goals-loans-and-a-second-shop) | 4, 6 | Large | [ ] |
+| 5 | [Menu and prices](#5-menu-and-prices) | 1, 2 | Medium | [x] 2026-12-28 |
+| 6 | [Location and competitors](#6-location-and-competitors) | 4, 5 | Large | [x] 2026-12-28 |
+| 7 | [Equipment](#7-equipment) | 4 | Medium | [x] 2026-12-28 |
+| 8 | [Outside events](#8-outside-events) | 1, 7 | Medium | [x] 2026-12-28 |
+| 9 | [Regular guests](#9-regular-guests) | 2, 5 | Medium | [x] 2026-12-28 |
+| 10 | [Goals, loans and a second shop](#10-goals-loans-and-a-second-shop) | 4, 6 | Large | [x] 2026-12-28 |
 | Later | [Real software](#after-the-ten-phases-real-software) | 1, 2 | | [ ] |
 
 ## What the game does now
@@ -348,6 +348,18 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 
 **Tests:** a year has all seasons; a shop without a battery survives a bad month; the owner alone too; the same day gives the same weather after a load.
 
+**Done 2026-12-28. What is different from the plan:**
+- The game begins on Monday, 1 March 2027. Months have 30 days and the year 12 months, as in the bills, so holidays have fixed dates in this calendar.
+- Each shop has a `Seed`: two shops do not share the same weather. Nothing about the days is saved.
+- Without a backup the doors close for the hours without power, and the queue goes home. That is the automatic answer, and a small shop survives every winter with it.
+- The backup is an eighth kind of equipment: gas burner and candles (tea and filter coffee, only cash), battery (a small machine for three hours), small generator (all machines up to 5 kW, 130 hryvnia an hour for fuel).
+- The shopping centre has its own generators and no cuts. A bad day of rain brings people there.
+- The terrace is paid once for each place. It opens by itself on warm dry days from April to September.
+- One of rain, wind and heat was enough: there is no storm.
+- `power-cut`, `no-water` and `blogger` are recorded by the till, `inspection` by the accounting, `beans-jump` by stock control.
+- A shop now closes for debt only after a bad week, not after one bad day.
+- Temperatures are close to a normal year in the middle of Ukraine. The chances of rain, power cuts and visits are game numbers.
+
 ## 9. Regular guests
 
 **Why.** A shop in a housing estate lives from people who come every day. Now every guest is new.
@@ -369,6 +381,17 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 
 **Tests:** good service grows regulars, bad service loses them; the list has a cap; no real person's name or data anywhere.
 
+**Done 2026-12-28. What is different from the plan:**
+- 48 invented first names, all different from those of the team. No surnames.
+- A regular visit is mostly instead of a stranger, so the shop does not get twice as many guests. The rating itself counts a little less.
+- Trust comes slowly and goes quickly. It moves towards how the visits feel: waiting, coffee and a clean room. The same barista helps a little.
+- Somebody with little trust comes seldom, and is gone after two weeks without a visit. A price that jumps by 40% hurts most.
+- The program for loyalty cards invites by itself after ten days without a visit. In `Page`, then `Guests`, the player can do it after a week.
+- The tenth coffee is really free now, and `points-used` says who got it.
+- After a move only friends of the shop come along.
+- "The usual?" is asked from the second time on that the player makes a drink for a regular.
+- A save leaves out empty fields of activities and reviews, to stay under 100,000 characters.
+
 ## 10. Goals, loans and a second shop
 
 **Why.** Now there is no aim after the first weeks. A real owner has a plan, a debt and a date by which it must work.
@@ -382,6 +405,20 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 - An easy, a normal and a hard start. "Hard" is close to the real numbers.
 
 **Tests:** the loan is paid exactly once a month; every start can be won and none is won by waiting; both shops give the same numbers away and watched.
+
+**Done 2026-12-28. What is different from the plan:**
+
+- `Business/Finance.cs` has the start, the plan, the loan, the partner and the goals. `Business/Company.cs` has the two shops. The screens are the start message and `Reports`, then `Goals`.
+- **Start:** three sources of money and three levels. The easy start with savings is exactly the one of before. Normal costs 60 000 and hard 200 000 on the day of the opening. Hard is close to the lower end of real numbers, not to the average.
+- **Loan:** 7% a year when the bank trusts you, 13% otherwise, after the state program of affordable loans 5-7-9% (https://minfin.com.ua/ua/credits/business/5-7-9/, read on 2026-12-28). 24 equal payments, a bill once a month. A late payment costs 2% and trust. The limit follows the sales of the last month.
+- **Partner:** gets 30% of the profit of each month, and leaves for 1.5 times the money. Game numbers without a source.
+- **Goals** belong to the first shop. A test plays all nine starts: a sensible owner wins after 7 to 15 months, and nobody wins by waiting.
+- **Two shops:** each runs with its own copy of the account, and once a day of the company the copies become one. So the shops never wait for each other, and any way to cut the time gives the same. Without a manager, a shop where the owner is not works slower.
+- The second shop costs 120 000 and the price of the place. It needs a month with a profit, a manager in the first shop, and money that is not promised to anybody. Both shops use tax group 3.
+- A year of two shops with full teams takes about 9 seconds in .NET. Time away longer than 30 days uses two threads.
+- The save has payload version 2. A save of version 1 becomes a company with one shop. The limit of 100 000 characters is for each shop.
+- **A mistake of phase 3 is fixed here:** when there was not enough cash for all wages, nothing was paid, and the debt grew without an end while the shop went on. Now people get what is there.
+- Not done: the other shop has no picture on the screen, only its numbers, and people cannot move from one shop to the other.
 
 ---
 

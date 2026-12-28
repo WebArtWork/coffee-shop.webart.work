@@ -55,6 +55,7 @@ namespace WebArtWork.CoffeeShop
 			Row("Rent, a day", UiKit.Money(at.Rent));
 			Row("Seats", UiKit.Whole((business.CurrentInterior?.Seats ?? 0) * at.Room));
 			Row("People pay", at.Wallet > 1.05 ? Say.It("more than usual") : at.Wallet < 0.97 ? Say.It("less than usual") : Say.It("the usual prices"));
+			Row("Terrace allowed", at.Terrace > 0 ? Say.It("from April to September") : Say.It("no"));
 			Row("At the weekend", at.Weekend > 1.05 ? Say.It("more people") : Say.It("fewer people"));
 			Row("Guests for you, a day", counted ? Say.It("about {0}", Math.Round(business.GuestsAt(at))) : at.People > 1.5 ? Say.It("many") : at.People > 1 ? Say.It("quite a few") : Say.It("not so many"));
 
@@ -82,11 +83,43 @@ namespace WebArtWork.CoffeeShop
 			var bottom = y + 548;
 			if (mine)
 			{
+				if (!business.Moving && at.Terrace > 0)
+				{
+					if (business.HasTerrace) _kit.Text(panel, "Your terrace is open on warm dry days.", left, bottom, wide, 56, 21, Palette.Good, TextAnchor.MiddleLeft, true);
+					else
+					{
+						var terrace = _kit.Button(panel, "", left, bottom, wide, 56, UiKit.Look.Accent, () => _game.BuyTerrace(), 22);
+						terrace.name = "Terrace";
+						var why = business.WhyNotTerrace();
+						UiKit.SetState(terrace, why == null, why == null ? UiKit.Look.Accent : UiKit.Look.Quiet, Say.It("Summer terrace  {0}", UiKit.Money(Business.TerracePrice)));
+					}
+				}
 				if (business.Moving) _kit.Text(panel, Say.It("You are moving. The doors open on day {0}.", business.State.ReadyDay), left, bottom, wide, 56, 21, Palette.Danger, TextAnchor.MiddleLeft, true);
 				return null;
 			}
-			var problem = business.WhyNotMove(at.Id);
-			var move = _kit.Button(panel, "", left, bottom, wide, 56, UiKit.Look.Primary, () =>
+			var problem = _game.Company.WhyNotMove(at.Id);
+			// With one shop there are two ways into another street.
+			var both = _game.Company.Other == null && business.State.Total.Served > 0;
+			var moveWidth = both ? wide / 2f - 4f : wide;
+			if (both)
+			{
+				var why = _game.Company.WhyNotOpenSecond(at.Id);
+				var sure = _sure == "second " + at.Id;
+				var second = _kit.Button(panel, "", left + moveWidth + 8f, bottom, moveWidth, 56, UiKit.Look.Accent, () =>
+				{
+					if (!sure)
+					{
+						_sure = "second " + at.Id;
+						rebuild();
+						return;
+					}
+					_sure = null;
+					_game.OpenSecond(at.Id);
+				}, 19);
+				second.name = "Second shop";
+				UiKit.SetState(second, why == null, why != null ? UiKit.Look.Quiet : sure ? UiKit.Look.Danger : UiKit.Look.Accent, why ?? (sure ? Say.It("Sure? {0}", UiKit.Money(Company.PriceOf(at.Id))) : Say.It("Second shop  {0}", UiKit.Money(Company.PriceOf(at.Id)))));
+			}
+			var move = _kit.Button(panel, "", left, bottom, moveWidth, 56, UiKit.Look.Primary, () =>
 			{
 				if (_sure != at.Id)
 				{
@@ -96,7 +129,7 @@ namespace WebArtWork.CoffeeShop
 				}
 				_sure = null;
 				_game.Move(at.Id);
-			}, 22);
+			}, both ? 19 : 22);
 			move.name = "Move";
 			var days = business.State.Total.Served > 0 ? at.Days : 0;
 			UiKit.SetState(move, problem == null, problem != null ? UiKit.Look.Quiet : _sure == at.Id ? UiKit.Look.Danger : UiKit.Look.Primary, problem ?? (_sure == at.Id ? Say.It("Sure? Your guests stay in the old street") : days > 0 ? Say.It("Move  {0}, {1} days closed", UiKit.Money(at.Price), days) : Say.It("Move  {0}", UiKit.Money(at.Price))));

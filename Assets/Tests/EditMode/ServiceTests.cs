@@ -1,3 +1,4 @@
+using ITKamianets.Engine.Journal;
 using System.Collections.Generic;
 using System.Linq;
 using ITKamianets.Engine.Service;
@@ -28,6 +29,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			public void Failed(ITKamianets.Engine.Journal.Activity activity, bool recorded) { }
 			public void Delivered(ITKamianets.Engine.Stock.Delivery delivery) { }
 			public void DayEnded(Ledger day) { }
+			public void Happened(Activity activity) { }
 			public void ShopClosed(string reason) { }
 		}
 

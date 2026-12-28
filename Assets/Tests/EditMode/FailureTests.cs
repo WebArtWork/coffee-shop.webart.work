@@ -34,6 +34,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			}
 			public void Delivered(ITKamianets.Engine.Stock.Delivery delivery) { }
 			public void DayEnded(Ledger day) { }
+			public void Happened(Activity activity) { }
 			public void ShopClosed(string reason) { }
 		}
 
@@ -147,7 +148,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = NewShop(true, RoleIds.Barista);
 			business.Advance(Business.DayTicks);
-			var normal = business.State.Journal.Latest.Where(a => !a.Negative).ToList();
+			var normal = business.State.Journal.Latest.Where(a => !a.Negative && a.App != SoftwareIds.Loyalty).ToList();
 			CollectionAssert.AreEqual(new[] { ActivityIds.Delivery, ActivityIds.ShiftOpened, ActivityIds.DaySales, ActivityIds.DaySupplies, ActivityIds.DayTaxes, ActivityIds.DayWages, ActivityIds.ShiftClosed, ActivityIds.ShiftWorked }, normal.Select(a => a.Kind));
 			var day = business.State.Days[0];
 			Assert.AreEqual(day.Served, normal[2].Count);

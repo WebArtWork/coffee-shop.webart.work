@@ -10,7 +10,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-from number]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-outside] [-guests] [-goals] [-from number]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -32,6 +32,7 @@ namespace WebArtWork.CoffeeShop
 			Say.Fixed = Array.IndexOf(args, "-ukrainian") >= 0 ? Language.Ukrainian : Language.English;
 			_start = CoffeeShopGame.RealNow();
 			CoffeeShopGame.SaveDirectory = save;
+			CoffeeShopGame.NewSeed = () => 0;
 			CoffeeShopGame.Now = () => _start + (long)(_time * 1000);
 			var tour = new GameObject("PhotoTour").AddComponent<PhotoTour>();
 			DontDestroyOnLoad(tour.gameObject);
@@ -50,7 +51,7 @@ namespace WebArtWork.CoffeeShop
 		void CloseMessage()
 		{
 			foreach (var button in FindObjectsByType<UnityEngine.UI.Button>())
-				if (button.transform.parent != null && button.transform.parent.name == "Card") { button.onClick.Invoke(); return; }
+				if (button.transform.parent != null && button.transform.parent.name == "Card" && !button.name.StartsWith("Start ")) { button.onClick.Invoke(); return; }
 		}
 
 		/// <summary>Watches the shop at a higher speed until the clock shows this hour.</summary>
@@ -239,6 +240,156 @@ namespace WebArtWork.CoffeeShop
 			var clock = CoffeeShopGame.Now;
 			CoffeeShopGame.Now = () => clock() + 3 * 3600 * 1000;
 			yield return Shot("f8-away", 1f);
+			Application.Quit();
+		}
+
+		/// <summary>The start, the goals, the loan, and two shops.</summary>
+		IEnumerator Goals()
+		{
+			yield return Shot("n1-start");
+			Press("Start " + SourceIds.Loan);
+			Press("Start " + LevelIds.Hard);
+			yield return Shot("n2-loan-hard");
+			Press("Start " + SourceIds.Partner);
+			yield return Shot("n3-partner");
+			Press("Start " + SourceIds.Loan);
+			Press("Start " + LevelIds.Normal);
+			CloseMessage();
+			var business = _game.Business;
+			_game.UseInterior(InteriorIds.Cozy);
+			_screens.Open(GameScreens.Place.Reports);
+			Press("Report goals");
+			yield return Shot("n4-plan");
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			business.Advance(Business.DayTicks * 40);
+			_game.PlanAgain();
+			yield return Shot("n5-plan-and-fact");
+			business.State.Cash = 700000;
+			_game.RepayLoan();
+			yield return Shot("n6-bank");
+			Press("Report money");
+			yield return Shot("n7-money");
+			Take(RoleIds.Manager);
+			_screens.Open(GameScreens.Place.Interior);
+			Press("Tab place");
+			Press("Place " + LocationIds.Office);
+			yield return Shot("n8-second");
+			Press("Second shop");
+			yield return Shot("n9-sure");
+			Press("Second shop");
+			_screens.Open(GameScreens.Place.Reports);
+			Press("Report goals");
+			yield return Shot("na-two-shops");
+			_game.GoToOther();
+			_game.Business.State.ReadyDay = 0;
+			_screens.Open(GameScreens.Place.None);
+			_game.OpenShop();
+			_game.Business.Advance(200);
+			_game.Crowd.Rebuild(_game.Business.State);
+			yield return Shot("nb-other-shop", 1.5f);
+			Application.Quit();
+		}
+
+		/// <summary>The regular guests: their list without and with loyalty cards, one of them in the shop, and the usual.</summary>
+		IEnumerator RegularGuests()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 900000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Garden);
+			_game.OpenShop();
+			foreach (var role in new[] { RoleIds.Barista, RoleIds.Barista, RoleIds.Cashier, RoleIds.Cleaner }) Take(role);
+			business.State.Cash = 900000;
+			business.Advance(Business.DayTicks * 35 + 200);
+			_screens.Open(GameScreens.Place.Page);
+			Press("Page people");
+			yield return Shot("g1-names");
+			_game.BuySoftware(SoftwareIds.Loyalty);
+			business.Regulars[1].LastDay = business.Day - 8;
+			business.Regulars[2].LastDay = business.Day - 9;
+			business.Regulars[2].InvitedDay = business.Day - 1;
+			_screens.Open(GameScreens.Place.None);
+			_screens.Open(GameScreens.Place.Page);
+			yield return Shot("g2-cards");
+			Press("Page feedback");
+			yield return Shot("g3-feedback");
+			_screens.Open(GameScreens.Place.None);
+			var greeted = false;
+			_game.Crowd.Greeted += (_, __) => greeted = true;
+			// Straight to the next visit: some days nobody is due for hours.
+			for (var i = 0; i < Business.DayTicks * 3 && !business.State.Regulars.Any(r => r.Due > business.State.Tick && r.Due - business.State.Tick < 5); i++) business.Advance(1);
+			_game.Crowd.Rebuild(business.State);
+			for (var i = 0; i < 2000 && !greeted; i++) yield return null;
+			yield return Shot("g4-hello", 0.3f);
+			foreach (var regular in business.State.Regulars) regular.Known = true;
+			business.MarkShown(RoleIds.Barista);
+			// Somebody with a name is the next in the line.
+			var known = business.State.Regulars[0];
+			business.State.Line.Clear();
+			business.State.Line.Add(new ITKamianets.Engine.Service.Waiter { Number = -known.Id, Since = business.State.Tick, Patience = 600 });
+			business.State.Queue = 1;
+			_game.Crowd.Rebuild(business.State);
+			_game.StartShift(RoleIds.Barista);
+			var end = Time.time + 30f;
+			while (Time.time < end && !(business.MyOrder?.Regular != null && _game.Play.Job.Step?.Question != null))
+			{
+				if (_game.Play.Job.Step != null) AutoWorker.Work(_game.Play);
+				yield return null;
+			}
+			if (_game.Play.Job.Step != null) _game.Play.GoTo(_game.Play.NextSpot());
+			yield return Shot("g5-usual", 1f);
+			Application.Quit();
+		}
+
+		/// <summary>Rain, snow, a warm day with a terrace, a power cut without and with a backup, and the pages about them.</summary>
+		IEnumerator OutsideWorld()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 900000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Garden);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			_game.BuyTerrace();
+			// The first message opened the interiors: the street has to be seen.
+			_screens.Open(GameScreens.Place.None);
+			void GoTo(long from, Func<DayOutside, bool> what, Func<DayOutside, int> hour)
+			{
+				var day = from;
+				while (!what(business.OutsideOn(day))) day++;
+				business.State.Cash = 900000;
+				business.State.Tick = (day - 1) * Business.DayTicks + hour(business.OutsideOn(day)) * 60;
+				_game.SetPowerCuts(true);
+				business.Advance(30);
+				_game.Crowd.Rebuild(business.State);
+			}
+			GoTo(30, d => d.Weather == Weather.Rain, d => 3);
+			yield return Shot("o1-rain", 1.5f);
+			GoTo(110, d => d.Weather == Weather.Sun && d.Degrees > 20, d => 4);
+			yield return Shot("o2-terrace", 1.5f);
+			GoTo(280, d => d.Weather == Weather.Snow && !d.HasCut, d => 3);
+			yield return Shot("o3-snow", 1.5f);
+			GoTo(280, d => d.HasCut && d.CutFrom > 1, d => d.CutFrom);
+			yield return Shot("o4-dark", 1.5f);
+			_screens.Open(GameScreens.Place.Interior);
+			Press("Tab equipment");
+			Press("Equipment " + EquipmentKinds.Backup);
+			yield return Shot("o5-backups");
+			Press("Get " + BackupIds.Burner);
+			_screens.Open(GameScreens.Place.None);
+			business.Advance(5);
+			yield return Shot("o6-candles", 1.5f);
+			_screens.Open(GameScreens.Place.Interior);
+			Press("Tab place");
+			yield return Shot("o7-place");
+			_screens.Open(GameScreens.Place.Menu);
+			yield return Shot("o8-menu");
 			Application.Quit();
 		}
 
@@ -522,6 +673,21 @@ namespace WebArtWork.CoffeeShop
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-stock") >= 0)
 			{
 				yield return Stock();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-goals") >= 0)
+			{
+				yield return Goals();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-guests") >= 0)
+			{
+				yield return RegularGuests();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-outside") >= 0)
+			{
+				yield return OutsideWorld();
 				yield break;
 			}
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-equipment") >= 0)

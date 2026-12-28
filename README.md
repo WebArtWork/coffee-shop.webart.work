@@ -76,6 +76,15 @@ Everybody has a mood. Days off, fair pay, a manager and a talk make it better; l
 
 The plan is made by itself every Monday, a colleague steps in for the ill, raises are given and who leaves is replaced. In `Team`, then `Week`, you can do all of that yourself.
 
+## Menu, place and machines
+
+- **Menu.** 13 drinks, desserts and sandwiches, each with its own price. Guests choose by taste, the hour, the season, the weather and the price. A combo and cheap hours are in `Shop`, then `Menu`.
+- **Place.** Five places with their own rent, hours, guests and competitors: a housing estate, an office district, a shopping centre, an old town and a kiosk at the station.
+- **Machines.** Used and new machines, with wear, service and breakdowns. A machine that is cleaned every evening lives twice as long.
+- **Outside.** The game begins on 1 March 2027. There are seasons, holidays, festivals, days without water and power cuts, which can be turned off in the menu. A gas burner, a battery or a generator helps.
+- **Regular guests.** Up to 40 people with invented names, a favourite drink and trust. Good service makes them bring friends, bad service sends them to a competitor. `Page`, then `Guests`.
+- **Start, goals and a second shop.** Own savings, a loan or a partner, and an easy, normal or hard start. A plan against the fact, five goals, and a second shop with the same account. `Reports`, then `Goals`.
+
 ## Taxes and bills
 
 The owner is a sole trader. All rates are those of Ukraine in 2026, in one file: `Assets/Scripts/Business/Taxes2026.cs`. The law changes every January.
@@ -111,7 +120,7 @@ Grinding (8-11 s), hot water, counting the drawer (3 min), listening, orders, pa
 
 ## What comes next
 
-The plan is in [roadmap.md](roadmap.md): stock, receipts, staff, taxes, menu, location, equipment, events, regular guests and goals, and then real software.
+The plan is in [roadmap.md](roadmap.md). After its ten phases comes real software.
 
 ## Open the project
 

@@ -16,6 +16,10 @@ namespace WebArtWork.CoffeeShop
 		public bool PlantMilk;
 		public bool WantsToStay;
 		public GuestKind Kind;
+		/// <summary>Null when it is nobody the shop knows.</summary>
+		public Regular Regular;
+		/// <summary>The price without a loyalty card.</summary>
+		public int FullPrice;
 		/// <summary>Pays by card, not in cash.</summary>
 		public bool Card;
 		/// <summary>What the drink and the dessert or sandwich cost now, and both together.</summary>
@@ -136,7 +140,9 @@ namespace WebArtWork.CoffeeShop
 		void TakeOrder(IBusinessListener listener)
 		{
 			if (!WantsOrder || MyOrder != null || State.Queue == 0 || (ShiftRole != RoleIds.Barista && ShiftRole != RoleIds.Cashier)) return;
+			_guest = RegularOf(State.Line[0].Number);
 			MyOrder = NextOrder(out var missing);
+			_guest = null;
 			if (MyOrder == null)
 			{
 				LeaveWithout(TakeFromLine(false), missing, listener);
@@ -174,10 +180,11 @@ namespace WebArtWork.CoffeeShop
 					}
 					var order = MyOrder;
 					var patience = MyGuestPatience;
+					_guest = State.Regulars.Contains(order.Regular) ? order.Regular : null;
 					TakeFromLine(true);
 					MyOrder = null;
 					WantsOrder = false;
-					var sale = Complete(order, Chance.Of(s.Total.Served + 1, 108) < UnpaidByHand, OwnerId);
+					var sale = Complete(order, _guest == null && Chance.Of(s.Total.Served + 1, 108) < UnpaidByHand, OwnerId);
 					result.Failure = FailByHand(order, quality, ref sale);
 					result.Sale = sale;
 					// Good work gets a tip, and people remember a bad coffee longer than a good one.
@@ -189,6 +196,13 @@ namespace WebArtWork.CoffeeShop
 					Rate(0.002 * (quality - 0.5));
 					// Who runs away writes nothing.
 					if (!sale.Unpaid) result.Review = TellAboutPlayer(quality, patience);
+					if (_guest != null)
+					{
+						if (ShiftRole == RoleIds.Barista) _guest.Known = true;
+						Visited(_guest, order, 1 - patience, quality, sale.Refund, OwnerId, null);
+					}
+					else if (!sale.Unpaid && !sale.Refund) MayComeAgain(order, 1 - patience, quality, null);
+					_guest = null;
 					break;
 				case RoleIds.Manager:
 					Rate(quality >= 0.5 ? 0.008 * quality : -0.004);
@@ -210,7 +224,7 @@ namespace WebArtWork.CoffeeShop
 					// Sales that were forgotten get their receipt, and the next bill is paid.
 					Untaxed(-0.5 * quality * s.UntaxedSales);
 					var next = quality >= 0.5 ? NextBill : null;
-					if (next != null && Settle(next)) (result.PaidBill, result.Paid) = (next.Kind, next.Amount);
+					if (next != null && Settle(next, null)) (result.PaidBill, result.Paid) = (next.Kind, next.Amount);
 					break;
 				case RoleIds.Marketing:
 					result.Minutes = Add(ref s.AdMinutes, quality);
@@ -249,6 +263,7 @@ namespace WebArtWork.CoffeeShop
 				MyOrder = null;
 				WantsOrder = false;
 				result.Sale = Complete(order, false, OwnerId);
+				if (State.Regulars.Contains(order.Regular)) Visited(order.Regular, order, 0.2, 0.9, false, null, null);
 				_ratesReady = false;
 			}
 			MarkShown(ShiftRole);
