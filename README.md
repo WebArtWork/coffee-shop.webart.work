@@ -27,11 +27,11 @@ A new player is not alone. The person you hired for the role (or a trainer) show
 | Role | What you do | What it brings |
 | --- | --- | --- |
 | Barista | Take a cup, grind, pull, steam and hand over | The sale and a tip |
-| Cashier | Enter the order, add it up, take the card or give change | The sale and a tip |
+| Cashier | Enter the order, add it up, take the card or give change, count the drawer in the last hour | The sale and a tip, fewer mistakes with cash the next day |
 | Manager | Listen to a guest or a colleague, answer, fix the problem | Rating |
 | Pastry cook | Follow the recipe, mix, bake, fill the display | Fresh desserts, more dessert sales |
 | Purchasing manager | Count the real stock, choose the best offer | A real order of what is missing, cheaper, and less waste for a while |
-| Accountant | Take the papers, sort them, work out the profit | Fewer fines for a while |
+| Accountant | Take the papers, sort them, work out the profit | The next bill is paid, fewer fines for a while |
 | Marketing specialist | Photograph the shop, write and publish a post | More guests for a while |
 | Cleaner | Choose a safe product, mop, wipe a table | A cleaner shop |
 
@@ -45,14 +45,14 @@ Every shop loses some money. Good people, a manager and the right programs make 
 
 | Program | Records |
 | --- | --- |
-| Till system | A guest left without paying, money back for a bad drink, too much change given |
+| Till system | A guest left without paying, money back for a bad drink, too much change given, a drawer that does not match in the evening |
 | Stock control | Desserts stolen, milk spoiled, a delivery that was too small, broken cups, goods out of date, what sold out |
 | Accounting | Money stolen from the till, a fake banknote, a payment the bank took back |
 | Shift planner | Somebody came late |
 | Loyalty cards | A free coffee taken twice |
 | Online orders | An order nobody picked up |
 
-At closing time the programs also record the normal day: sales, ingredients, taxes, wages, deliveries and a count of the stock. The owner can ask for some of the money back, or talk to the person. How often things go wrong and what they cost are game numbers, not statistics.
+At closing time the programs also record the normal day: sales, ingredients, taxes, wages, deliveries, a count of the stock, and when the till was opened and closed. The owner can ask for some of the money back, or talk to the person. How often things go wrong and what they cost are game numbers, not statistics.
 
 **For the next version:** real software connects through `IActivitySink` of [3d-unity-journal](Packages/com.itkamianets.3d-unity-journal/README.md). Every activity has a stable id, a program, an amount and a person, and the outbox repeats what did not arrive. Nothing is sent anywhere yet.
 
@@ -63,6 +63,43 @@ Every drink and dessert has a recipe: an espresso is 18 g of beans and one cup. 
 Goods are ordered by themselves, a little too much. In `Shop`, then `Stock`, you see how many days each one lasts and what is on its way, and you can set your own rule, choose the supplier, or call a courier who comes in an hour for a quarter more. Stock control and a purchasing manager order better, so less is thrown away.
 
 Prices, dates and pack sizes are game numbers close to a wholesale shop, not a price list.
+
+## Receipts and money
+
+Every sale is a receipt with its lines, the payment and the person who served. Four of five guests pay by card ([an owner of coffee shops](https://kosht.media/yak-pratsiuie-kav-iarnia-rozbir-pro-prymishchennia-personal-i-bukhhalteriiu-z-keruiuchym-partnerom-escobar/)). The bank keeps 1.3% ([monobank](https://www.monobank.ua/acquiring), read on 2026-12-28) and sends the rest the next morning. Cash lies in the drawer, which starts with 1,000 hryvnia of change and is counted in the evening. The last receipts, the average receipt, best sellers and sales by hour are in `Reports`, then `Receipts`.
+
+## The team
+
+People work in shifts: baristas and cashiers in the morning or in the evening, the others a working day of eight hours, five days a week. Two people share one place over the week, and where nobody is planned you stand yourself. Above 40 hours a week every hour is paid twice, as the Labour Code of Ukraine says. Wages are paid twice a month.
+
+Everybody has a mood. Days off, fair pay, a manager and a talk make it better; long weeks and guests who leave make it worse. Unhappy people make more mistakes, look tired, and in the end leave with two weeks of notice. People grow with every day at work, and then ask for more money. Sometimes somebody is ill.
+
+The plan is made by itself every Monday, a colleague steps in for the ill, raises are given and who leaves is replaced. In `Team`, then `Week`, you can do all of that yourself.
+
+## Menu, place and machines
+
+- **Menu.** 13 drinks, desserts and sandwiches, each with its own price. Guests choose by taste, the hour, the season, the weather and the price. A combo and cheap hours are in `Shop`, then `Menu`.
+- **Place.** Five places with their own rent, hours, guests and competitors: a housing estate, an office district, a shopping centre, an old town and a kiosk at the station.
+- **Machines.** Used and new machines, with wear, service and breakdowns. A machine that is cleaned every evening lives twice as long.
+- **Outside.** The game begins on 1 March 2027. There are seasons, holidays, festivals, days without water and power cuts, which can be turned off in the menu. A gas burner, a battery or a generator helps.
+- **Regular guests.** Up to 40 people with invented names, a favourite drink and trust. Good service makes them bring friends, bad service sends them to a competitor. `Page`, then `Guests`.
+- **Start, goals and a second shop.** Own savings, a loan or a partner, and an easy, normal or hard start. A plan against the fact, five goals, and a second shop with the same account. `Reports`, then `Goals`.
+
+## Taxes and bills
+
+The owner is a sole trader. All rates are those of Ukraine in 2026, in one file: `Assets/Scripts/Business/Taxes2026.cs`. The law changes every January.
+
+| What | How much |
+| --- | --- |
+| Group 2, up to 7,211,598 hryvnia a year and 10 people | 4,496.44 a month: single tax, military levy, social contribution ([source](https://news.dtkt.ua/simple/individual-single-tax/115165-jedinii-podatok-u-2026-roci-vibir-grupi-umovi-limiti-podatki-ta-zvitnist)) |
+| Group 3, up to 10,091,049 a year | 5% and 1% of all sales, and the social contribution ([source](https://news.dtkt.ua/simple/individual-single-tax/106545-jedinii-podatok-u-2026-roci-vibir-grupi-umovi-limiti-podatki-ta-zvitnist)) |
+| Wages | 22% more for the social contribution |
+| A tax that is late | 20%, and 0.1% a day ([source](https://fakty.com.ua/ua/ukraine/ekonomika/20260721-podatky-dlya-fop-2026-komu-ta-skilky-platyty/amp/)) |
+| A report that is late | 340 hryvnia ([source](https://cv.tax.gov.ua/data/material/000/899/1039649/Buklet_shtraf_FOP.pdf)) |
+
+Rent, electricity, programs and taxes of a month are paid in the next one, by themselves when there is money. So a shop can earn well and still be short of cash. `Reports`, then `Bills` shows the next 30 days and the lowest point. Rent that is not paid for 30 days closes the shop.
+
+A manager, pastry cook, purchasing manager, accountant, marketing specialist or cleaner can work full time, half time, or for a company from outside. The price of electricity, of work from outside and of a sale without a receipt for the tax office are game numbers.
 
 ## How long things take
 
@@ -79,11 +116,11 @@ The green part of a bar is the time a real coffee shop needs. The game runs work
 | Small cheesecakes | 22-26 min ([Eat Healthy 365](https://eathealthy365.com/how-long-to-bake-your-mini-cake/)) | 10 s |
 | Brownies | 25-30 min ([KitchPrep](https://kitchprep.com/?p=98359)) | 12 s |
 
-Grinding (8-11 s), hot water, listening, orders, papers and cleaning are our own estimates. All numbers are in `Assets/Scripts/Play/Timings.cs`.
+Grinding (8-11 s), hot water, counting the drawer (3 min), listening, orders, papers and cleaning are our own estimates. All numbers are in `Assets/Scripts/Play/Timings.cs`.
 
 ## What comes next
 
-The plan is in [roadmap.md](roadmap.md): stock, receipts, staff, taxes, menu, location, equipment, events, regular guests and goals, and then real software.
+The plan is in [roadmap.md](roadmap.md). After its ten phases comes real software.
 
 ## Open the project
 

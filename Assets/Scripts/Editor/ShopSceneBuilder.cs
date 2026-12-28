@@ -34,6 +34,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 
 			var world = new GameObject("World").transform;
 			BuildStreet(world);
+			var places = Places(world);
 			var layouts = new List<ShopLayout>();
 			foreach (var look in InteriorLook.All) layouts.Add(BuildShop(world, look));
 			var person = BuildPerson();
@@ -44,6 +45,9 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			var root = new GameObject("Game");
 			var game = root.AddComponent<CoffeeShopGame>();
 			game.Layouts = layouts.ToArray();
+			game.Places = places;
+			game.Weather = BuildWeather(world);
+			game.Terrace = BuildTerrace(world);
 			var basis = ShapeKit.Paint(Palette.Cream);
 
 			game.Crowd = new GameObject("Crowd").AddComponent<CrowdView>();
@@ -152,8 +156,12 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			for (var i = 0; i < 6; i++) ShapeKit.Ball(planter, "Bush", new Vector3(-length / 2f + (i + 0.5f) * length / 6f, 0.5f, 0f), new Vector3(0.5f, 0.42f + i % 2 * 0.12f, 0.42f), i % 2 == 0 ? Palette.Leaf : Palette.LeafDark);
 		}
 
-		static void Sign(Transform parent, string text, Vector3 position, float size, Color colour) =>
-			GrayboxBuilder.Text(parent, "Sign", text, position, Quaternion.identity, size, colour, ShapeKit.Folder + "/Materials").gameObject.AddComponent<SignText>().English = text;
+		static SignText Sign(Transform parent, string text, Vector3 position, float size, Color colour)
+		{
+			var sign = GrayboxBuilder.Text(parent, "Sign", text, position, Quaternion.identity, size, colour, ShapeKit.Folder + "/Materials").gameObject.AddComponent<SignText>();
+			sign.English = text;
+			return sign;
+		}
 
 		// ---- The shop ----
 
@@ -173,8 +181,9 @@ namespace WebArtWork.CoffeeShop.EditorTools
 				return layout;
 			}
 
-			Counter(shop, look);
-			layout.Seats = Tables(shop, look);
+			Counter(shop, look, layout);
+			layout.Tables = ShapeKit.Group(shop, "Tables").gameObject;
+			layout.Seats = Tables(layout.Tables.transform, look);
 			layout.Lamps = Lamps(shop, look);
 			layout.Desks = Desks(shop, look);
 			Decorate(shop, look);
@@ -243,7 +252,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			Sign(shop, "COMING SOON", new Vector3(1.5f, 2f, D - 0.02f), 0.09f, Palette.Muted);
 		}
 
-		static void Counter(Transform shop, InteriorLook look)
+		static void Counter(Transform shop, InteriorLook look, ShopLayout layout)
 		{
 			var counter = ShapeKit.Group(shop, "Counter", default, 0f, "furniture/counter");
 			const float left = -1.7f;
@@ -255,7 +264,17 @@ namespace WebArtWork.CoffeeShop.EditorTools
 
 			Till(counter, new Vector3(0.2f, 1.065f, z), look);
 			Till(counter, new Vector3(-0.95f, 1.065f, z), look);
-			Machine(counter, new Vector3(2.2f, 1.065f, z + 0.02f));
+			var at = new Vector3(2.2f, 1.065f, z + 0.02f);
+			// Used, one group, two groups, three groups.
+			layout.Machines = new[]
+			{
+				Machine(counter, at, 0.8f, 1, Palette.Muted, Palette.Steel),
+				Machine(counter, at, 0.95f, 1, Palette.Terracotta, Palette.Steel),
+				Machine(counter, at, 1.15f, 2, Palette.Brand, Palette.Cream),
+				Machine(counter, at, 1.34f, 3, Palette.Cream, Palette.Amber),
+			};
+			for (var i = 1; i < layout.Machines.Length; i++) layout.Machines[i].SetActive(false);
+			layout.Broken = BrokenSign(counter, at);
 			Grinder(counter, new Vector3(3.05f, 1.065f, z));
 			CupStack(counter, new Vector3(3.55f, 1.065f, z));
 			Display(counter, new Vector3(5.15f, 1.065f, z), look);
@@ -277,7 +296,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			ShapeKit.Soft(counter, "MenuBoard", new Vector3(1f, 2.05f, D - 0.06f), new Vector3(3f, 1.4f, 0.1f), Palette.Ink, 0.03f);
 			var menu = "";
 			for (var i = 0; i < 5; i++) menu += (i > 0 ? "\n" : "") + Catalog.Drinks[i].Name + "   " + Catalog.Drinks[i].Price;
-			Sign(counter, menu, new Vector3(1f, 1.95f, D - 0.12f), 0.032f, Palette.Cream);
+			Sign(counter, menu, new Vector3(1f, 1.95f, D - 0.12f), 0.032f, Palette.Cream).gameObject.AddComponent<MenuBoard>();
 			Sign(counter, "MENU", new Vector3(1f, 2.6f, D - 0.12f), 0.032f, Palette.Amber);
 		}
 
@@ -291,14 +310,29 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			ShapeKit.Soft(till, "CardReader", new Vector3(-0.34f, 0.05f, -0.12f), new Vector3(0.12f, 0.08f, 0.2f), Palette.Muted, 0.02f);
 		}
 
-		static void Machine(Transform parent, Vector3 position)
+		static GameObject Machine(Transform parent, Vector3 position, float width, int groups, Color body, Color badge)
 		{
-			var machine = ShapeKit.Group(parent, "EspressoMachine", position, 0f, "equipment/espresso-machine");
-			ShapeKit.Soft(machine, "Body", new Vector3(0f, 0.34f, 0f), new Vector3(1.05f, 0.5f, 0.5f), Palette.Terracotta, 0.08f, 0.5f);
-			ShapeKit.Soft(machine, "Top", new Vector3(0f, 0.62f, 0f), new Vector3(1.0f, 0.08f, 0.48f), Palette.Steel, 0.03f, 0.6f);
-			ShapeKit.Soft(machine, "Tray", new Vector3(0f, 0.05f, 0.05f), new Vector3(1.0f, 0.1f, 0.6f), Palette.Steel, 0.03f, 0.6f);
-			for (var i = 0; i < 4; i++) ShapeKit.Round(machine, "Cup", new Vector3(-0.33f + i * 0.22f, 0.72f, 0f), 0.13f, 0.11f, Palette.Cream);
-			ShapeKit.Ball(machine, "Badge", new Vector3(0f, 0.36f, -0.25f), new Vector3(0.2f, 0.2f, 0.04f), Palette.Amber);
+			var machine = ShapeKit.Group(parent, "EspressoMachine", position, 0f, "equipment/espresso-machine-" + groups);
+			ShapeKit.Soft(machine, "Body", new Vector3(0f, 0.34f, 0f), new Vector3(width, 0.5f, 0.5f), body, 0.08f, 0.5f);
+			ShapeKit.Soft(machine, "Top", new Vector3(0f, 0.62f, 0f), new Vector3(width - 0.05f, 0.08f, 0.48f), Palette.Steel, 0.03f, 0.6f);
+			ShapeKit.Soft(machine, "Tray", new Vector3(0f, 0.05f, 0.05f), new Vector3(width - 0.05f, 0.1f, 0.6f), Palette.Steel, 0.03f, 0.6f);
+			var cups = groups + 2;
+			for (var i = 0; i < cups; i++) ShapeKit.Round(machine, "Cup", new Vector3(((i + 0.5f) / cups - 0.5f) * (width - 0.15f), 0.72f, 0f), 0.13f, 0.11f, Palette.Cream);
+			for (var i = 0; i < groups; i++) ShapeKit.Round(machine, "Group", new Vector3(((i + 0.5f) / groups - 0.5f) * (width - 0.2f), 0.2f, 0.28f), 0.14f, 0.08f, Palette.Ink, 0.6f);
+			ShapeKit.Ball(machine, "Badge", new Vector3(0f, 0.36f, -0.25f), new Vector3(0.2f, 0.2f, 0.04f), badge);
+			return machine.gameObject;
+		}
+
+		static GameObject BrokenSign(Transform parent, Vector3 position)
+		{
+			var broken = ShapeKit.Group(parent, "Broken", position + new Vector3(0f, 0.8f, 0f), 0f, "props/broken-sign");
+			ShapeKit.Soft(broken, "Plate", new Vector3(0f, -0.42f, -0.3f), new Vector3(0.7f, 0.26f, 0.03f), Palette.Danger, 0.02f);
+			Sign(broken, "BROKEN", new Vector3(0f, -0.42f, -0.325f), 0.019f, Palette.Cream);
+			var puffs = new Transform[4];
+			for (var i = 0; i < puffs.Length; i++) puffs[i] = ShapeKit.Ball(broken, "Puff", new Vector3(0f, i * 0.2f, 0f), Vector3.one * 0.2f, Palette.Steel).transform;
+			broken.gameObject.AddComponent<Smoke>().Puffs = puffs;
+			broken.gameObject.SetActive(false);
+			return broken.gameObject;
 		}
 
 		static void Grinder(Transform parent, Vector3 position)

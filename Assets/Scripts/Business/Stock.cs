@@ -32,6 +32,7 @@ namespace WebArtWork.CoffeeShop
 		static readonly int Milk = Catalog.GoodsAt(GoodsIds.Milk);
 		static readonly int PlantMilk = Catalog.GoodsAt(GoodsIds.PlantMilk);
 		static readonly int ReadyDesserts = Catalog.GoodsAt(GoodsIds.Desserts);
+		static readonly int Sandwiches = Catalog.GoodsAt(GoodsIds.Sandwiches);
 
 		readonly Shelf[] _shelves = new Shelf[Catalog.Ingredients.Count];
 		readonly double[] _perGuest = new double[Catalog.Ingredients.Count];
@@ -51,7 +52,7 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>What the business has: money and goods.</summary>
-		public double Worth => State.Cash + StockValue;
+		public double Worth => State.Cash + State.Drawer.Money + State.CardMoney + StockValue - Owed;
 
 		/// <summary>In the smallest unit.</summary>
 		public long Left(string id) => _shelves[Catalog.GoodsAt(id)].Left();
@@ -144,7 +145,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>One pack, or what the guests of a day use, by courier within the hour.</summary>
 		public long ExpressAmount(string id) => Packs.For(Math.Max(1, (long)UsedPerDay(id)), Catalog.Ingredients[Catalog.GoodsAt(id)].Pack);
 
-		public double ExpressPrice(string id) => ExpressAmount(id) * Catalog.Ingredients[Catalog.GoodsAt(id)].UnitPrice * Catalog.Supplier(SupplierIds.Express).Price;
+		public double ExpressPrice(string id) => ExpressAmount(id) * GoodsPrice(Catalog.GoodsAt(id)) * Catalog.Supplier(SupplierIds.Express).Price;
 
 		public string WhyNotOrderNow(string id)
 		{
@@ -160,7 +161,7 @@ namespace WebArtWork.CoffeeShop
 			if (problem != null) return problem;
 			var express = Catalog.Supplier(SupplierIds.Express);
 			var goods = Catalog.Ingredients[Catalog.GoodsAt(id)];
-			Send(express, new List<DeliveryLine> { new DeliveryLine { Id = id, Amount = ExpressAmount(id), Price = goods.UnitPrice * express.Price } });
+			Send(express, new List<DeliveryLine> { new DeliveryLine { Id = id, Amount = ExpressAmount(id), Price = GoodsPrice(Catalog.GoodsAt(id)) * express.Price } });
 			return null;
 		}
 
@@ -193,6 +194,7 @@ namespace WebArtWork.CoffeeShop
 			long amount = 0;
 			foreach (var part in MyOrder.Drink.Recipe)
 				if (GoodsOf(part, MyOrder.PlantMilk) == goods) amount += part.Amount;
+			if (MyOrder.Sandwich && goods == Sandwiches) amount++;
 			if (!MyOrder.Dessert || State.FreshDesserts > 0) return amount;
 			if (goods == ReadyDesserts) amount++;
 			else if (_cook)
@@ -209,7 +211,7 @@ namespace WebArtWork.CoffeeShop
 			foreach (var part in recipe)
 			{
 				var goods = GoodsOf(part, plantMilk);
-				if (!_shelves[goods].Has(part.Amount + Reserved(goods))) return goods;
+				if (!_shelves[goods].Has(MyOrder == null ? part.Amount : part.Amount + Reserved(goods))) return goods;
 			}
 			return -1;
 		}
@@ -221,17 +223,17 @@ namespace WebArtWork.CoffeeShop
 			return _cook ? Lacks(Catalog.DessertRecipe, false) : ReadyDesserts;
 		}
 
-		/// <summary>Something that can be made now; null when there is nothing.</summary>
-		Drink Another(long number, bool noMilk)
+		/// <summary>Something on the menu that can be made now; -1 when there is nothing.</summary>
+		int Another(long number, bool noMilk)
 		{
-			var count = Catalog.Drinks.Count;
+			var count = AllDrinks.Length;
 			var first = (int)(Chance.Of(number, 203) * count);
 			for (var i = 0; i < count; i++)
 			{
-				var drink = Catalog.Drinks[(first + i) % count];
-				if (!(noMilk && NeedsMilk(drink)) && Lacks(drink.Recipe, false) < 0) return drink;
+				var at = (first + i) % count;
+				if (_menu[at].On && CanMake(AllDrinks[at]) && !(noMilk && NeedsMilk(AllDrinks[at])) && Lacks(AllDrinks[at].Recipe, false) < 0) return at;
 			}
-			return null;
+			return -1;
 		}
 
 		double Use(Part[] recipe, bool plantMilk)
@@ -267,7 +269,7 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>Desserts that a guest can see. The pastry cook fills the display as long as there is something to bake from.</summary>
-		public int DessertsOnDisplay => State.FreshDesserts + (int)_shelves[ReadyDesserts].Left() + (Count(RoleIds.PastryCook) > 0 ? CanBake : 0);
+		public int DessertsOnDisplay => State.FreshDesserts + (int)_shelves[ReadyDesserts].Left() + (Best(RoleIds.PastryCook) > 0 ? CanBake : 0);
 
 		void Bake(int desserts)
 		{
@@ -295,6 +297,7 @@ namespace WebArtWork.CoffeeShop
 				OneOf(RoleIds.Purchasing, waiter.Number, out var id, out var name);
 				review = Write(2, goods == Milk || goods == PlantMilk ? ReasonIds.NoMilk : ReasonIds.SoldOut, id, name, RoleIds.Purchasing, listener);
 			}
+			Disappointed(waiter.Number, 0.12, listener);
 			listener?.CustomerLeft(false, review);
 		}
 
@@ -303,11 +306,14 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>What one guest uses on average.</summary>
 		void WorkOutNeeds()
 		{
+			_guestsWanted = Demand(false);
+			_guestsServed = ServedPerHour * OpenHours * 0.95;
 			Array.Clear(_perGuest, 0, _perGuest.Length);
-			foreach (var drink in Catalog.Drinks)
-				foreach (var part in drink.Recipe)
+			if (!MenuIsReady) WorkOutMenu();
+			for (var i = 0; i < AllDrinks.Length; i++)
+				foreach (var part in AllDrinks[i].Recipe)
 				{
-					var amount = part.Amount / (double)Catalog.Drinks.Count;
+					var amount = part.Amount * _drinkShares[i];
 					if (part.Goods == Milk)
 					{
 						_perGuest[Milk] += amount * (1 - PlantMilkShare);
@@ -316,13 +322,20 @@ namespace WebArtWork.CoffeeShop
 					else _perGuest[part.Goods] += amount;
 				}
 			// About two of three guests sit down, and those take a dessert more often.
-			var desserts = 0.24 * (1 + 0.8 * Skill(RoleIds.PastryCook, false));
-			if (Count(RoleIds.PastryCook) == 0) _perGuest[ReadyDesserts] += desserts;
+			var desserts = DessertShare * (1 + 0.8 * Best(RoleIds.PastryCook)) * _dessertTaste;
+			// Also before the first ones have come.
+			_perGuest[Sandwiches] += SandwichShare * SnackTaste(SandwichOnMenu, Catalog.SandwichPrice);
+			if (Best(RoleIds.PastryCook) == 0) _perGuest[ReadyDesserts] += desserts;
 			else foreach (var part in Catalog.DessertRecipe) _perGuest[part.Goods] += part.Amount * desserts;
 		}
 
-		/// <summary>Guests expected on a day: who wants to come, but not more than the team can serve.</summary>
-		double GuestsOn(long day) => Math.Min(Demand(false) * ((day - 1) % 7 >= 5 ? 1.2 : 1.0), ServedPerHour * OpenHours * 0.95);
+		/// <summary>Guests who want to come on a working day and at the weekend, and the most the team can serve. Orders ask for them many times.</summary>
+		double _guestsWanted, _guestsServed;
+
+		double GuestsWanted(long day) => day < State.ReadyDay ? 0 : _guestsWanted * StreetOn(_location, day);
+
+		/// <summary>Guests expected on a day, after <see cref="WorkOutNeeds"/>: who wants to come, but not more than the team can serve.</summary>
+		double GuestsOn(long day) => Math.Min(GuestsWanted(day), _guestsServed);
 
 		double Need(int goods, long from, double days)
 		{
@@ -335,7 +348,7 @@ namespace WebArtWork.CoffeeShop
 		(double Level, double Days) GoodRule(Ingredient goods, bool exact, bool tight)
 		{
 			if (!goods.Fresh) return tight ? (2, 3) : (2, 5);
-			var guess = exact || tight ? 0 : (Skill(RoleIds.Purchasing, false) > 0 ? 0.93 : 1) * (HasSoftware(SoftwareIds.Stock) ? 0.35 : 1);
+			var guess = exact || tight ? 0 : (Planned(RoleIds.Purchasing) > 0 ? 0.93 : 1) * (HasSoftware(SoftwareIds.Stock) ? 0.35 : 1);
 			var days = SafeDays + Math.Max(0, goods.Days * Guess - SafeDays) * guess;
 			return (days, days);
 		}
@@ -345,7 +358,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			WorkOutNeeds();
 			var lines = new List<DeliveryLine>();
-			var tight = State.Cash < TightCash;
+			var tight = FreeCash < TightCash;
 			// Days before the goods come have to be covered too.
 			var from = Day + (IsNight ? 1 : 0);
 			var wait = Math.Max(0, Day + supplier.Days - from);
@@ -363,7 +376,7 @@ namespace WebArtWork.CoffeeShop
 				if (i == ReadyDesserts) have += State.FreshDesserts;
 				if (have >= Math.Max(least * 0.7, Need(i, from, level + wait))) continue;
 				var amount = Packs.For((long)Math.Ceiling(Math.Max(least, Need(i, from, days + wait))) - have, goods.Pack);
-				if (amount > 0) lines.Add(new DeliveryLine { Id = goods.Id, Amount = amount, Price = goods.UnitPrice * price });
+				if (amount > 0) lines.Add(new DeliveryLine { Id = goods.Id, Amount = amount, Price = GoodsPrice(i) * price });
 			}
 			return lines;
 		}
@@ -371,7 +384,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>At closing time, for the next days.</summary>
 		void OrderGoods()
 		{
-			var skill = Math.Min(1, Skill(RoleIds.Purchasing, false));
+			var skill = Math.Min(1, Planned(RoleIds.Purchasing));
 			var supplier = Catalog.Supplier(skill > 0 ? SupplierIds.Maker : State.SupplierId) ?? Catalog.Supplier(SupplierIds.Wholesale);
 			var deal = 1 - ManagerDeal * skill;
 			var lines = Missing(supplier, supplier.Price * deal, false);
@@ -419,7 +432,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The first goods come at once: when the shop opens, or in the first minute of a save without a stock. So do new ones when an empty shop opens again.</summary>
 		void FirstStock()
 		{
-			if (State.LastDeliveryId > 0 && (State.Deliveries.Count > 0 || Another(0, false) != null)) return;
+			if (State.LastDeliveryId > 0 && (State.Deliveries.Count > 0 || Another(0, false) >= 0)) return;
 			var supplier = Catalog.Supplier(SupplierIds.Wholesale);
 			Receive(new Delivery { Id = ++State.LastDeliveryId, SupplierId = supplier.Id, At = State.Tick, Lines = Missing(supplier, supplier.Price, true) }, null);
 		}

@@ -34,6 +34,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			}
 			public void Delivered(ITKamianets.Engine.Stock.Delivery delivery) { }
 			public void DayEnded(Ledger day) { }
+			public void Happened(Activity activity) { }
 			public void ShopClosed(string reason) { }
 		}
 
@@ -44,7 +45,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.UseInterior(InteriorIds.Cozy);
 			if (allSoftware) foreach (var software in Catalog.SoftwareList) business.BuySoftware(software.Id);
 			business.OpenShop();
-			foreach (var role in team) Assert.IsNull(business.Hire(business.Candidates(role)[0]));
+			foreach (var role in team) Crew.Hire(business, role);
 			return business;
 		}
 
@@ -147,11 +148,11 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = NewShop(true, RoleIds.Barista);
 			business.Advance(Business.DayTicks);
-			var normal = business.State.Journal.Latest.Where(a => !a.Negative).ToList();
-			CollectionAssert.AreEqual(new[] { ActivityIds.Delivery, ActivityIds.DaySales, ActivityIds.DaySupplies, ActivityIds.DayTaxes, ActivityIds.DayWages }, normal.Select(a => a.Kind));
+			var normal = business.State.Journal.Latest.Where(a => !a.Negative && a.App != SoftwareIds.Loyalty).ToList();
+			CollectionAssert.AreEqual(new[] { ActivityIds.Delivery, ActivityIds.ShiftOpened, ActivityIds.DaySales, ActivityIds.DaySupplies, ActivityIds.DayTaxes, ActivityIds.DayWages, ActivityIds.ShiftClosed, ActivityIds.ShiftWorked }, normal.Select(a => a.Kind));
 			var day = business.State.Days[0];
-			Assert.AreEqual(day.Served, normal[1].Count);
-			Assert.AreEqual(day.Sales, normal[1].Money, 1);
+			Assert.AreEqual(day.Served, normal[2].Count);
+			Assert.AreEqual(day.Sales, normal[2].Money, 1);
 			foreach (var activity in normal) Assert.IsTrue(JournalTexts.Knows(activity.Kind));
 		}
 

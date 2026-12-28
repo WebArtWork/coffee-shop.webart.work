@@ -9,15 +9,15 @@ Written 2026-12-28 from a review of version 0.1.0 on `master`. Status: see the t
 | # | Phase | Needs | Size | Status |
 | --- | --- | --- | --- | --- |
 | 1 | [Stock and suppliers](#1-stock-and-suppliers) | | Large | [x] 2026-12-28 |
-| 2 | [Receipts, payments and the till](#2-receipts-payments-and-the-till) | 1 | Large | [ ] |
-| 3 | [Staff as people](#3-staff-as-people) | | Large | [ ] |
-| 4 | [Taxes, contracts and bills](#4-taxes-contracts-and-bills) | 2, 3 | Medium | [ ] |
-| 5 | [Menu and prices](#5-menu-and-prices) | 1, 2 | Medium | [ ] |
-| 6 | [Location and competitors](#6-location-and-competitors) | 4, 5 | Large | [ ] |
-| 7 | [Equipment](#7-equipment) | 4 | Medium | [ ] |
-| 8 | [Outside events](#8-outside-events) | 1, 7 | Medium | [ ] |
-| 9 | [Regular guests](#9-regular-guests) | 2, 5 | Medium | [ ] |
-| 10 | [Goals, loans and a second shop](#10-goals-loans-and-a-second-shop) | 4, 6 | Large | [ ] |
+| 2 | [Receipts, payments and the till](#2-receipts-payments-and-the-till) | 1 | Large | [x] 2026-12-28 |
+| 3 | [Staff as people](#3-staff-as-people) | | Large | [x] 2026-12-28 |
+| 4 | [Taxes, contracts and bills](#4-taxes-contracts-and-bills) | 2, 3 | Medium | [x] 2026-12-28 |
+| 5 | [Menu and prices](#5-menu-and-prices) | 1, 2 | Medium | [x] 2026-12-28 |
+| 6 | [Location and competitors](#6-location-and-competitors) | 4, 5 | Large | [x] 2026-12-28 |
+| 7 | [Equipment](#7-equipment) | 4 | Medium | [x] 2026-12-28 |
+| 8 | [Outside events](#8-outside-events) | 1, 7 | Medium | [x] 2026-12-28 |
+| 9 | [Regular guests](#9-regular-guests) | 2, 5 | Medium | [x] 2026-12-28 |
+| 10 | [Goals, loans and a second shop](#10-goals-loans-and-a-second-shop) | 4, 6 | Large | [x] 2026-12-28 |
 | Later | [Real software](#after-the-ten-phases-real-software) | 1, 2 | | [ ] |
 
 ## What the game does now
@@ -147,6 +147,16 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 
 **Tests:** the sum of receipts is the sales of the day; drawer plus card money equals sales; every refund points at a receipt; money of the last day arrives after a load.
 
+**Done 2026-12-28. What is different from the plan:**
+- Receipts and the drawer are a package of their own, `3d-unity-till`. The book keeps up to 200 receipts; best sellers and sales by hour stay for 7 days.
+- A tip is on the receipt but not a part of its total, so the sales of a day are totals and tips.
+- A guest who runs away leaves a receipt with no payment. The loss is booked, no cash moves.
+- `cash-difference` is the sum of what `short-change`, `fake-money` and `till-theft` took. It is not a failure of its own, so nothing is counted twice.
+- `Receipt.Untaxed` exists and is always false: the till system sends every receipt. Phase 8 (no power) sets it, and phase 4 makes the fine.
+- Discounts have a field on the receipt; phase 5 uses it.
+- The wage of a cashier went from 900 to 850 and theft from the drawer is smaller, because the card fee made the first two hires not worth it.
+- A save may have 100,000 characters now. It is about 89,000 after 400 days, 28,000 of them receipts.
+
 ## 3. Staff as people
 
 **Why.** Wages are one of the two biggest costs, and people are the hardest part of a small business. Now everybody works 84 hours a week forever.
@@ -175,6 +185,18 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 **Recorded by the shift planner:** `shift-worked`, `overtime` (negative), `sick`, `resigned` (negative), `wages-paid`.
 
 **Tests:** nobody is planned twice or while sick; wages paid equal shifts worked; a well treated team stays 120 days; a badly treated one does not; old saves put everybody into a plan automatically.
+
+**Done 2026-12-28. What is different from the plan:**
+- A day has two halves of six hours. The front (barista, cashier) is planned in halves, the other roles in whole days of eight hours. There is no separate `Plan` in the state: each `Employee` has `Shifts` (every week) and `Week` (this week, with who steps in). Overtime follows from the plan, so `OvertimeHours` is not saved.
+- `DayWage` stays the wage of a full open day. Overtime is paid double.
+- The shift planner saves the overtime of a normal week, and people are late less often.
+- One person at the front takes the weekend and three mornings. The owner stands there the rest of the week.
+- The first person for an empty place starts today, so the first steps of a new player do not wait. Everybody else needs one to five days.
+- "Find a replacement" and raises are one setting, on from the start.
+- Cakes last over the days off of the pastry cook, and posts are prepared before. Only an illness stops them.
+- The manager's shift board asks for tomorrow's guests from the real rules.
+- The wage of a barista went from 1,100 to 1,050, the daily fee of stock control from 70 to 45, and stock control now makes theft of desserts rarer: these three did not earn their price any more.
+- Books: wages that are earned and not paid are a debt, so `Worth` is less by `WagesOwed`.
 
 ## 4. Taxes, contracts and bills
 
@@ -207,6 +229,18 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 
 **Trap:** law and rates change every January. These are the rates of 2026. The draft for 2027 has a military levy of 954.60 and a social contribution of at least 2,100.12 [4], so read the final numbers before you build. Keep them in one place in `Catalog` with the year in the name.
 
+**Done 2026-12-28. What is different from the plan:**
+- The rates are in `Taxes2026.cs`, not in `Catalog`. A month has 30 days and a year 12 months. The tax of a month is paid until day 20 of the next one, also in group 3, where the law has quarters.
+- At 90% of the limit the shop moves to group 3 by itself, at once. Sales above the limit cost 15%. The way back is open only when a year begins. An old save with more than 10 people starts in group 3.
+- Group 2 refuses the eleventh person. Somebody from outside does not count.
+- Half time does 60% of the work for half of the wage. Work from outside comes every day and does 60%.
+- Fines come from sales without a receipt for the tax office (4% of sales when nobody looks after the papers) and from late reports. They count as a cost on the day of the sale. How often it happens and that it costs the whole sale once more are game numbers: no source was found for a fine of this size.
+- Electricity costs 180 a day. This is a game number too.
+- Wages went down with the new social tax: barista 1,050 to 950, cashier 850 to 770. Accountant, marketing specialist and purchasing manager are one person each.
+- The accountant's own work pays the next bill and gives half of the forgotten sales a receipt. The papers to sort are still examples.
+- Rent, wages and programs are counted at the start of each hour, not each minute: a year away has to stay quick.
+- A small team keeps 16% of 12,200 a day after half a year.
+
 ## 5. Menu and prices
 
 **Why.** Guests choose at random, so tea sells as often as latte, and there are only three prices. One owner says that coffee alone does not make a shop competitive: it needs desserts and snacks [1].
@@ -223,6 +257,16 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 **By hand:** new drinks for the barista follow the steps of `Jobs`, with real times. New skills in `Learning`.
 
 **Tests:** no price is best at both ends; every item is worth having for some shop; an item without stock is not offered; the shares of sales follow the popularity.
+
+**Done 2026-12-28. What is different from the plan:**
+- Seven things are new and off at the start: filter coffee, cocoa, matcha latte, iced latte, lemonade, a seasonal latte and a sandwich. A new thing is offered when its goods have come. What is sold out later is still asked for, and those guests are disappointed as in phase 1.
+- An order is one drink and at most one dessert or sandwich. Two drinks in one order are not built.
+- Popularity over the day has three parts: morning, noon and evening. The seasonal latte is popular in the first half of every 90 days until phase 8 brings a calendar.
+- `PriceLevel` stays in the save as the last choice for all prices, and old saves turn it into prices.
+- Combo is 10% less for the dessert or sandwich. Happy hours are 14 to 16, 20% less. Both are switches.
+- More than 10 things slow the barista by 3.5% each, and up to 11 things bring more guests. The best menu has 10 to 12 things.
+- A barista learns only the drinks that are on the menu.
+- How much people like each drink is a game number.
 
 ## 6. Location and competitors
 
@@ -241,6 +285,16 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 **In the shop:** the street, the light and the houses behind it differ by place. Use `ShopSceneBuilder`, not a new scene.
 
 **Tests:** each location is the best for some strategy; none is a trap that a new player cannot leave; old saves earn the same as before within 5%.
+
+**Done 2026-12-28. What is different from the plan:**
+- Five places in `Business/Locations.cs`. All numbers in it are game numbers; only the character of each place has a source.
+- The tab `Place` is in `Interior`, because the bar at the bottom is full.
+- The kind of a guest is drawn for the queue and again for the order, so a guest with little patience is not always the one who takes the coffee away.
+- A shop that moves stays open in the rules, so its costs go on, but nobody comes until the doors open. Half of the difference of the rating from 3 is lost. Regular guests come with phase 9.
+- Months go from March, the first month of the game. Phase 8 gives them dates.
+- The owner alone earns money in every place, also without moving. In the shopping centre it is very little.
+- Competitors change once a month and one of them can close or open. Over ten years they stay about as strong as at the beginning.
+- The electric power of a place is known and used in phase 8.
 
 ## 7. Equipment
 
@@ -263,6 +317,17 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 
 **Tests:** equipment pays off in a fitting shop; no breakdown can kill a shop with one machine and little money; old saves get a used machine for free.
 
+**Done 2026-12-28. What is different from the plan:**
+- Every new shop also starts with used equipment for free. Phase 10 changes this for a harder start.
+- There is one machine, not two. Machines with two or three groups make more drinks an hour, and that only helps when more people work there.
+- Prices of coffee machines follow a Ukrainian shop. Life, service, repairs, speed and power are game numbers.
+- Service and repairs come as a bill in the next month, so a breakdown never needs cash today.
+- A machine can be rented for a price a day; it is not tied to the price of the beans.
+- Each place has a limit of electric power, and big machines do not fit into a small one.
+- The old one is sold for up to 30% of its price when a new one comes.
+- `broke-down` is negative but not a failure of `Failure.All`: machines wear out.
+- A better machine pays itself back in about nine months in a busy shop, and only after years for the owner alone.
+
 ## 8. Outside events
 
 **Why.** Weather, seasons and power cuts decide a real month in Ukraine. One Kyiv restaurant pays about 15,000 hryvnia for ten hours of a big 85 kW generator [7]. Another uses about 8 litres of diesel an hour, and a small shop needs less.
@@ -282,6 +347,18 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 **In the shop:** rain, snow, a dark room with lamps, the sound of a generator.
 
 **Tests:** a year has all seasons; a shop without a battery survives a bad month; the owner alone too; the same day gives the same weather after a load.
+
+**Done 2026-12-28. What is different from the plan:**
+- The game begins on Monday, 1 March 2027. Months have 30 days and the year 12 months, as in the bills, so holidays have fixed dates in this calendar.
+- Each shop has a `Seed`: two shops do not share the same weather. Nothing about the days is saved.
+- Without a backup the doors close for the hours without power, and the queue goes home. That is the automatic answer, and a small shop survives every winter with it.
+- The backup is an eighth kind of equipment: gas burner and candles (tea and filter coffee, only cash), battery (a small machine for three hours), small generator (all machines up to 5 kW, 130 hryvnia an hour for fuel).
+- The shopping centre has its own generators and no cuts. A bad day of rain brings people there.
+- The terrace is paid once for each place. It opens by itself on warm dry days from April to September.
+- One of rain, wind and heat was enough: there is no storm.
+- `power-cut`, `no-water` and `blogger` are recorded by the till, `inspection` by the accounting, `beans-jump` by stock control.
+- A shop now closes for debt only after a bad week, not after one bad day.
+- Temperatures are close to a normal year in the middle of Ukraine. The chances of rain, power cuts and visits are game numbers.
 
 ## 9. Regular guests
 
@@ -304,6 +381,17 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 
 **Tests:** good service grows regulars, bad service loses them; the list has a cap; no real person's name or data anywhere.
 
+**Done 2026-12-28. What is different from the plan:**
+- 48 invented first names, all different from those of the team. No surnames.
+- A regular visit is mostly instead of a stranger, so the shop does not get twice as many guests. The rating itself counts a little less.
+- Trust comes slowly and goes quickly. It moves towards how the visits feel: waiting, coffee and a clean room. The same barista helps a little.
+- Somebody with little trust comes seldom, and is gone after two weeks without a visit. A price that jumps by 40% hurts most.
+- The program for loyalty cards invites by itself after ten days without a visit. In `Page`, then `Guests`, the player can do it after a week.
+- The tenth coffee is really free now, and `points-used` says who got it.
+- After a move only friends of the shop come along.
+- "The usual?" is asked from the second time on that the player makes a drink for a regular.
+- A save leaves out empty fields of activities and reviews, to stay under 100,000 characters.
+
 ## 10. Goals, loans and a second shop
 
 **Why.** Now there is no aim after the first weeks. A real owner has a plan, a debt and a date by which it must work.
@@ -317,6 +405,20 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 - An easy, a normal and a hard start. "Hard" is close to the real numbers.
 
 **Tests:** the loan is paid exactly once a month; every start can be won and none is won by waiting; both shops give the same numbers away and watched.
+
+**Done 2026-12-28. What is different from the plan:**
+
+- `Business/Finance.cs` has the start, the plan, the loan, the partner and the goals. `Business/Company.cs` has the two shops. The screens are the start message and `Reports`, then `Goals`.
+- **Start:** three sources of money and three levels. The easy start with savings is exactly the one of before. Normal costs 60 000 and hard 200 000 on the day of the opening. Hard is close to the lower end of real numbers, not to the average.
+- **Loan:** 7% a year when the bank trusts you, 13% otherwise, after the state program of affordable loans 5-7-9% (https://minfin.com.ua/ua/credits/business/5-7-9/, read on 2026-12-28). 24 equal payments, a bill once a month. A late payment costs 2% and trust. The limit follows the sales of the last month.
+- **Partner:** gets 30% of the profit of each month, and leaves for 1.5 times the money. Game numbers without a source.
+- **Goals** belong to the first shop. A test plays all nine starts: a sensible owner wins after 7 to 15 months, and nobody wins by waiting.
+- **Two shops:** each runs with its own copy of the account, and once a day of the company the copies become one. So the shops never wait for each other, and any way to cut the time gives the same. Without a manager, a shop where the owner is not works slower.
+- The second shop costs 120 000 and the price of the place. It needs a month with a profit, a manager in the first shop, and money that is not promised to anybody. Both shops use tax group 3.
+- A year of two shops with full teams takes about 9 seconds in .NET. Time away longer than 30 days uses two threads.
+- The save has payload version 2. A save of version 1 becomes a company with one shop. The limit of 100 000 characters is for each shop.
+- **A mistake of phase 3 is fixed here:** when there was not enough cash for all wages, nothing was paid, and the debt grew without an end while the shop went on. Now people get what is there.
+- Not done: the other shop has no picture on the screen, only its numbers, and people cannot move from one shop to the other.
 
 ---
 

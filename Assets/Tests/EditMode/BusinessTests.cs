@@ -19,9 +19,11 @@ namespace WebArtWork.CoffeeShop.Tests
 
 		static void HireFullTeam(Business business)
 		{
+			// More than ten people are not allowed in tax group 2.
+			business.ChooseTaxGroup(3);
 			foreach (var role in Catalog.Roles)
 				while (business.WhyNotHire(role.Id) == null)
-					Assert.IsNull(business.Hire(business.Candidates(role.Id)[0]));
+					Crew.One(business, role.Id);
 		}
 
 		static string Json(Business business) => JsonConvert.SerializeObject(business.State);
@@ -120,16 +122,17 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Books_Balance()
 		{
 			var business = NewShop();
+			business.State.Cash = 300000;
 			var start = business.Worth;
 			HireFullTeam(business);
-			business.Advance(Business.DayTicks * 20 + 100);
+			business.Advance(Business.DayTicks * 40 + 100);
 			var state = business.State;
 			// Goods in the shop are paid for, but no cost yet.
-			Assert.AreEqual(start + state.Total.Profit, state.Cash + business.StockValue, 0.01);
+			Assert.AreEqual(start + state.Total.Profit, state.Cash + state.Drawer.Money + state.CardMoney + business.StockValue - business.Owed, 0.01);
 			Assert.AreEqual(state.Total.Arrived, state.Total.Served + state.Total.Lost + state.Queue);
-			Assert.AreEqual(20, state.Days.Count);
+			Assert.AreEqual(40, state.Days.Count);
 			Assert.AreEqual(1, state.Days[0].Day);
-			Assert.AreEqual(20, state.Days[19].Day);
+			Assert.AreEqual(40, state.Days[39].Day);
 		}
 
 		[Test]
@@ -150,8 +153,8 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var alone = NewShop();
 			var team = NewShop();
-			team.Hire(team.Candidates(RoleIds.Barista)[0]);
-			team.Hire(team.Candidates(RoleIds.Cashier)[0]);
+			Crew.Hire(team, RoleIds.Barista);
+			Crew.Hire(team, RoleIds.Cashier);
 			alone.Advance(Business.DayTicks * 30);
 			team.Advance(Business.DayTicks * 30);
 			Assert.Greater(team.State.Rating, alone.State.Rating);
@@ -217,13 +220,13 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.Advance(Business.DayTicks * 60);
 			Assert.IsFalse(business.State.Open);
 			Assert.IsNotNull(business.State.ClosedReason);
-			var debt = business.State.Cash;
+			var debt = business.Worth;
 
 			business.State.Team.Clear();
 			Assert.IsTrue(business.OpenShop());
 			business.Advance(Business.DayTicks * 30);
 			Assert.IsTrue(business.State.Open);
-			Assert.Greater(business.State.Cash, debt);
+			Assert.Greater(business.Worth, debt);
 		}
 
 		[Test]
@@ -234,7 +237,8 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(3, first.Count);
 			Assert.AreEqual(first[0].Name, business.Candidates(RoleIds.Manager)[0].Name);
 			Assert.IsNull(business.Hire(first[0]));
-			Assert.IsNotNull(business.Hire(first[1]), "one manager is enough");
+			Assert.IsNull(business.Hire(first[1]), "Two people share a place, because nobody works seven days");
+			Assert.IsNotNull(business.Hire(first[2]), "Three are too many");
 			Assert.IsTrue(business.LetGo(first[0].Id));
 			Assert.IsFalse(business.LetGo(first[0].Id));
 		}
@@ -250,7 +254,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(8, report.Away.TotalHours, 0.001);
 			Assert.AreEqual(38, report.Days);
 			Assert.AreEqual(before, report.CashBefore);
-			Assert.AreEqual(report.CashAfter + report.StockAfter - report.CashBefore - report.StockBefore, report.Result.Profit, 0.01);
+			Assert.AreEqual(report.WorthAfter - report.WorthBefore, report.Result.Profit, 0.01);
 			Assert.Greater(report.Result.Served, 0);
 		}
 
@@ -275,8 +279,8 @@ namespace WebArtWork.CoffeeShop.Tests
 				var business = NewShop();
 				HireFullTeam(business);
 				business.Advance(5000);
-				Assert.IsTrue(new BusinessSave(folder).Write(business.State));
-				var loaded = new BusinessSave(folder).LoadOrNew();
+				Assert.IsTrue(new BusinessSave(folder).Write(new Company(business.State).State));
+				var loaded = new BusinessSave(folder).LoadOrNew().Shops[0];
 				Assert.AreEqual(Json(business), JsonConvert.SerializeObject(loaded));
 			}
 			finally

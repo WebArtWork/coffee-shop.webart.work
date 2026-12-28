@@ -51,7 +51,7 @@ namespace WebArtWork.CoffeeShop
 			}
 
 			_banner = Centered(_kit.Card("Banner", _root, 0, 0, 760, 84, Palette.Brand), new Vector2(0.5f, 1f));
-			_banner.anchoredPosition = new Vector2(0f, -196f);
+			_banner.anchoredPosition = new Vector2(0f, -242f);
 			_banner.GetComponent<Image>().raycastTarget = false;
 			_bannerText = _kit.Text(_banner, "", 20, 0, 720, 84, 32, Palette.Cream, TextAnchor.MiddleCenter, true, false);
 			_banner.gameObject.SetActive(false);

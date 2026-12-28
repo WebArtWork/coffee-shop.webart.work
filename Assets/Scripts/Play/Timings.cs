@@ -25,9 +25,21 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Black tea draws 3 to 5 minutes.</summary>
 		public static readonly WorkTime Tea = new WorkTime(3 * Minute, 5 * Minute, 7 * Minute, 24);
 
+		/// <summary>Whisking matcha, or stirring sugar into a lemonade: an estimate.</summary>
+		public static readonly WorkTime Stir = new WorkTime(15, 25, 40, Counter);
+		/// <summary>Water through a paper filter, two and a half to three and a half minutes: an estimate.</summary>
+		public static readonly WorkTime Filter = new WorkTime(2.5 * Minute, 3.5 * Minute, 5 * Minute, 18);
+
+		/// <summary>Several short rinses with cleaning powder in the evening: an estimate.</summary>
+		public static readonly WorkTime Rinse = new WorkTime(40, 60, 90, 5);
+		public static readonly WorkTime SteamPipe = new WorkTime(5, 9, 16, Counter);
+
 		// ---- Cashier ----
 		/// <summary>A contactless payment takes about 8 to 16 seconds with the receipt.</summary>
 		public static readonly WorkTime Card = WorkTime.Of(12, Counter);
+
+		/// <summary>Counting a drawer: an estimate.</summary>
+		public static readonly WorkTime CountDrawer = WorkTime.Of(3 * Minute, 30);
 
 		// ---- Pastry cook ----
 		public static readonly WorkTime Dough = WorkTime.Of(4 * Minute, 40);

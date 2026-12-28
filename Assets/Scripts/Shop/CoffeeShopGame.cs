@@ -21,6 +21,10 @@ namespace WebArtWork.CoffeeShop
 		public const string Website = "https://coffee-shop.webart.work";
 
 		public ShopLayout[] Layouts = new ShopLayout[0];
+		/// <summary>What stands behind the shop in each place.</summary>
+		public PlaceView[] Places = new PlaceView[0];
+		public WeatherView Weather;
+		public GameObject Terrace;
 		public CrowdView Crowd;
 		public StaffView Staff;
 		public DayLight DayLight;
@@ -33,7 +37,9 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Real time in UTC milliseconds. Tests replace it to travel in time.</summary>
 		public static Func<long> Now = RealNow;
 
-		public Business Business { get; private set; }
+		public Company Company { get; private set; }
+		/// <summary>The shop the owner is in.</summary>
+		public Business Business => Company.Current;
 		public bool IsNew { get; private set; }
 		/// <summary>The interior in the scene now.</summary>
 		public ShopLayout Layout { get; private set; }
@@ -43,18 +49,28 @@ namespace WebArtWork.CoffeeShop
 		public event Action<AwayReport> CameBack;
 		public event Action<Ledger> DayFinished;
 		public event Action<string> ClosedByGame;
+		public event Action<string> OtherClosed;
 		/// <summary>A guest wrote about the shop while we watch.</summary>
 		public event Action<Review> Reviewed;
 		public event Action PagePosted;
 		/// <summary>Something went wrong while we watch; true when a program recorded it.</summary>
 		public event Action<Activity, bool> FailureHappened;
+		/// <summary>No power, a blogger, an inspection.</summary>
+		public event Action<Activity> OutsideHappened;
+		/// <summary>The player begins again with a new business.</summary>
+		public event Action Restarted;
 		/// <summary>The owner asked for money back: how much came.</summary>
 		public event Action<double> Claimed;
 
 		BusinessSave _save;
+		OtherShop _other;
 		int _idleVersion;
 		float _nextSave;
 		float _nextGoods;
+		float _nextEngine;
+
+		/// <summary>The weather of a new shop. Tests and pictures always use the same.</summary>
+		public static Func<long> NewSeed = () => 1 + RealNow() / 1000 % 9973;
 
 		public static long RealNow() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
@@ -63,8 +79,10 @@ namespace WebArtWork.CoffeeShop
 			Application.targetFrameRate = 60;
 			Say.Load();
 			_save = new BusinessSave(SaveDirectory);
-			Business = new Business(_save.LoadOrNew());
-			IsNew = Business.State.CalculatedToMs == 0;
+			Company = new Company(_save.LoadOrNew());
+			var state = Business.State;
+			IsNew = state.CalculatedToMs == 0;
+			if (IsNew) state.Seed = NewSeed();
 			Crowd.OrderHanded += (sale, place) => Sounds.Play(ShopSound.Coin);
 			Updater.Repo = Repo;
 		}
@@ -74,31 +92,43 @@ namespace WebArtWork.CoffeeShop
 			// The first Update finds the gap since the last save and reports it.
 			Refresh();
 			Crowd.Rebuild(Business.State);
+			Crowd.Knows = number => Business.RegularOf(number);
 			if (!Application.isEditor) Updater.Check();
 		}
 
 		void Update()
 		{
 			var now = Now();
-			var state = Business.State;
-			if (state.Open && state.CalculatedToMs > 0 && now - state.CalculatedToMs > AwayMs)
+			if (Company.AnyOpen && Company.CalculatedToMs > 0 && now - Company.CalculatedToMs > AwayMs)
 			{
 				// Nobody works by hand while the game sleeps.
 				Play.End();
-				var report = AwayReport.Calculate(Business, now);
+				var won = Company.Shops[0].Won;
+				var report = AwayReport.Calculate(Company, now);
+				if (report != null) report.Won = !won && Company.Shops[0].Won;
 				Refresh();
-				Crowd.Rebuild(state);
+				Crowd.Rebuild(Business.State);
 				Save();
 				if (report != null) CameBack?.Invoke(report);
 			}
 			else
 			{
-				Business.AdvanceTo(now, this);
+				Company.AdvanceTo(now, this, _other ?? (_other = new OtherShop(this)));
 			}
 
 			// Somebody started or ended a pause.
 			if (_idleVersion != Business.IdleVersion) ShowTeam();
+			var outside = Business.Outside;
+			DayLight.Clouds = outside.Weather == WebArtWork.CoffeeShop.Weather.Sun ? 0f : outside.Weather == WebArtWork.CoffeeShop.Weather.Clouds ? 0.5f : 1f;
+			DayLight.Lamps = !Business.NoPowerNow ? 1f : Business.Backup.Id == BackupIds.Generator ? 0.8f : Business.Backup.Id == BackupIds.None ? 0f : 0.35f;
 			DayLight.Show(Business.ClockHours);
+			if (Weather != null) Weather.Show(outside.Weather, outside.Degrees);
+			if (Terrace != null && Terrace.activeSelf != Business.TerraceIsOpen) Terrace.SetActive(!Terrace.activeSelf);
+			if (Business.GeneratorRuns && Time.unscaledTime >= _nextEngine)
+			{
+				_nextEngine = Time.unscaledTime + ShopSounds.GeneratorSeconds;
+				Sounds.Play(ShopSound.Generator);
+			}
 			if (Time.unscaledTime >= _nextGoods) ShowGoods();
 			if (Time.unscaledTime >= _nextSave) Save();
 		}
@@ -118,7 +148,7 @@ namespace WebArtWork.CoffeeShop
 		public void Save()
 		{
 			_nextSave = Time.unscaledTime + SaveSeconds;
-			if (_save != null && Business != null) _save.Write(Business.State);
+			if (_save != null && Company != null) _save.Write(Company.State);
 		}
 
 		/// <summary>False when the save comes from a newer version of the game and is left alone.</summary>
@@ -127,6 +157,33 @@ namespace WebArtWork.CoffeeShop
 		// ---- The player's decisions ----
 
 		public void UseInterior(string id) => Decide(Business.UseInterior(id), ShopSound.Buy, true);
+		public void CountPeople(string locationId) => Decide(Business.CountPeople(locationId), ShopSound.Buy, false);
+
+		public void BuyEquipment(string modelId) => Decide(Business.BuyEquipment(modelId), ShopSound.Buy, false);
+		public void CallService(string kind) => Decide(Business.CallService(kind), ShopSound.Hire, false);
+
+		public void SetAutoService(bool on)
+		{
+			Business.SetAutoService(on);
+			Decide(null, ShopSound.Click, false);
+		}
+
+		public void InviteGuest(int id) => Decide(Business.Invite(id), ShopSound.Good, false);
+
+		public void BuyTerrace() => Decide(Business.BuyTerrace(), ShopSound.Buy, false);
+
+		public void SetPowerCuts(bool on)
+		{
+			Business.SetPowerCuts(on);
+			Decide(null, ShopSound.Click, false);
+		}
+
+		public void Move(string locationId)
+		{
+			Play.End();
+			Decide(Company.WhyNotMove(locationId) ?? Business.Move(locationId), ShopSound.Buy, true);
+		}
+
 		public void BuySoftware(string id) => Decide(Business.BuySoftware(id), ShopSound.Buy, false);
 		public void CancelSoftware(string id) => Decide(Business.CancelSoftware(id) ? null : "Cannot cancel", ShopSound.Click, false);
 		public void Hire(Employee candidate) => Decide(Business.Hire(candidate), ShopSound.Hire, false);
@@ -134,6 +191,46 @@ namespace WebArtWork.CoffeeShop
 
 		/// <summary>Back to work, and fewer pauses for some days.</summary>
 		public void Talk(string employeeId) => Decide(Business.Talk(employeeId) ? null : "Not here", ShopSound.Hire, false);
+
+		public void Raise(string employeeId) => Decide(Business.Raise(employeeId) ? null : "Not here", ShopSound.Hire, false);
+		public void SetShift(string employeeId, int slot, bool works) => Decide(Business.SetShift(employeeId, slot, works) ? null : "Not here", ShopSound.Click, false);
+
+		public void PlanByItself()
+		{
+			Business.PlanByItself();
+			Decide(null, ShopSound.Click, false);
+		}
+
+		public void SetContract(string employeeId, Contract contract) => Decide(Business.SetContract(employeeId, contract), ShopSound.Click, false);
+		public void PayBill(string kind) => Decide(Business.PayBill(kind, this) ? null : "Not enough money", ShopSound.Coin, false);
+		public void ChooseTaxGroup(int group) => Decide(Business.ChooseTaxGroup(group), ShopSound.Click, false);
+
+		public void ChooseStart(string source, string level) => Decide(Business.ChooseStart(source, level), ShopSound.Click, false);
+		public void SetPlan(OwnerPlan plan) => Decide(Business.SetPlan(plan), ShopSound.Click, false);
+
+		public void PlanAgain()
+		{
+			Business.PlanAgain();
+			Decide(null, ShopSound.Click, false);
+		}
+
+		public void TakeLoan(double amount) => Decide(Business.TakeLoan(amount), ShopSound.Coin, false);
+		public void RepayLoan() => Decide(Business.RepayLoan(this), ShopSound.Coin, false);
+		public void BuyOut() => Decide(Business.BuyOut(this), ShopSound.Coin, false);
+		public void OpenSecond(string locationId) => Decide(Company.OpenSecond(locationId, this), ShopSound.Buy, false);
+
+		public void GoToOther()
+		{
+			Play.End();
+			Decide(Company.GoToOther() ? null : "Only one shop", ShopSound.DoorBell, true);
+		}
+
+		public void SetCareForTeam(bool on)
+		{
+			Business.SetCareForTeam(on);
+			Decide(null, ShopSound.Click, false);
+		}
+
 		public void AnswerReview(long id) => Decide(Business.Answer(id) ? null : "Answered", ShopSound.Good, false);
 
 		/// <summary>Asks for the money of a failure, or talks to the person behind it.</summary>
@@ -163,6 +260,26 @@ namespace WebArtWork.CoffeeShop
 		public void SetPriceLevel(int level)
 		{
 			Business.SetPriceLevel(level);
+			Decide(null, ShopSound.Click, false);
+		}
+
+		public void SetPrice(string id, int price)
+		{
+			Business.SetPrice(id, price);
+			Decide(null, ShopSound.Click, false);
+		}
+
+		public void SetOnMenu(string id, bool on) => Decide(Business.SetOnMenu(id, on), ShopSound.Click, false);
+
+		public void SetCombo(bool on)
+		{
+			Business.SetCombo(on);
+			Decide(null, ShopSound.Click, false);
+		}
+
+		public void SetHappyHour(bool on)
+		{
+			Business.SetHappyHour(on);
 			Decide(null, ShopSound.Click, false);
 		}
 
@@ -201,8 +318,9 @@ namespace WebArtWork.CoffeeShop
 		public void StartOver()
 		{
 			Play.End();
-			Business = new Business(new BusinessState { CalculatedToMs = Now() });
+			Company = new Company(new BusinessState { CalculatedToMs = Now(), Seed = NewSeed() });
 			Decide(null, ShopSound.Click, true);
+			Restarted?.Invoke();
 		}
 
 		void Decide(string problem, ShopSound sound, bool rebuildCrowd)
@@ -229,6 +347,13 @@ namespace WebArtWork.CoffeeShop
 				Layout = current;
 				Crowd.Use(current);
 			}
+			if (current != null && current.Tables != null) current.Tables.SetActive(Business.Location.Room > 0);
+			foreach (var place in Places)
+			{
+				var here = place.LocationId == Business.Location.Id;
+				place.gameObject.SetActive(here);
+				if (here) DayLight.Tint = place.Tint;
+			}
 			DayLight.Use(current);
 			ShowTeam();
 			ShowGoods();
@@ -241,6 +366,7 @@ namespace WebArtWork.CoffeeShop
 			_nextGoods = Time.unscaledTime + 0.5f;
 			if (Layout == null) return;
 			Layout.ShowCakes(Business.DessertsOnDisplay);
+			Layout.ShowMachine(Business.Model(EquipmentKinds.Machine).Look, Business.IsBroken(EquipmentKinds.Machine));
 			// While the player counts, the shelf stays as it was at the first look.
 			if (Play.Job is PurchasingJob) return;
 			Layout.ShowStock(PurchasingJob.OnShelf(Business, GoodsIds.Beans, out _), PurchasingJob.OnShelf(Business, GoodsIds.Milk, out _), PurchasingJob.OnShelf(Business, GoodsIds.Cups, out _));
@@ -254,7 +380,11 @@ namespace WebArtWork.CoffeeShop
 
 		// ---- What the business reports while we watch ----
 
-		void IBusinessListener.CustomerJoined() => Crowd.Join();
+		void IBusinessListener.CustomerJoined()
+		{
+			var line = Business.State.Line;
+			Crowd.Join(line.Count > 0 ? Business.RegularOf(line[line.Count - 1].Number) : null);
+		}
 		void IBusinessListener.CustomerLost() => Crowd.TurnAway();
 		void IBusinessListener.CustomerServed(Sale sale) => Crowd.Serve(sale);
 
@@ -277,6 +407,12 @@ namespace WebArtWork.CoffeeShop
 
 		void IBusinessListener.Delivered(Delivery delivery) => Crowd.Deliver(delivery);
 
+		void IBusinessListener.Happened(Activity activity)
+		{
+			OutsideHappened?.Invoke(activity);
+			Changed?.Invoke();
+		}
+
 		void IBusinessListener.DayEnded(Ledger day)
 		{
 			Crowd.SendHome();
@@ -290,6 +426,36 @@ namespace WebArtWork.CoffeeShop
 			Refresh();
 			Save();
 			ClosedByGame?.Invoke(reason);
+		}
+
+		/// <summary>The shop where the owner is not: nobody sees it, but the owner hears when it closes.</summary>
+		sealed class OtherShop : IBusinessListener
+		{
+			readonly CoffeeShopGame _game;
+
+			public OtherShop(CoffeeShopGame game) => _game = game;
+
+			void IBusinessListener.CustomerJoined() { }
+			void IBusinessListener.CustomerLost() { }
+			void IBusinessListener.CustomerServed(Sale sale) { }
+			void IBusinessListener.CustomerLeft(bool mine, Review review) { }
+			void IBusinessListener.ReviewWritten(Review review) { }
+			void IBusinessListener.Posted(SocialPost post) { }
+			void IBusinessListener.Failed(Activity activity, bool recorded) { }
+			void IBusinessListener.Delivered(Delivery delivery) { }
+			void IBusinessListener.DayEnded(Ledger day) { }
+
+			void IBusinessListener.Happened(Activity activity)
+			{
+				// The owner reaches the goals in either shop.
+				if (activity.Kind == ActivityIds.GoalReached) _game.OutsideHappened?.Invoke(activity);
+			}
+
+			void IBusinessListener.ShopClosed(string reason)
+			{
+				_game.Save();
+				_game.OtherClosed?.Invoke(reason);
+			}
 		}
 	}
 }

@@ -296,11 +296,16 @@ namespace WebArtWork.CoffeeShop
 			}
 			if (result.Review != null) return Say.It("Sold for {0}. The guest wrote: {1}", UiKit.Money(result.Sale.Value.Amount), Say.It(SocialTexts.Of(result.Review)));
 			if (result.Sale != null) return result.Tip > 0 ? Say.It("Sold for {0}, tip {1}", UiKit.Money(result.Sale.Value.Amount), UiKit.Money(result.Tip)) : Say.It("Sold for {0}, no tip", UiKit.Money(result.Sale.Value.Amount));
+			if (result.Counted) return Say.It("The till is closed. Tomorrow everybody is more careful with cash.");
+			if (result.Cleaned) return Say.It("The machine is clean. It lives twice as long like this.");
 			switch (result.RoleId)
 			{
+				case RoleIds.Manager when result.Serviced != null: return Say.It("The service comes: {0}", Say.It(EquipmentKinds.Name(result.Serviced)));
+				case RoleIds.Manager when result.Taught != null: return Say.It("{0} learned something from you.", Say.It(result.Taught));
 				case RoleIds.Manager: return Say.It(result.Quality >= 0.5 ? "Solved. The rating goes up." : "They are still upset. The rating goes down.");
 				case RoleIds.PastryCook: return result.Desserts > 0 ? Say.It("Fresh desserts: {0}", result.Desserts) : Say.It("No desserts this time");
 				case RoleIds.Purchasing: return result.Ordered > 0 ? Say.It("Ordered for {0}, cheaper than usual", UiKit.Money(result.Ordered)) : Say.It("Nothing is missing. Less goes bad for {0} min more", result.Minutes);
+				case RoleIds.Accountant when result.PaidBill != null: return Say.It("Paid: {0}, {1}. Papers in order for {2} min more", Say.It(BillsPanel.Name(result.PaidBill)), UiKit.Money(result.Paid), result.Minutes);
 				case RoleIds.Accountant: return Say.It("Almost no fines for {0} min more", result.Minutes);
 				case RoleIds.Marketing: return Say.It("Posted. 25% more guests for {0} min more", result.Minutes);
 				default: return Say.It("The shop is {0}% cleaner", System.Math.Round(result.Clean * 100));

@@ -10,7 +10,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-from number]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-outside] [-guests] [-goals] [-from number]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -32,6 +32,7 @@ namespace WebArtWork.CoffeeShop
 			Say.Fixed = Array.IndexOf(args, "-ukrainian") >= 0 ? Language.Ukrainian : Language.English;
 			_start = CoffeeShopGame.RealNow();
 			CoffeeShopGame.SaveDirectory = save;
+			CoffeeShopGame.NewSeed = () => 0;
 			CoffeeShopGame.Now = () => _start + (long)(_time * 1000);
 			var tour = new GameObject("PhotoTour").AddComponent<PhotoTour>();
 			DontDestroyOnLoad(tour.gameObject);
@@ -50,7 +51,7 @@ namespace WebArtWork.CoffeeShop
 		void CloseMessage()
 		{
 			foreach (var button in FindObjectsByType<UnityEngine.UI.Button>())
-				if (button.transform.parent != null && button.transform.parent.name == "Card") { button.onClick.Invoke(); return; }
+				if (button.transform.parent != null && button.transform.parent.name == "Card" && !button.name.StartsWith("Start ")) { button.onClick.Invoke(); return; }
 		}
 
 		/// <summary>Watches the shop at a higher speed until the clock shows this hour.</summary>
@@ -161,7 +162,7 @@ namespace WebArtWork.CoffeeShop
 			_game.UseInterior(InteriorIds.Cozy);
 			_game.OpenShop();
 			foreach (var role in Catalog.Roles)
-				if (role.Id != RoleIds.Manager) _game.Hire(_game.Business.Candidates(role.Id).First());
+				if (role.Id != RoleIds.Manager) Take(role.Id);
 			_game.StartShift(RoleIds.Marketing);
 			_game.Business.MarkShown(RoleIds.Marketing);
 			_game.Play.TakeOver();
@@ -209,8 +210,8 @@ namespace WebArtWork.CoffeeShop
 			_game.UseInterior(InteriorIds.Cozy);
 			foreach (var id in new[] { SoftwareIds.Accounting, SoftwareIds.Shifts }) _game.BuySoftware(id);
 			_game.OpenShop();
-			_game.Hire(business.Candidates(RoleIds.Barista).First());
-			_game.Hire(business.Candidates(RoleIds.Cashier).First());
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
 			business.Advance(Business.DayTicks * 9 + 200);
 			_screens.Open(GameScreens.Place.None);
 			var theft = new ITKamianets.Engine.Journal.Activity { Kind = ActivityIds.DessertTheft, App = SoftwareIds.Stock, Money = -90, Count = 2, Negative = true };
@@ -242,6 +243,262 @@ namespace WebArtWork.CoffeeShop
 			Application.Quit();
 		}
 
+		/// <summary>The start, the goals, the loan, and two shops.</summary>
+		IEnumerator Goals()
+		{
+			yield return Shot("n1-start");
+			Press("Start " + SourceIds.Loan);
+			Press("Start " + LevelIds.Hard);
+			yield return Shot("n2-loan-hard");
+			Press("Start " + SourceIds.Partner);
+			yield return Shot("n3-partner");
+			Press("Start " + SourceIds.Loan);
+			Press("Start " + LevelIds.Normal);
+			CloseMessage();
+			var business = _game.Business;
+			_game.UseInterior(InteriorIds.Cozy);
+			_screens.Open(GameScreens.Place.Reports);
+			Press("Report goals");
+			yield return Shot("n4-plan");
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			business.Advance(Business.DayTicks * 40);
+			_game.PlanAgain();
+			yield return Shot("n5-plan-and-fact");
+			business.State.Cash = 700000;
+			_game.RepayLoan();
+			yield return Shot("n6-bank");
+			Press("Report money");
+			yield return Shot("n7-money");
+			Take(RoleIds.Manager);
+			_screens.Open(GameScreens.Place.Interior);
+			Press("Tab place");
+			Press("Place " + LocationIds.Office);
+			yield return Shot("n8-second");
+			Press("Second shop");
+			yield return Shot("n9-sure");
+			Press("Second shop");
+			_screens.Open(GameScreens.Place.Reports);
+			Press("Report goals");
+			yield return Shot("na-two-shops");
+			_game.GoToOther();
+			_game.Business.State.ReadyDay = 0;
+			_screens.Open(GameScreens.Place.None);
+			_game.OpenShop();
+			_game.Business.Advance(200);
+			_game.Crowd.Rebuild(_game.Business.State);
+			yield return Shot("nb-other-shop", 1.5f);
+			Application.Quit();
+		}
+
+		/// <summary>The regular guests: their list without and with loyalty cards, one of them in the shop, and the usual.</summary>
+		IEnumerator RegularGuests()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 900000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Garden);
+			_game.OpenShop();
+			foreach (var role in new[] { RoleIds.Barista, RoleIds.Barista, RoleIds.Cashier, RoleIds.Cleaner }) Take(role);
+			business.State.Cash = 900000;
+			business.Advance(Business.DayTicks * 35 + 200);
+			_screens.Open(GameScreens.Place.Page);
+			Press("Page people");
+			yield return Shot("g1-names");
+			_game.BuySoftware(SoftwareIds.Loyalty);
+			business.Regulars[1].LastDay = business.Day - 8;
+			business.Regulars[2].LastDay = business.Day - 9;
+			business.Regulars[2].InvitedDay = business.Day - 1;
+			_screens.Open(GameScreens.Place.None);
+			_screens.Open(GameScreens.Place.Page);
+			yield return Shot("g2-cards");
+			Press("Page feedback");
+			yield return Shot("g3-feedback");
+			_screens.Open(GameScreens.Place.None);
+			var greeted = false;
+			_game.Crowd.Greeted += (_, __) => greeted = true;
+			// Straight to the next visit: some days nobody is due for hours.
+			for (var i = 0; i < Business.DayTicks * 3 && !business.State.Regulars.Any(r => r.Due > business.State.Tick && r.Due - business.State.Tick < 5); i++) business.Advance(1);
+			_game.Crowd.Rebuild(business.State);
+			for (var i = 0; i < 2000 && !greeted; i++) yield return null;
+			yield return Shot("g4-hello", 0.3f);
+			foreach (var regular in business.State.Regulars) regular.Known = true;
+			business.MarkShown(RoleIds.Barista);
+			// Somebody with a name is the next in the line.
+			var known = business.State.Regulars[0];
+			business.State.Line.Clear();
+			business.State.Line.Add(new ITKamianets.Engine.Service.Waiter { Number = -known.Id, Since = business.State.Tick, Patience = 600 });
+			business.State.Queue = 1;
+			_game.Crowd.Rebuild(business.State);
+			_game.StartShift(RoleIds.Barista);
+			var end = Time.time + 30f;
+			while (Time.time < end && !(business.MyOrder?.Regular != null && _game.Play.Job.Step?.Question != null))
+			{
+				if (_game.Play.Job.Step != null) AutoWorker.Work(_game.Play);
+				yield return null;
+			}
+			if (_game.Play.Job.Step != null) _game.Play.GoTo(_game.Play.NextSpot());
+			yield return Shot("g5-usual", 1f);
+			Application.Quit();
+		}
+
+		/// <summary>Rain, snow, a warm day with a terrace, a power cut without and with a backup, and the pages about them.</summary>
+		IEnumerator OutsideWorld()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 900000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Garden);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			_game.BuyTerrace();
+			// The first message opened the interiors: the street has to be seen.
+			_screens.Open(GameScreens.Place.None);
+			void GoTo(long from, Func<DayOutside, bool> what, Func<DayOutside, int> hour)
+			{
+				var day = from;
+				while (!what(business.OutsideOn(day))) day++;
+				business.State.Cash = 900000;
+				business.State.Tick = (day - 1) * Business.DayTicks + hour(business.OutsideOn(day)) * 60;
+				_game.SetPowerCuts(true);
+				business.Advance(30);
+				_game.Crowd.Rebuild(business.State);
+			}
+			GoTo(30, d => d.Weather == Weather.Rain, d => 3);
+			yield return Shot("o1-rain", 1.5f);
+			GoTo(110, d => d.Weather == Weather.Sun && d.Degrees > 20, d => 4);
+			yield return Shot("o2-terrace", 1.5f);
+			GoTo(280, d => d.Weather == Weather.Snow && !d.HasCut, d => 3);
+			yield return Shot("o3-snow", 1.5f);
+			GoTo(280, d => d.HasCut && d.CutFrom > 1, d => d.CutFrom);
+			yield return Shot("o4-dark", 1.5f);
+			_screens.Open(GameScreens.Place.Interior);
+			Press("Tab equipment");
+			Press("Equipment " + EquipmentKinds.Backup);
+			yield return Shot("o5-backups");
+			Press("Get " + BackupIds.Burner);
+			_screens.Open(GameScreens.Place.None);
+			business.Advance(5);
+			yield return Shot("o6-candles", 1.5f);
+			_screens.Open(GameScreens.Place.Interior);
+			Press("Tab place");
+			yield return Shot("o7-place");
+			_screens.Open(GameScreens.Place.Menu);
+			yield return Shot("o8-menu");
+			Application.Quit();
+		}
+
+		/// <summary>The machines: their page, a worn and a broken one, each look, and the cleaning in the evening.</summary>
+		IEnumerator Equipment()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 900000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.BuySoftware(SoftwareIds.Stock);
+			_game.UseInterior(InteriorIds.Garden);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			business.Advance(Business.DayTicks * 31 + 200);
+			business.Owned(EquipmentKinds.Machine).Wear = 0.47;
+			_screens.Open(GameScreens.Place.Interior);
+			Press("Tab equipment");
+			yield return Shot("e1-machine");
+			Press("Equipment " + EquipmentKinds.Grinder);
+			yield return Shot("e2-grinder");
+			business.Break(EquipmentKinds.Machine);
+			_game.ShowGoods();
+			Press("Equipment " + EquipmentKinds.Machine);
+			yield return Shot("e3-broken");
+			_screens.Open(GameScreens.Place.None);
+			yield return Shot("e4-smoke", 1.5f);
+			_screens.Open(GameScreens.Place.Interior);
+			foreach (var model in new[] { "machine-one", "machine-two", "machine-three" })
+			{
+				Press("Get " + model);
+				yield return Shot("e5-" + model);
+			}
+			_screens.Open(GameScreens.Place.Reports);
+			yield return Shot("e6-reports");
+			_screens.Open(GameScreens.Place.None);
+			business.Advance(Business.OpenTicks - 50 - business.State.Tick % Business.DayTicks);
+			_game.StartShift(RoleIds.Barista);
+			yield return Shot("e7-cleaning", 1f);
+			Application.Quit();
+		}
+
+		/// <summary>Every place: its page and its street.</summary>
+		IEnumerator Place()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 900000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Loft);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			business.Advance(Business.DayTicks * 9 + 200);
+			_screens.Open(GameScreens.Place.Interior);
+			yield return Shot("l0-interior");
+			Press("Tab place");
+			var number = 0;
+			foreach (var location in Business.Locations)
+			{
+				_screens.Open(GameScreens.Place.Interior);
+				Press("Place " + location.Id);
+				yield return Shot("l" + ++number + "-" + location.Id);
+				if (location == business.Location) continue;
+				if (number % 2 == 0) Press("Count people");
+				Press("Move");
+				yield return Shot("l" + number + "-" + location.Id + "-sure");
+				Press("Move");
+				if (number == 2) yield return Shot("l2-moving");
+				business.Advance(Business.DayTicks * (location.Days + 1));
+				_screens.Open(GameScreens.Place.None);
+				_game.Crowd.Rebuild(business.State);
+				yield return Shot("l" + number + "-" + location.Id + "-street", 2f);
+			}
+			Application.Quit();
+		}
+
+		/// <summary>The menu, a long menu with its stock and board, and a new drink made by hand.</summary>
+		IEnumerator Menu()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 400000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Cozy);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			business.Advance(Business.DayTicks * 7 + 200);
+			_screens.Open(GameScreens.Place.Shop);
+			yield return Shot("m1-doors");
+			Press("Shop menu");
+			yield return Shot("m2-menu");
+			foreach (var line in business.Menu) _game.SetOnMenu(line.Id, true);
+			_game.SetCombo(true);
+			_game.SetPrice("latte", 130);
+			yield return Shot("m3-new");
+			business.Advance(Business.DayTicks * 6);
+			_game.ShowGoods();
+			_game.SetPrice("latte", 105);
+			yield return Shot("m4-long");
+			Press("Shop stock");
+			yield return Shot("m5-stock");
+			_screens.Open(GameScreens.Place.None);
+			yield return Shot("m6-board", 1f);
+			Application.Quit();
+		}
+
 		/// <summary>Only the goods: the stock, a delivery, an empty display and what is sold out.</summary>
 		IEnumerator Stock()
 		{
@@ -252,8 +509,8 @@ namespace WebArtWork.CoffeeShop
 			_game.BuySoftware(SoftwareIds.Stock);
 			_game.UseInterior(InteriorIds.Cozy);
 			_game.OpenShop();
-			_game.Hire(business.Candidates(RoleIds.Barista).First());
-			_game.Hire(business.Candidates(RoleIds.Cashier).First());
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
 			business.Advance(Business.DayTicks * 9 + 200);
 			_screens.Open(GameScreens.Place.Shop);
 			yield return Shot("g1-shop");
@@ -280,6 +537,9 @@ namespace WebArtWork.CoffeeShop
 			yield return Shot("g6-brought", 0.4f);
 			_screens.Open(GameScreens.Place.Reports);
 			yield return Shot("g7-reports");
+			Press("Report receipts");
+			yield return Shot("g7-receipts");
+			Press("Report money");
 			_screens.Open(GameScreens.Place.Software);
 			Press("Activities");
 			Press("Journal everything");
@@ -288,6 +548,93 @@ namespace WebArtWork.CoffeeShop
 			var clock = CoffeeShopGame.Now;
 			CoffeeShopGame.Now = () => clock() + 3 * 3600 * 1000;
 			yield return Shot("g9-away", 1f);
+			Application.Quit();
+		}
+
+		/// <summary>Somebody who starts today; two people for a place that is open the whole week.</summary>
+		void Take(string role)
+		{
+			for (var i = 0; i < (Business.WorksInHalves(role) ? 2 : 1); i++)
+			{
+				if (_game.Business.WhyNotHire(role) != null) return;
+				var person = _game.Business.Candidates(role).First();
+				person.StartDay = _game.Business.Day;
+				_game.Hire(person);
+			}
+		}
+
+		/// <summary>Only the people: the team, the plan of the week and somebody who is tired.</summary>
+		IEnumerator Team()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 400000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Loft);
+			_game.BuySoftware(SoftwareIds.Shifts);
+			_game.OpenShop();
+			foreach (var role in Catalog.Roles) Take(role.Id);
+			business.Advance(Business.DayTicks * 30 + 150);
+			var baristas = business.State.Team.FindAll(e => e.RoleId == RoleIds.Barista);
+			baristas[0].Mood = 0.3;
+			baristas[0].DayWage = 800;
+			baristas[1].LeavingDay = business.Day + 9;
+			_screens.Open(GameScreens.Place.Team);
+			yield return Shot("t1-people");
+			Press("Role " + RoleIds.Manager);
+			yield return Shot("t2-manager");
+			Press("Team week");
+			yield return Shot("t3-week");
+			var free = Enumerable.Range(0, Business.WeekSlots).First(slot => (baristas[0].Week >> slot & 1) == 0);
+			Press("Shift " + baristas[0].Id + " " + free);
+			yield return Shot("t4-own-plan");
+			Press("Team page");
+			yield return Shot("t5-next-page");
+			_screens.Open(GameScreens.Place.Shop);
+			yield return Shot("t6-advice");
+			_screens.Open(GameScreens.Place.None);
+			for (var i = 0; i < 4000 && !(business.IsHere(baristas[0]) && business.State.Open && business.ClockHours < 19); i++) business.Advance(1);
+			yield return Shot("t7-tired", 1.5f);
+			_screens.Open(GameScreens.Place.Software);
+			Press("Activities");
+			Press("Journal everything");
+			yield return Shot("t8-activities");
+			Application.Quit();
+		}
+
+		/// <summary>Only the bills, the taxes and the contracts.</summary>
+		IEnumerator Bills()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 150000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Garden);
+			_game.BuySoftware(SoftwareIds.Accounting);
+			_game.OpenShop();
+			foreach (var role in new[] { RoleIds.Barista, RoleIds.Cashier, RoleIds.Accountant, RoleIds.Marketing }) Take(role);
+			business.Advance(Business.DayTicks * 61 + 100);
+			_screens.Open(GameScreens.Place.Reports);
+			yield return Shot("b1-money");
+			Press("Report bills");
+			yield return Shot("b2-bills");
+			business.State.Bills[0].Due = business.Day - 4;
+			business.State.Bills[0].Late = true;
+			business.State.Cash = 3000;
+			Press("Tax group");
+			yield return Shot("b3-late");
+			_screens.Open(GameScreens.Place.Shop);
+			yield return Shot("b4-advice");
+			business.State.Cash = 150000;
+			_screens.Open(GameScreens.Place.Team);
+			Press("Role " + RoleIds.Accountant);
+			yield return Shot("b5-contract");
+			Press("Contract 2");
+			yield return Shot("b6-outside");
+			_screens.Open(GameScreens.Place.Software);
+			Press("Activities");
+			Press("Journal everything");
+			yield return Shot("b7-activities");
 			Application.Quit();
 		}
 
@@ -328,6 +675,46 @@ namespace WebArtWork.CoffeeShop
 				yield return Stock();
 				yield break;
 			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-goals") >= 0)
+			{
+				yield return Goals();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-guests") >= 0)
+			{
+				yield return RegularGuests();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-outside") >= 0)
+			{
+				yield return OutsideWorld();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-equipment") >= 0)
+			{
+				yield return Equipment();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-place") >= 0)
+			{
+				yield return Place();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-menu") >= 0)
+			{
+				yield return Menu();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-bills") >= 0)
+			{
+				yield return Bills();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-team") >= 0)
+			{
+				yield return Team();
+				yield break;
+			}
 			yield return Shot("01-welcome", 1.5f);
 			CloseMessage();
 			yield return Shot("02-interior-panel");
@@ -344,7 +731,7 @@ namespace WebArtWork.CoffeeShop
 			yield return new WaitForSecondsRealtime(12f);
 			yield return Shot("06-cozy-alone");
 			foreach (var role in Catalog.Roles)
-				for (var i = 0; i < role.Limit; i++) _game.Hire(_game.Business.Candidates(role.Id).First());
+				for (var i = 0; i < role.Limit; i++) Take(role.Id);
 			_screens.Open(GameScreens.Place.Team);
 			yield return Shot("07-team");
 			_screens.Open(GameScreens.Place.Shop);

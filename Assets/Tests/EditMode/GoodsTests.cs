@@ -33,6 +33,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				foreach (var line in delivery.Lines) Came[line.Id] = (Came.TryGetValue(line.Id, out var sum) ? sum : 0) + line.Amount;
 			}
 			public void DayEnded(Ledger day) { }
+			public void Happened(Activity activity) { }
 			public void ShopClosed(string reason) { }
 		}
 
@@ -45,7 +46,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.BuySoftware(SoftwareIds.Pos);
 			business.UseInterior(InteriorIds.Cozy);
 			if (allSoftware) foreach (var software in Catalog.SoftwareList) business.BuySoftware(software.Id);
-			foreach (var role in team) Assert.IsNull(business.Hire(business.Candidates(role)[0]));
+			foreach (var role in team) Crew.Hire(business, role);
 			business.OpenShop();
 			return business;
 		}

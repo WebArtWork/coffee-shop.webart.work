@@ -12,12 +12,15 @@ namespace WebArtWork.CoffeeShop
 	{
 		public string Drink;
 		public bool Dessert;
+		public bool Sandwich;
 		public bool StaysInside;
 		public double Amount;
 		/// <summary>Took the order and ran.</summary>
 		public bool Unpaid;
 		/// <summary>The drink was bad and the money went back.</summary>
 		public bool Refund;
+		/// <summary>Paid by card, not in cash.</summary>
+		public bool Card;
 	}
 
 	/// <summary>What happens in the shop minute by minute. Only the live shop listens; nobody does while time away is calculated.</summary>
@@ -35,6 +38,8 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>A supplier brought goods.</summary>
 		void Delivered(Delivery delivery);
 		void DayEnded(Ledger day);
+		/// <summary>Something outside: no power, a blogger, an inspection.</summary>
+		void Happened(Activity activity);
 		void ShopClosed(string reason);
 	}
 
@@ -60,21 +65,16 @@ namespace WebArtWork.CoffeeShop
 		const double StayTicks = 35;
 		const double Overdraft = -5000;
 		const int DaysKept = 60;
-		const double SalesTax = 0.05;
-
-		// How the day's customers spread over the opening hours (8:00 to 19:00); the numbers add up to 12.
-		static readonly double[] HourWeights = { 1.2, 1.6, 1.1, 0.8, 1.1, 1.3, 0.9, 0.8, 1.0, 1.2, 0.7, 0.3 };
 
 		public BusinessState State { get; }
 
 		// Worked out from the state at the start of an hour, or after the player changed something.
 		bool _ratesReady;
+		double _stayNow = StayTicks;
 		bool _arrivalsReady;
 		double _arrivalsPerTick;
 		double _servicePerTick;
-		double _wagesPerTick;
-		double _rentPerTick;
-		double _softwarePerTick;
+		double _wagesPerHour;
 		double _taxRate;
 		double _dessertFactor;
 		bool _cook;
@@ -86,6 +86,12 @@ namespace WebArtWork.CoffeeShop
 			// A save from before guests had patience knows only how many wait.
 			while (state.Line.Count < state.Queue) state.Line.Add(new Waiter { Number = state.Line.Count, Since = state.Tick, Patience = MostPatience });
 			SetUpShelves();
+			SetUpMenu();
+			SetUpLocation();
+			SetUpEquipment();
+			// A save from before there was a plan.
+			if (Employed > Taxes2026.Group2People) state.TaxGroup = 3;
+			if (state.PlannedWeek < 0 && state.Team.Count > 0) PlanWeek();
 			LookAtTeam();
 		}
 
@@ -109,7 +115,7 @@ namespace WebArtWork.CoffeeShop
 
 		public bool HasSoftware(string id) => State.Software.Contains(id);
 		public Interior CurrentInterior => Catalog.Interior(State.InteriorId);
-		public bool CanOpen => CurrentInterior != null && HasSoftware(SoftwareIds.Pos);
+		public bool CanOpen => CurrentInterior != null && HasSoftware(SoftwareIds.Pos) && (State.OpeningPaid || Spendable >= 0);
 
 		public int Count(string roleId)
 		{
@@ -119,56 +125,84 @@ namespace WebArtWork.CoffeeShop
 			return count;
 		}
 
-		/// <summary>The skill of everybody in the role; <paramref name="now"/> leaves out who is on a pause.</summary>
+		/// <summary>The skill of everybody in the role who is at work; <paramref name="now"/> leaves out who is on a pause.</summary>
 		double Skill(string roleId, bool now)
 		{
 			var sum = 0.0;
 			foreach (var employee in State.Team)
-				if (employee.RoleId == roleId && !(now && IsIdle(employee))) sum += employee.Skill;
+				if (employee.Here && employee.RoleId == roleId && !(now && IsIdle(employee))) sum += Able(employee);
 			return sum;
 		}
 
 		/// <summary>Customers the team can serve in an hour. Missing baristas and cashiers are covered by the owner, more slowly.</summary>
-		public double ServedPerHour => Capacity(false);
+		public double ServedPerHour
+		{
+			get
+			{
+				// The average of the week: mornings and evenings have different people.
+				var sum = 0.0;
+				for (var slot = 0; slot < WeekSlots; slot++)
+				{
+					var people = 0;
+					foreach (var employee in State.Team)
+						if ((employee.Week >> slot & 1) != 0 && employee.Contract != Contract.Outsourced) people++;
+					sum += Capacity(PlannedIn(RoleIds.Barista, slot), PlannedIn(RoleIds.Cashier, slot), PlannedIn(RoleIds.Manager, slot), people);
+				}
+				return sum / WeekSlots;
+			}
+		}
 
 		/// <summary>While somebody is on a pause nobody jumps in: the queue simply stands.</summary>
-		double Capacity(bool now)
+		double CapacityNow() => Capacity(Here(RoleIds.Barista) == 0 ? 0 : Math.Max(1e-9, Skill(RoleIds.Barista, true)), Here(RoleIds.Cashier) == 0 ? 0 : Math.Max(1e-9, Skill(RoleIds.Cashier, true)), Skill(RoleIds.Manager, true), PeopleHere);
+
+		/// <summary>From the skill in each place; 0 means nobody is planned there and the owner does it.</summary>
+		double Capacity(double baristas, double cashiers, double manager, int people)
 		{
-			var noBarista = Count(RoleIds.Barista) == 0;
-			var noCashier = Count(RoleIds.Cashier) == 0;
+			if (!MenuIsReady) WorkOutMenu();
 			double capacity;
-			if (noBarista && noCashier) capacity = 5.8;
-			else capacity = Math.Min(noBarista ? 7 : Skill(RoleIds.Barista, now) * 11, noCashier ? 10 : Skill(RoleIds.Cashier, now) * 22);
-			var manager = Skill(RoleIds.Manager, now);
+			if (baristas == 0 && cashiers == 0) capacity = 5.8 * Alone(_baristaSpeed * _tillSpeed) / _effort;
+			else capacity = Math.Min((baristas == 0 ? 7 : baristas * 11) * _baristaSpeed / _effort, (cashiers == 0 ? 10 : cashiers * 22) * _tillSpeed);
 			// A small team arranges itself; a big one without a manager gets in its own way.
 			if (manager > 0) capacity *= 1 + 0.10 * manager;
-			else if (State.Team.Count >= BigTeam) capacity *= 0.70;
-			return capacity;
+			else if (people >= BigTeam) capacity *= 0.70;
+			// The owner is in the other shop, and nobody was told to stand in.
+			if (State.Alone && manager <= 0) capacity *= baristas == 0 || cashiers == 0 ? 0.5 : 0.92;
+			// More people do not make the machine quicker.
+			return _machineCups > 0 ? Math.Min(capacity, _machineCups) : capacity;
 		}
+
+		/// <summary>One person who does everything waits less for machines, but a broken till hurts all the same.</summary>
+		static double Alone(double speed) => speed > 1 ? 1 + (speed - 1) * 0.3 : speed;
 
 		/// <summary>Customers who want to come in on an average day with the business as it is now.</summary>
 		public double CustomersPerDay => Demand(false);
 
-		double Demand(bool now)
+		double Demand(bool now) => Demand(now, _location);
+
+		double Demand(bool now, Location location)
 		{
-			var customers = 72 * (0.5 + (State.Rating - 1) / 4 * 1.5);
+			var customers = 72 * location.People * (1 + location.Talk * RatingPart * ((State.Rating - 1) / 4 * 1.5 - 0.5));
+			if (location == _location) customers *= RivalFactor();
 			customers *= CurrentInterior?.Appeal ?? 1;
-			customers *= Catalog.PriceDemand[State.PriceLevel];
-			customers *= 1 + 0.35 * Skill(RoleIds.Marketing, now);
+			customers *= MenuDemand(location);
+			if (!now) customers *= HappyDay(location);
+			customers *= 1 + 0.35 * (now ? Skill(RoleIds.Marketing, true) : Planned(RoleIds.Marketing));
 			customers *= FollowersFactor;
-			if (HasSoftware(SoftwareIds.Loyalty)) customers *= 1.10;
+			if (HasSoftware(SoftwareIds.Loyalty)) customers *= 1 + 0.10 * location.Talk;
 			if (HasSoftware(SoftwareIds.OnlineOrders)) customers *= 1.15;
 			if (State.AdMinutes > 0) customers *= AdsFactor;
 			return customers;
 		}
 
+		/// <summary>An average day of the week as it is planned.</summary>
 		public double WagesPerDay
 		{
 			get
 			{
 				var sum = 0.0;
-				foreach (var employee in State.Team) sum += employee.DayWage;
-				return HasSoftware(SoftwareIds.Shifts) ? sum * 0.95 : sum;
+				foreach (var employee in State.Team)
+					if (employee.StartDay <= Day) sum += WageOf(employee) * Bits(employee.Week) / WeekSlots;
+				return sum;
 			}
 		}
 
@@ -182,7 +216,9 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
-		public double FixedCostsPerDay => Catalog.DayRent + WagesPerDay + SoftwarePerDay;
+		public double FixedCostsPerDay => _location.Rent + Catalog.DayPower + _morePower + EquipmentPerDay + WagesPerDay + SoftwarePerDay;
+
+		const string KeepForOpening = "Keep the money for the opening";
 
 		/// <summary>Why the shop closed by itself; {0} is the day.</summary>
 		public const string OutOfMoney = "The shop ran out of money on day {0} and closed. Cut the costs and open again: working alone always pays the rent.";
@@ -195,10 +231,10 @@ namespace WebArtWork.CoffeeShop
 			if (interior == null) return "Unknown interior";
 			if (State.InteriorId == id) return "In use";
 			if (State.OwnedInteriors.Contains(id)) return null;
-			if (State.Cash < interior.Price) return "Not enough money";
+			if (Spendable < interior.Price) return OpeningCosts > 0 ? KeepForOpening : "Not enough money";
 			// Without a till the shop cannot open, so a first purchase must never make the till impossible.
 			var till = Catalog.Software(SoftwareIds.Pos).Price;
-			if (!HasSoftware(SoftwareIds.Pos) && State.Cash - interior.Price < till) return "Buy the till system first";
+			if (!HasSoftware(SoftwareIds.Pos) && Spendable - interior.Price < till) return "Buy the till system first";
 			return null;
 		}
 
@@ -215,7 +251,7 @@ namespace WebArtWork.CoffeeShop
 			var isNew = State.InteriorId != null && State.InteriorId != id;
 			State.InteriorId = id;
 			if (isNew && State.Total.Served > 0) News(SocialTexts.NewLook, "Table");
-			State.SeatsBusy = Math.Min(State.SeatsBusy, Catalog.Interior(id).Seats);
+			State.SeatsBusy = Math.Min(State.SeatsBusy, Seats);
 			_ratesReady = false;
 			return null;
 		}
@@ -230,7 +266,7 @@ namespace WebArtWork.CoffeeShop
 				if (!HasSoftware(SoftwareIds.Pos)) return "Buy the till system first";
 				if (CurrentInterior == null) return "Choose an interior first";
 			}
-			return State.Cash < software.Price ? "Not enough money" : null;
+			return Spendable < software.Price ? OpeningCosts > 0 ? KeepForOpening : "Not enough money" : null;
 		}
 
 		public string BuySoftware(string id)
@@ -254,20 +290,21 @@ namespace WebArtWork.CoffeeShop
 			return true;
 		}
 
-		/// <summary>Three people who would take the job today. The same day always shows the same three.</summary>
+		/// <summary>Three people who would take the job. The same day always shows the same ones; somebody new comes for each one who was hired.</summary>
 		public List<Employee> Candidates(string roleId)
 		{
 			var role = Catalog.Role(roleId);
 			var list = new List<Employee>();
 			if (role == null) return list;
-			for (var i = 0; i < 3; i++)
+			for (var i = 0; list.Count < 3 && i < 12; i++)
 			{
-				var seed = Chance.Mix(Chance.Hash(roleId) + (ulong)Day * 31 + (ulong)i * 7919);
+				var seed = Chance.Mix(Chance.Hash(roleId) + (State.Branch ? 977UL : 0) + (ulong)Day * 31 + (ulong)i * 7919);
 				var candidate = new Employee
 				{
 					Id = roleId + "-" + Day + "-" + i,
 					RoleId = roleId,
-					Name = FreeName(Chance.Hash(roleId) + (ulong)Day * 5 + (ulong)i * 7, list),
+					StartDay = i == 0 && Count(roleId) == 0 ? Day : Day + 1 + (long)(Chance.Unit(Chance.Mix(seed + 5)) * 5),
+					Name = FreeName(Chance.Hash(roleId) + (State.Branch ? 11UL : 0) + (ulong)Day * 5 + (ulong)i * 7, list),
 					Skill = Math.Round(0.80 + 0.45 * Chance.Unit(seed), 2),
 				};
 				// Better people ask for more, but some are a bargain.
@@ -294,7 +331,8 @@ namespace WebArtWork.CoffeeShop
 		{
 			var role = Catalog.Role(roleId);
 			if (role == null) return "Unknown role";
-			if (Count(roleId) >= role.Limit) return "No free place";
+			if (Count(roleId) >= TeamLimit(role)) return "No free place";
+			if (State.TaxGroup == 2 && Employed >= Taxes2026.Group2People) return PeopleOfGroup2;
 			return State.Cash <= 0 ? "Not enough money" : null;
 		}
 
@@ -303,9 +341,7 @@ namespace WebArtWork.CoffeeShop
 			var problem = WhyNotHire(candidate.RoleId);
 			if (problem != null) return problem;
 			if (State.Team.Exists(e => e.Id == candidate.Id)) return "Already hired";
-			// Nobody takes a pause in the first hour.
-			candidate.AwakeHour = HourNumber;
-			State.Team.Add(candidate);
+			TakeOn(candidate);
 			LookAtTeam();
 			_ratesReady = false;
 			return null;
@@ -315,20 +351,16 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (State.Team.RemoveAll(e => e.Id == employeeId) == 0) return false;
 			State.Reviews.Forget(employeeId);
+			if (!State.OwnPlan) PlanWeek();
 			LookAtTeam();
 			_ratesReady = false;
 			return true;
 		}
 
-		public void SetPriceLevel(int level)
-		{
-			State.PriceLevel = Math.Max(0, Math.Min(Catalog.PriceFactors.Length - 1, level));
-			_ratesReady = false;
-		}
-
 		public bool OpenShop()
 		{
 			if (State.Open || !CanOpen) return false;
+			PayOpening();
 			State.Open = true;
 			State.ClosedReason = null;
 			_ratesReady = false;
@@ -336,6 +368,13 @@ namespace WebArtWork.CoffeeShop
 			FirstStock();
 			if (State.Page.Published == 0) News(SocialTexts.Opened, "Sign");
 			return true;
+		}
+
+		/// <summary>The owner is in the other shop now, or came back.</summary>
+		internal void SetAlone(bool alone)
+		{
+			State.Alone = alone;
+			_ratesReady = false;
 		}
 
 		/// <summary>Closes the shop: time in the business stands still, nothing is earned and nothing is paid.</summary>
@@ -370,56 +409,127 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>Moves the business on by game minutes. Stops early if the shop runs out of money.</summary>
-		public void Advance(long ticks, IBusinessListener listener = null)
+		/// <returns>The minutes that counted: fewer when the shop closed by itself.</returns>
+		public long Advance(long ticks, IBusinessListener listener = null)
 		{
-			for (; ticks > 0 && State.Open; ticks--) Step(listener);
+			var all = ticks;
+			while (ticks > 0 && State.Open)
+			{
+				// Nothing happens at night.
+				var night = TickOfDay;
+				if (night >= OpenTicks)
+				{
+					var rest = Math.Min(ticks, DayTicks - night);
+					State.Tick += rest;
+					ticks -= rest;
+					continue;
+				}
+				var quiet = QuietMinutes(night, ticks);
+				if (quiet > 0)
+				{
+					ticks -= quiet;
+					continue;
+				}
+				Step(night, listener);
+				ticks--;
+			}
+			return all - ticks;
 		}
 
-		void Step(IBusinessListener listener)
+		/// <summary>
+		/// Minutes in which nobody comes, waits or works by hand, and nothing is planned. The same sums as in <see cref="Step"/>, in the
+		/// same order, without asking every minute what could happen. Returns how many minutes passed; 0 when something happens now.
+		/// </summary>
+		int QuietMinutes(int tick, long most)
 		{
 			var s = State;
-			var tick = TickOfDay;
-
-			if (tick >= OpenTicks)
+			if (s.Queue > 0 || !_dayReady || !_ratesReady || !_arrivalsReady || ShiftRole != null || WantsOrder || (s.AdMinutes | s.SupplyMinutes | s.BookMinutes) != 0) return 0;
+			var inHour = tick % HourTicks;
+			// The first and the last minute of an hour have their own work.
+			if (inHour == 0) return 0;
+			var end = tick - inHour + HourTicks - 1;
+			end = Math.Min(end, Math.Min(Math.Min(_nextChange, _nextFailure), _nextRegular));
+			if (tick <= PostTick) end = Math.Min(end, PostTick);
+			end = (int)Math.Min(end, Math.Min(tick + most, tick + (_nextDelivery - s.Tick)));
+			var (arrivals, service, leave, seats) = (s.ArrivalPart, s.ServicePart, s.LeavePart, s.SeatsBusy);
+			var (perTick, work, stay) = (_arrivalsPerTick, _servicePerTick, _stayNow);
+			var at = tick;
+			while (at < end)
 			{
-				s.Tick++;
-				return;
+				var next = arrivals + perTick;
+				if (next >= 1) break;
+				arrivals = next;
+				service += work;
+				if (service > 1) service = 1;
+				if (seats > 0)
+				{
+					leave += seats / stay;
+					while (leave >= 1 && seats > 0)
+					{
+						leave -= 1;
+						seats--;
+					}
+				}
+				at++;
 			}
+			if (at == tick) return 0;
+			(s.ArrivalPart, s.ServicePart, s.LeavePart, s.SeatsBusy) = (arrivals, service, leave, seats);
+			s.Tick += at - tick;
+			return at - tick;
+		}
 
+		/// <summary>The first minute of a day, or the first one after the game was loaded.</summary>
+		bool _dayReady;
+
+		void Step(int tick, IBusinessListener listener)
+		{
+			var s = State;
+
+			if ((tick == 0 || !_dayReady) && s.StaffDay != Day) StaffMorning(listener);
 			if (!_ratesReady || tick % HourTicks == 0 || tick >= _nextChange) WorkOutRates(tick / HourTicks);
 			else if (!_arrivalsReady) WorkOutArrivals(tick / HourTicks);
 
-			if (s.LastDeliveryId == 0) FirstStock();
+			if (tick == 0 || !_dayReady)
+			{
+				if (s.TillDay != Day) OpenTill();
+				if (s.BillsDay != Day)
+				{
+					BillsMorning(listener);
+					if (!s.Open) return;
+					RivalsMorning();
+					EquipmentMorning(listener);
+					OutsideMorning(listener);
+				}
+				if (s.RegularsDay != Day)
+				{
+					s.RegularsDay = Day;
+					RegularsMorning(listener);
+					WorkOutArrivals(tick / HourTicks);
+				}
+				PlanRegulars(tick);
+				if (s.LastDeliveryId == 0) FirstStock();
+				if (_failureDay != Day) PlanFailures(tick);
+				_dayReady = true;
+			}
 			if (s.Tick >= _nextDelivery) Deliveries(listener);
 			if (tick == PostTick) PostOfTheDay(listener);
-			if (_failureDay != Day) PlanFailures(tick);
 			if (tick >= _nextFailure) FailuresOfTheDay(tick, listener);
 
-			Pay(ref s.Today.Wages, ref s.Total.Wages, _wagesPerTick);
-			Pay(ref s.Today.Rent, ref s.Total.Rent, _rentPerTick);
-			Pay(ref s.Today.Software, ref s.Total.Software, _softwarePerTick);
+			if (tick % HourTicks == 0)
+			{
+				CostsOfTheHour();
+				OutsideHour(tick / HourTicks, listener);
+			}
 
 			s.ArrivalPart += _arrivalsPerTick;
 			while (s.ArrivalPart >= 1)
 			{
 				s.ArrivalPart -= 1;
-				s.Today.Arrived++;
-				s.Total.Arrived++;
-				s.HourArrived++;
-				if (s.Queue < QueueLimit)
-				{
-					Join();
-					listener?.CustomerJoined();
-				}
-				else
-				{
-					Lose(1);
-					listener?.CustomerLost();
-					Complain(s.Total.Arrived, true, listener);
-				}
+				Arrive(0, listener);
 			}
+			if (tick >= _nextRegular) RegularsCome(tick, listener);
 
-			TakeOrder(listener);
+			if (WantsOrder) TakeOrder(listener);
 
 			// Work does not pile up while nobody waits: at most one order can be ready in advance.
 			s.ServicePart = TeamServes ? s.ServicePart + _servicePerTick : Math.Min(1, s.ServicePart + _servicePerTick);
@@ -427,16 +537,18 @@ namespace WebArtWork.CoffeeShop
 			{
 				s.ServicePart -= 1;
 				var waiter = TakeFromLine(false);
-				var order = NextOrder(out var missing);
+				_guest = RegularOf(waiter.Number);
+				var order = NextOrder(_teamOrder, out var missing);
 				if (order == null) LeaveWithout(waiter, missing, listener);
 				else ServeByTeam(order, waiter, listener);
+				_guest = null;
 			}
-			LosePatience(listener);
-			Neglect(listener);
+			if (s.Queue > 0) LosePatience(listener);
+			if (ShiftRole != null) Neglect(listener);
 
 			if (s.SeatsBusy > 0)
 			{
-				s.LeavePart += s.SeatsBusy / StayTicks;
+				s.LeavePart += s.SeatsBusy / _stayNow;
 				while (s.LeavePart >= 1 && s.SeatsBusy > 0)
 				{
 					s.LeavePart -= 1;
@@ -444,10 +556,42 @@ namespace WebArtWork.CoffeeShop
 				}
 			}
 
-			UseMinutes();
+			if ((s.AdMinutes | s.SupplyMinutes | s.BookMinutes) != 0) UseMinutes();
 			s.Tick++;
 			if ((tick + 1) % HourTicks == 0) EndHour();
 			if (tick + 1 == OpenTicks) EndDay(listener);
+		}
+
+		/// <summary>Somebody comes in and queues, or sees the queue and goes. The number of a stranger is the next one; a regular brings their own.</summary>
+		void Arrive(long number, IBusinessListener listener)
+		{
+			var s = State;
+			s.Today.Arrived++;
+			s.Total.Arrived++;
+			s.HourArrived++;
+			if (number == 0) number = s.Total.Arrived;
+			if (s.Queue < QueueLimit)
+			{
+				Join(number);
+				listener?.CustomerJoined();
+				return;
+			}
+			Lose(1);
+			listener?.CustomerLost();
+			_guest = RegularOf(number);
+			Complain(number, true, listener);
+			_guest = null;
+			Disappointed(number, 0.10, listener);
+		}
+
+		/// <summary>Counted at the start of an hour: what changes in between costs something from the next one.</summary>
+		void CostsOfTheHour()
+		{
+			var s = State;
+			// People get their money twice a month.
+			Book(ref s.Today.Wages, ref s.Total.Wages, _wagesPerHour);
+			s.WagesOwed += _wagesPerHour;
+			GrowBills();
 		}
 
 		void Lose(int count)
@@ -457,13 +601,7 @@ namespace WebArtWork.CoffeeShop
 			State.HourLost += count;
 		}
 
-		void Pay(ref double today, ref double total, double amount)
-		{
-			Book(ref today, ref total, amount);
-			State.Cash -= amount;
-		}
-
-		/// <summary>A cost that was paid for earlier: goods were bought when they came.</summary>
+		/// <summary>A cost on the day it belongs to. It is paid at another time: goods before, wages and bills later.</summary>
 		static void Book(ref double today, ref double total, double amount)
 		{
 			today += amount;
@@ -473,8 +611,10 @@ namespace WebArtWork.CoffeeShop
 		void WorkOutArrivals(int hour)
 		{
 			var dayMood = 0.88 + 0.24 * Chance.Unit(Chance.Mix((ulong)Day * 104729));
-			var weekend = (Day - 1) % 7 >= 5 ? 1.2 : 1.0;
-			_arrivalsPerTick = Demand(true) * dayMood * weekend * HourWeights[hour] / OpenTicks;
+			var demand = Demand(true);
+			CountStrangers(demand);
+			_arrivalsPerTick = Moving ? 0 : _strangers * demand * OutsideGuests * dayMood * StreetOn(_location, Day) * _location.Hours[hour] / OpenTicks;
+			if (State.HappyHour && IsHappy(hour)) _arrivalsPerTick *= HappyGuests;
 			_arrivalsReady = true;
 		}
 
@@ -482,92 +622,121 @@ namespace WebArtWork.CoffeeShop
 		{
 			var s = State;
 			LookAtTeam();
+			WorkOutSupply(hour);
 			WorkOutArrivals(hour);
-			_servicePerTick = Capacity(true) / HourTicks;
-			_wagesPerTick = WagesPerDay / OpenTicks;
-			_rentPerTick = Catalog.DayRent / OpenTicks;
-			_softwarePerTick = SoftwarePerDay / OpenTicks;
+			_servicePerTick = CapacityNow() / HourTicks;
+			var (wages, social) = (0.0, 0.0);
+			foreach (var employee in s.Team)
+				if (employee.Here)
+				{
+					var wage = WageOf(employee);
+					wages += wage;
+					if (employee.Contract != Contract.Outsourced) social += wage;
+				}
+			_wagesPerHour = wages / OpenHours;
+			_socialPerHour = social * Taxes2026.WageSocial / OpenHours;
+			WorkOutBills();
 
-			var fines = (Skill(RoleIds.Accountant, true) > 0 ? 0 : 0.025) + (HasSoftware(SoftwareIds.Accounting) ? 0 : 0.015);
-			if (s.BookMinutes > 0) fines *= BooksFactor;
-			_taxRate = SalesTax + fines;
-
-			var cook = Skill(RoleIds.PastryCook, true);
-			_dessertFactor = cook > 0 ? 1 + 0.8 * cook : 1;
-			_cook = Count(RoleIds.PastryCook) > 0;
-			_seats = CurrentInterior?.Seats ?? 0;
+			var cook = Here(RoleIds.PastryCook) > 0 ? Skill(RoleIds.PastryCook, true) : Best(RoleIds.PastryCook);
+			_dessertFactor = (cook > 0 ? (1 + 0.8 * cook) * _ovenTaste : 1) * _displayTaste;
+			_cook = Best(RoleIds.PastryCook) > 0;
+			_seats = Seats + (TerraceIsOpen ? _location.Terrace : 0);
+			_stayNow = _stayTicks * WeatherStay;
 			WorkOutFailures();
+			CheckGoodsOfMenu();
+			if (!MenuIsReady) WorkOutMenu();
 			_ratesReady = true;
 		}
 
 		/// <summary>What the next guest wants. Worked out from the guest's number, so it is the same however time was cut. Null when it is
 		/// sold out and they do not want anything else.</summary>
-		Order NextOrder(out int missing)
+		Order NextOrder(out int missing) => NextOrder(new Order(), out missing);
+
+		/// <summary>Guests of the team are served at once, so all of them share one order.</summary>
+		readonly Order _teamOrder = new Order();
+
+		Order NextOrder(Order order, out int missing)
 		{
 			missing = -1;
 			var s = State;
 			if (!_ratesReady) WorkOutRates(TickOfDay / HourTicks);
 			var luck = Chance.Mix((ulong)(++s.CustomerNumber) * 2654435761);
-			var drink = Catalog.Drinks[(int)(luck % (ulong)Catalog.Drinks.Count)];
-			var plant = NeedsMilk(drink) && Chance.Of(s.CustomerNumber, 201) < PlantMilkShare;
+			var hour = Math.Min(OpenHours - 1, TickOfDay / HourTicks);
+			var usual = _guest == null ? -1 : Favourite(_guest, hour);
+			var line = usual >= 0 ? usual : ChooseDrink(Chance.Unit(luck), hour);
+			var drink = AllDrinks[line];
+			var plant = _guest == null && NeedsMilk(drink) && Chance.Of(s.CustomerNumber, 201) < PlantMilkShare;
 			var lacks = Lacks(drink.Recipe, plant);
 			if (lacks >= 0)
 			{
 				SoldOut(missing = lacks);
-				drink = Chance.Of(s.CustomerNumber, 202) < TakesAnother ? Another(s.CustomerNumber, plant) : null;
-				if (drink == null) return null;
+				line = Chance.Of(s.CustomerNumber, 202) < TakesAnother ? Another(s.CustomerNumber, plant) : -1;
+				if (line < 0) return null;
+				drink = AllDrinks[line];
 				plant = false;
 			}
-			var stays = s.SeatsBusy < _seats && Chance.Unit(Chance.Mix(luck + 1)) < 0.65;
-			var chance = (stays ? 0.30 : 0.12) * _dessertFactor * (s.FreshDesserts > 0 ? FreshDessertsFactor : 1);
+			order.Kind = KindOf(s.CustomerNumber);
+			var stays = order.Kind != GuestKind.Hurry && s.SeatsBusy < _seats;
+			var chance = (stays ? 0.30 : 0.12) * _dessertFactor * (s.FreshDesserts > 0 ? FreshDessertsFactor : 1) * _dessertTaste * DessertHours[hour];
 			var dessert = Chance.Unit(Chance.Mix(luck + 2)) < chance;
 			if (dessert && (lacks = LacksDesserts()) >= 0)
 			{
 				SoldOut(lacks);
 				dessert = false;
 			}
-			return new Order
+			var sandwich = !dessert && _sandwichTaste > 0 && Chance.Of(s.CustomerNumber, 240) < SandwichShare * _sandwichTaste * SandwichHours[hour];
+			if (sandwich && !_shelves[Sandwiches].Has(1 + Reserved(Sandwiches)))
 			{
-				Drink = drink,
-				PlantMilk = plant,
-				Dessert = dessert,
-				WantsToStay = stays,
-				Amount = Math.Round((drink.Price + (dessert ? Catalog.DessertPrice : 0)) * Catalog.PriceFactors[s.PriceLevel]),
-			};
+				SoldOut(Sandwiches);
+				sandwich = false;
+			}
+			order.Drink = drink;
+			order.PlantMilk = plant;
+			order.Card = _supply != Supply.Candles && Chance.Of(s.CustomerNumber, 210) < Catalog.CardShare;
+			order.Dessert = dessert;
+			order.WantsToStay = stays;
+			order.Sandwich = sandwich;
+			order.Price = PriceNow(_menu[line], hour);
+			order.SnackPrice = dessert ? SnackPriceNow(DessertOnMenu, hour) : sandwich ? SnackPriceNow(SandwichOnMenu, hour) : 0;
+			order.Amount = order.Price + order.SnackPrice;
+			order.FullPrice = (int)order.Price;
+			order.Regular = _guest;
+			if (_guest != null) UseCard(_guest, order);
+			return order;
 		}
 
-		Sale Complete(Order order)
+		Sale Complete(Order order, bool unpaid, string personId)
 		{
 			var s = State;
 			if (!_ratesReady) WorkOutRates(TickOfDay / HourTicks);
-			var stays = order.WantsToStay && s.SeatsBusy < _seats;
+			// Who does not pay does not sit down either.
+			var stays = order.WantsToStay && !unpaid && s.SeatsBusy < _seats;
 			if (stays) s.SeatsBusy++;
 
 			var amount = order.Amount;
-			var ingredients = Use(order.Drink.Recipe, order.PlantMilk) + (order.Dessert ? TakeDessert() : 0);
+			var ingredients = Use(order.Drink.Recipe, order.PlantMilk) + (order.Dessert ? TakeDessert() : order.Sandwich ? _shelves[Sandwiches].Take(1) : 0);
 
-			s.Cash += amount;
-			s.Today.Sales += amount;
-			s.Total.Sales += amount;
+			Ring(order, unpaid, stays, personId);
 			Book(ref s.Today.Ingredients, ref s.Total.Ingredients, ingredients);
-			Pay(ref s.Today.Taxes, ref s.Total.Taxes, amount * _taxRate);
+			if (!unpaid) TaxSale(amount);
 			s.Today.Served++;
 			s.Total.Served++;
 			s.HourServed++;
-			return new Sale { Drink = order.Drink.Name, Dessert = order.Dessert, StaysInside = stays, Amount = amount };
+			return new Sale { Drink = order.Drink.Name, Dessert = order.Dessert, Sandwich = order.Sandwich, StaysInside = stays, Amount = amount, Unpaid = unpaid, Card = order.Card };
 		}
 
 		void EndHour()
 		{
 			var s = State;
 			// The owner wipes the tables too, but cannot keep up with a full shop.
-			s.Cleanliness = Clamp(s.Cleanliness - s.HourServed * 0.004 + 0.02 + 0.10 * Skill(RoleIds.Cleaner, true), 0.2, 1);
+			s.Cleanliness = Clamp(s.Cleanliness - s.HourServed * 0.004 + 0.02 + _washing + 0.10 * Skill(RoleIds.Cleaner, true), 0.2, 1);
 
 			if (s.HourServed + s.HourLost > 0)
 			{
 				var served = s.HourServed / (double)(s.HourServed + s.HourLost);
-				var baristas = Count(RoleIds.Barista);
+				var baristas = Here(RoleIds.Barista);
 				var coffee = baristas > 0 ? Clamp((Skill(RoleIds.Barista, false) / baristas - 0.6) / 0.65, 0, 1) : 0.4;
+				coffee = Clamp(coffee + _coffeeQuality, 0, 1);
 				var score = 0.50 * served * served + 0.20 * s.Cleanliness + 0.15 * (CurrentInterior?.Comfort ?? 0) + 0.15 * coffee;
 				var target = 1 + 4 * score;
 				s.Rating = Clamp(s.Rating + (target - s.Rating) * 0.02, 1, 5);
@@ -580,6 +749,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var s = State;
 			// Whoever still waits at closing time goes home without coffee.
+			foreach (var waiter in s.Line) Disappointed(waiter.Number, 0.05, listener);
 			Lose(s.Queue);
 			s.HourLost = 0;
 			s.Queue = 0;
@@ -590,6 +760,8 @@ namespace WebArtWork.CoffeeShop
 			s.Cleanliness = Math.Min(1, s.Cleanliness + 0.10);
 
 			ThrowAway();
+			Counting = false;
+			WorkOutSupply(OpenHours);
 
 			var day = s.Today;
 			day.Day = s.Tick / DayTicks + 1;
@@ -597,16 +769,37 @@ namespace WebArtWork.CoffeeShop
 			if (s.Days.Count > DaysKept) s.Days.RemoveAt(0);
 			s.Today = new Ledger();
 			RecordDay(day);
+			CloseTill(day);
+			EquipmentEvening(day);
 			OrderGoods();
+			StaffEvening(day, listener);
+			GoalsOfTheDay(listener);
+			day.Round();
 			listener?.DayEnded(day);
 
 			// Goods are money too: a big delivery alone never closes the shop.
-			if (Worth < Overdraft && day.Profit < 0)
+			if (Worth + (s.Loan?.Left ?? 0) < Overdraft && day.Profit < 0 && ProfitOfTheWeek < 0)
 			{
-				s.Open = false;
-				s.ClosedReason = string.Format(OutOfMoney, day.Day);
-				listener?.ShopClosed(s.ClosedReason);
+				CloseByItself(OutOfMoney, day.Day, listener);
 			}
+		}
+
+		/// <summary>One bad day happens: rain, a holiday, no power. A bad week is something else.</summary>
+		double ProfitOfTheWeek
+		{
+			get
+			{
+				var sum = 0.0;
+				for (var i = Math.Max(0, State.Days.Count - 7); i < State.Days.Count; i++) sum += State.Days[i].Profit;
+				return sum;
+			}
+		}
+
+		void CloseByItself(string reason, long day, IBusinessListener listener)
+		{
+			State.Open = false;
+			State.ClosedReason = string.Format(reason, day);
+			listener?.ShopClosed(State.ClosedReason);
 		}
 
 		static double Clamp(double value, double min, double max) => value < min ? min : value > max ? max : value;

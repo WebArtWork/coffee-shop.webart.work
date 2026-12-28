@@ -11,9 +11,19 @@ namespace WebArtWork.CoffeeShop
 	{
 		public Drink Drink;
 		public bool Dessert;
+		public bool Sandwich;
 		/// <summary>The guest does not drink cow milk.</summary>
 		public bool PlantMilk;
 		public bool WantsToStay;
+		public GuestKind Kind;
+		/// <summary>Null when it is nobody the shop knows.</summary>
+		public Regular Regular;
+		/// <summary>The price without a loyalty card.</summary>
+		public int FullPrice;
+		/// <summary>Pays by card, not in cash.</summary>
+		public bool Card;
+		/// <summary>What the drink and the dessert or sandwich cost now, and both together.</summary>
+		public double Price, SnackPrice;
 		public double Amount;
 	}
 
@@ -32,6 +42,17 @@ namespace WebArtWork.CoffeeShop
 		public double Ordered;
 		/// <summary>Shop minutes added to the advertising, the watched stock or the books in order.</summary>
 		public int Minutes;
+		/// <summary>The drawer was counted; the next day less cash goes wrong.</summary>
+		public bool Counted;
+		/// <summary>The coffee machine was cleaned in the evening.</summary>
+		public bool Cleaned;
+		/// <summary>The kind of equipment the manager called the service for; null when it was something else.</summary>
+		public string Serviced;
+		/// <summary>Who learned something from the manager.</summary>
+		public string Taught;
+		/// <summary>The bill the accountant paid; null when there was none.</summary>
+		public string PaidBill;
+		public double Paid;
 		/// <summary>Part of the shop that got clean, 0 to 1.</summary>
 		public double Clean;
 		/// <summary>What the guest wrote about it; null when they wrote nothing.</summary>
@@ -96,7 +117,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			ShiftRole = null;
 			MyOrder = null;
-			WantsOrder = false;
+			WantsOrder = Counting = false;
 			GuestIsCalm = false;
 			Draft = null;
 			_ratesReady = false;
@@ -111,7 +132,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			get
 			{
-				var alone = (ShiftRole == RoleIds.Barista || ShiftRole == RoleIds.Cashier) && Count(ShiftRole) == 0;
+				var alone = (ShiftRole == RoleIds.Barista || ShiftRole == RoleIds.Cashier) && Here(ShiftRole) == 0;
 				return TeamQueue > (alone ? PatientQueue : 0);
 			}
 		}
@@ -119,7 +140,9 @@ namespace WebArtWork.CoffeeShop
 		void TakeOrder(IBusinessListener listener)
 		{
 			if (!WantsOrder || MyOrder != null || State.Queue == 0 || (ShiftRole != RoleIds.Barista && ShiftRole != RoleIds.Cashier)) return;
+			_guest = RegularOf(State.Line[0].Number);
 			MyOrder = NextOrder(out var missing);
+			_guest = null;
 			if (MyOrder == null)
 			{
 				LeaveWithout(TakeFromLine(false), missing, listener);
@@ -141,13 +164,27 @@ namespace WebArtWork.CoffeeShop
 			{
 				case RoleIds.Barista:
 				case RoleIds.Cashier:
-					if (MyOrder == null) return null;
+					if (MyOrder == null)
+					{
+						if (!Counting) return null;
+						Counting = false;
+						if (ShiftRole == RoleIds.Barista)
+						{
+							if (quality >= 0.5) s.CleanedDay = Day;
+							result.Cleaned = true;
+							break;
+						}
+						if (quality >= 0.5) s.CountedDay = Day;
+						result.Counted = true;
+						break;
+					}
 					var order = MyOrder;
 					var patience = MyGuestPatience;
+					_guest = State.Regulars.Contains(order.Regular) ? order.Regular : null;
 					TakeFromLine(true);
 					MyOrder = null;
 					WantsOrder = false;
-					var sale = Complete(order);
+					var sale = Complete(order, _guest == null && Chance.Of(s.Total.Served + 1, 108) < UnpaidByHand, OwnerId);
 					result.Failure = FailByHand(order, quality, ref sale);
 					result.Sale = sale;
 					// Good work gets a tip, and people remember a bad coffee longer than a good one.
@@ -155,12 +192,24 @@ namespace WebArtWork.CoffeeShop
 					s.Cash += result.Tip;
 					s.Today.Sales += result.Tip;
 					s.Total.Sales += result.Tip;
+					LastReceipt.Tip = result.Tip;
 					Rate(0.002 * (quality - 0.5));
 					// Who runs away writes nothing.
 					if (!sale.Unpaid) result.Review = TellAboutPlayer(quality, patience);
+					if (_guest != null)
+					{
+						if (ShiftRole == RoleIds.Barista) _guest.Known = true;
+						Visited(_guest, order, 1 - patience, quality, sale.Refund, OwnerId, null);
+					}
+					else if (!sale.Unpaid && !sale.Refund) MayComeAgain(order, 1 - patience, quality, null);
+					_guest = null;
 					break;
 				case RoleIds.Manager:
 					Rate(quality >= 0.5 ? 0.008 * quality : -0.004);
+					var service = quality >= 0.5 ? ServiceAsked : null;
+					ServiceAsked = null;
+					if (service != null && CallService(service) == null) result.Serviced = service;
+					else result.Taught = Teach(quality)?.Name;
 					break;
 				case RoleIds.PastryCook:
 					result.Desserts = Math.Min(Math.Min(MostDesserts - s.FreshDesserts, CanBake), (int)Math.Round(TaskDesserts * quality));
@@ -170,7 +219,13 @@ namespace WebArtWork.CoffeeShop
 					result.Minutes = Add(ref s.SupplyMinutes, quality);
 					result.Ordered = OrderByHand(quality);
 					break;
-				case RoleIds.Accountant: result.Minutes = Add(ref s.BookMinutes, quality); break;
+				case RoleIds.Accountant:
+					result.Minutes = Add(ref s.BookMinutes, quality);
+					// Sales that were forgotten get their receipt, and the next bill is paid.
+					Untaxed(-0.5 * quality * s.UntaxedSales);
+					var next = quality >= 0.5 ? NextBill : null;
+					if (next != null && Settle(next, null)) (result.PaidBill, result.Paid) = (next.Kind, next.Amount);
+					break;
 				case RoleIds.Marketing:
 					result.Minutes = Add(ref s.AdMinutes, quality);
 					if (Draft != null) result.Post = Publish(Draft, quality, OwnerId, null, null);
@@ -194,17 +249,29 @@ namespace WebArtWork.CoffeeShop
 			var result = new WorkResult { RoleId = ShiftRole, Quality = 1, Shown = true };
 			if (ShiftRole == RoleIds.Barista || ShiftRole == RoleIds.Cashier)
 			{
-				if (MyOrder == null) return null;
+				if (MyOrder == null)
+				{
+					if (!Counting) return null;
+					Counting = false;
+					if (ShiftRole == RoleIds.Barista) (State.CleanedDay, result.Cleaned) = (Day, true);
+					else (State.CountedDay, result.Counted) = (Day, true);
+					MarkShown(ShiftRole);
+					return result;
+				}
 				var order = MyOrder;
 				TakeFromLine(true);
 				MyOrder = null;
 				WantsOrder = false;
-				result.Sale = Complete(order);
+				result.Sale = Complete(order, false, OwnerId);
+				if (State.Regulars.Contains(order.Regular)) Visited(order.Regular, order, 0.2, 0.9, false, null, null);
 				_ratesReady = false;
 			}
 			MarkShown(ShiftRole);
 			return result;
 		}
+
+		/// <summary>What the manager talks about now: the service comes when the task is done well.</summary>
+		public string ServiceAsked { get; set; }
 
 		void Rate(double change) => State.Rating = Clamp(State.Rating + change, 1, 5);
 

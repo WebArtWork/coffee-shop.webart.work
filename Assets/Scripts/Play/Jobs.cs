@@ -75,13 +75,59 @@ namespace WebArtWork.CoffeeShop
 	{
 		public BaristaJob(Business business, int seed) : base(business, seed) { }
 
+		protected override bool Lost => !Business.Counting && base.Lost;
+
+		protected override void Plan()
+		{
+			if (Business.StartCleaning()) CleanTheMachine();
+			else base.Plan();
+		}
+
+		/// <summary>The evening: a machine that is cleaned every day lives twice as long.</summary>
+		void CleanTheMachine()
+		{
+			Note = Say.It("Last hour. Clean the machine.");
+			Skill = Learning.Find(RoleIds.Barista, "Espresso");
+			Add(StepKind.Do, Spot.Machine, Say.It("Empty the old coffee")).Tip = Say.It("Knock out the old coffee and take the handles off.");
+			Add(StepKind.Timing, Spot.Machine, Say.It("Rinse the machine"), Timings.Rinse, Item.None, ShopSound.Pour).Tip = Say.It("Cleaning powder, then short rinses for 40 to 60 seconds. Old coffee oil makes tomorrow's coffee bitter.");
+			Add(StepKind.Timing, Spot.Steamer, Say.It("Clean the steam pipe"), Timings.SteamPipe, Item.None, ShopSound.Pour).Tip = Say.It("Dry milk blocks the pipe. Open the steam for 5 to 9 seconds and wipe it.");
+		}
+
 		protected override void Plan(Order order)
 		{
 			var name = order.Drink.Name;
-			Note = Say.It("Order: {0}", Say.It(name));
+			var guest = order.Regular;
+			var usual = guest != null && guest.Drink == order.Drink.Id;
+			Note = usual && guest.Known ? Say.It("{0} is here: the usual!", Say.It(guest.Name)) : guest != null ? Say.It("{0} orders: {1}", Say.It(guest.Name), Say.It(name)) : Say.It("Order: {0}", Say.It(name));
 			Skill = Learning.Find(RoleIds.Barista, name);
+			if (usual && guest.Known)
+			{
+				var options = new List<string> { Say.It(name) };
+				var first = Random.Next(Catalog.Drinks.Count);
+				for (var i = 0; options.Count < 3; i++)
+				{
+					var other = Catalog.Drinks[(first + i) % Catalog.Drinks.Count];
+					if (other.Id != order.Drink.Id && Business.OnMenu(other.Id).On || i > Catalog.Drinks.Count) options.Add(Say.It(other.Name));
+				}
+				Ask(Spot.HandOver, Say.It("The usual?"), Say.It(guest.Name), Say.It("Hello! The usual, please. What does this guest drink?"), Say.It("It is always: {0}.", Say.It(name)), Item.None, options.ToArray());
+			}
 			Add(StepKind.Do, Spot.Cups, Say.It("Take a cup")).Tip = Say.It("Every drink starts with a clean cup. They are by the grinder.");
-			if (name == "Tea")
+			// These two need no coffee.
+			if (name == "Lemonade")
+			{
+				Add(StepKind.Do, Spot.Milk, Say.It("Take lemons and ice"), Item.Cup).Tip = Say.It("Cold drinks start at the fridge. Fill half of the cup with ice.");
+				Add(StepKind.Timing, Spot.Cups, Say.It("Press the lemons and stir"), Timings.Stir, Item.Cup, ShopSound.Pour).Tip = Say.It("Two lemons and sugar. Stir until the sugar is gone, 15 to 25 seconds.");
+			}
+			else if (name == "Cocoa")
+				Add(StepKind.Do, Spot.Sugar, Say.It("Put cocoa and sugar into the cup"), Item.Cup).Tip = Say.It("Two big spoons of cocoa and a little sugar. The milk comes hot on top.");
+			else if (name == "Matcha latte")
+				Add(StepKind.Timing, Spot.Kettle, Say.It("Whisk the matcha"), Timings.Stir, Item.Cup, ShopSound.Pour).Tip = Say.It("A little water that does not boil, and whisk 15 to 25 seconds until there is foam.");
+			else if (name == "Filter coffee")
+			{
+				Add(StepKind.Timing, Spot.Grinder, Say.It("Grind the beans"), Timings.Grind, Item.Cup, ShopSound.Grind).Tip = Say.It("For a filter the coffee is ground coarser, like sea salt.");
+				Add(StepKind.Timing, Spot.Kettle, Say.It("Pour the water slowly"), Timings.Filter, Item.Cup, ShopSound.Pour).Tip = Say.It("In circles, a little at a time. The water runs through in about three minutes.");
+			}
+			else if (name == "Tea")
 			{
 				Add(StepKind.Timing, Spot.Kettle, Say.It("Let the tea draw"), Timings.Tea, Item.Cup, ShopSound.Pour).Tip = Say.It("The kettle is behind us. Black tea draws 3 to 5 minutes: longer makes it bitter.");
 			}
@@ -93,7 +139,9 @@ namespace WebArtWork.CoffeeShop
 			if (name == "Americano") Add(StepKind.Timing, Spot.Kettle, Say.It("Add hot water"), Timings.HotWater, Item.Coffee, ShopSound.Pour).Tip = Say.It("An americano is an espresso with hot water. About 10 seconds from the kettle behind us.");
 			// The more foam a drink has, the longer the milk is steamed.
 			if (name == "Flat white") Add(StepKind.Timing, Spot.Steamer, Say.It("Steam the milk: almost no foam"), Timings.FlatWhiteMilk, Item.Coffee, ShopSound.Pour).Tip = Say.It("A flat white has almost no foam. Stop at 15 to 19 seconds.");
-			if (name == "Latte") Add(StepKind.Timing, Spot.Steamer, Say.It("Steam the milk: a little foam"), Timings.LatteMilk, Item.Coffee, ShopSound.Pour).Tip = Say.It("A latte has a little foam. Stop at 20 to 24 seconds.");
+			if (name == "Iced latte") Add(StepKind.Do, Spot.Milk, Say.It("Add ice and cold milk"), Item.Coffee, ShopSound.Pour).Tip = Say.It("Ice first, then cold milk from the fridge. Nothing is steamed.");
+			if (name == "Seasonal latte") Add(StepKind.Do, Spot.Cups, Say.It("Add the syrup of the season"), Item.Coffee, ShopSound.Pour).Tip = Say.It("One pump of syrup, before the milk. Then it mixes by itself.");
+			if (name == "Latte" || name == "Cocoa" || name == "Matcha latte" || name == "Seasonal latte") Add(StepKind.Timing, Spot.Steamer, Say.It("Steam the milk: a little foam"), Timings.LatteMilk, Item.Coffee, ShopSound.Pour).Tip = Say.It("A latte has a little foam. Stop at 20 to 24 seconds.");
 			if (name == "Cappuccino") Add(StepKind.Timing, Spot.Steamer, Say.It("Steam the milk: a lot of foam"), Timings.CappuccinoMilk, Item.Coffee, ShopSound.Pour).Tip = Say.It("A cappuccino needs a lot of foam: 25 to 30 seconds. Longer burns the milk.");
 			Add(StepKind.Do, Spot.HandOver, Say.It("Hand over the drink"), Item.Coffee, ShopSound.Coin).Tip = Say.It("Put it on the green tray, look at the guest and smile.");
 		}
@@ -106,11 +154,39 @@ namespace WebArtWork.CoffeeShop
 
 		public CashierJob(Business business, int seed) : base(business, seed) { }
 
+		protected override bool Lost => !Business.Counting && base.Lost;
+
+		protected override void Plan()
+		{
+			if (Business.StartCounting()) CloseTheTill();
+			else base.Plan();
+		}
+
+		/// <summary>The evening: what the receipts say, what is really in the drawer, and the difference.</summary>
+		void CloseTheTill()
+		{
+			var drawer = Business.State.Drawer;
+			var start = (int)drawer.Float;
+			var expected = (int)Math.Round(drawer.Expected);
+			var there = (int)Math.Round(drawer.Money);
+			var missing = expected - there;
+			Note = Say.It("Last hour. Close the till.");
+			Skill = Learning.Find(RoleIds.Cashier, "Cash and change");
+			Ask(Spot.Till, Say.It("Read the till report"), Say.It("Till report"), Say.It("{0} was in the drawer in the morning. Guests paid {1} in cash. How much must be there now?", UiKit.Money(start), UiKit.Money(expected - start)), null, Item.Papers,
+				UiKit.Money(expected), UiKit.Money(expected + 200), UiKit.Money(expected - start - 100)).Tip = Say.It("Add the money of the morning and the cash of the guests. Cards are not in the drawer.");
+			Add(StepKind.Wait, Spot.Till, Say.It("Count the drawer"), Timings.CountDrawer, Item.None, ShopSound.Coin).Tip = Say.It("Count the big notes first, then the small ones and the coins.");
+			Ask(Spot.Till, Say.It("Write down the difference"), Say.It("Difference"), Say.It("The report says {0}. You counted {1}. What do you write?", UiKit.Money(expected), UiKit.Money(there)), null, Item.Papers,
+				missing == 0 ? Say.It("Everything is there") : missing > 0 ? Say.It("Missing: {0}", UiKit.Money(missing)) : Say.It("Too much: {0}", UiKit.Money(-missing)),
+				missing == 0 ? Say.It("Missing: {0}", UiKit.Money(100)) : Say.It("Everything is there"),
+				Say.It("Missing: {0}", UiKit.Money(Math.Abs(missing) + 50))).Tip = Say.It("Write the truth, also when money is missing. Only then somebody can find out why.");
+		}
+
 		protected override void Plan(Order order)
 		{
 			var drink = Say.It(order.Drink.Name);
 			var total = (int)Math.Round(order.Amount);
-			Note = order.Dessert ? Say.It("Guest: {0} and a dessert, please.", drink) : Say.It("Guest: {0}, please.", drink);
+			var snack = order.Dessert || order.Sandwich;
+			Note = order.Dessert ? Say.It("Guest: {0} and a dessert, please.", drink) : order.Sandwich ? Say.It("Guest: {0} and a sandwich, please.", drink) : Say.It("Guest: {0}, please.", drink);
 
 			var names = new List<string> { drink };
 			while (names.Count < 4)
@@ -120,30 +196,30 @@ namespace WebArtWork.CoffeeShop
 			}
 			Ask(Spot.Till, Say.It("Enter the drink"), Say.It("Till"), Note, null, Item.None, names.ToArray()).Tip = Say.It("Listen first, then press exactly what the guest said.");
 
-			var price = (int)Math.Round(order.Drink.Price * Catalog.PriceFactors[Business.State.PriceLevel]);
-			if (order.Dessert)
+			var price = (int)Math.Round(order.Price);
+			if (snack)
 			{
-				Ask(Spot.Till, Say.It("Add up the order"), Say.It("Till"), Say.It("{0} costs {1}, the dessert {2}. How much is it together?", drink, UiKit.Money(price), UiKit.Money(total - price)), null, Item.None,
-					UiKit.Money(total), UiKit.Money(total + 10), UiKit.Money(total - 10)).Tip = Say.It("Add the drink and the dessert: {0} and {1}.", UiKit.Money(price), UiKit.Money(total - price));
-				Add(StepKind.Do, Spot.Display, Say.It("Take a dessert from the display")).Tip = Say.It("The display is at the other end of the counter.");
+				Ask(Spot.Till, Say.It("Add up the order"), Say.It("Till"), Say.It(order.Dessert ? "{0} costs {1}, the dessert {2}. How much is it together?" : "{0} costs {1}, the sandwich {2}. How much is it together?", drink, UiKit.Money(price), UiKit.Money(total - price)), null, Item.None,
+					UiKit.Money(total), UiKit.Money(total + 10), UiKit.Money(total - 10)).Tip = Say.It("Add the two prices: {0} and {1}.", UiKit.Money(price), UiKit.Money(total - price));
+				Add(StepKind.Do, Spot.Display, Say.It(order.Dessert ? "Take a dessert from the display" : "Take a sandwich from the display")).Tip = Say.It("The display is at the other end of the counter.");
 			}
 
-			if (Random.Next(3) == 0)
+			if (order.Card)
 			{
 				Skill = Learning.Find(RoleIds.Cashier, "Card payment");
-				Add(StepKind.Wait, Spot.Till, Say.It("Hold out the card reader"), Timings.Card, order.Dessert ? Item.Dessert : Item.None, ShopSound.Good).Tip = Say.It("This guest pays by card. Hold out the reader and wait for the sound.");
+				Add(StepKind.Wait, Spot.Till, Say.It("Hold out the card reader"), Timings.Card, snack ? Item.Dessert : Item.None, ShopSound.Good).Tip = Say.It("This guest pays by card. Hold out the reader and wait for the sound.");
 			}
 			else
 			{
 				var given = total <= 100 ? (Random.Next(2) == 0 ? 100 : 200) : total <= 200 ? 200 : 500;
 				if (given == total) given += 100;
 				Skill = Learning.Find(RoleIds.Cashier, "Cash and change");
-				var step = Add(StepKind.Change, Spot.Till, Say.It("Give change from {0}", UiKit.Money(given)), order.Dessert ? Item.Dessert : Item.None, ShopSound.Coin);
+				var step = Add(StepKind.Change, Spot.Till, Say.It("Give change from {0}", UiKit.Money(given)), snack ? Item.Dessert : Item.None, ShopSound.Coin);
 				step.Change = given - total;
 				step.Tip = Say.It("Count up from {0} to {1}. Take the big notes first.", UiKit.Money(total), UiKit.Money(given));
 				step.Question = new WorkQuestion { Title = Say.It("Change"), Text = Say.It("The order is {0}. The guest gives you {1}.", UiKit.Money(total), UiKit.Money(given)) };
 			}
-			Add(StepKind.Do, Spot.HandOver, Say.It("Give the order and say thank you"), order.Dessert ? Item.Dessert : Item.Coffee, ShopSound.Coin).Tip = Say.It("Give the order and say thank you. People come back for that.");
+			Add(StepKind.Do, Spot.HandOver, Say.It("Give the order and say thank you"), snack ? Item.Dessert : Item.Coffee, ShopSound.Coin).Tip = Say.It("Give the order and say thank you. People come back for that.");
 		}
 	}
 
@@ -175,6 +251,14 @@ namespace WebArtWork.CoffeeShop
 
 		protected override void Plan()
 		{
+			// A machine that nobody looks after will break.
+			var service = Business.NeedsService;
+			Business.ServiceAsked = null;
+			if (service != null && Random.Next(2) == 0)
+			{
+				CallTheService(service);
+				return;
+			}
 			int number;
 			do number = Random.Next(Cases.Length); while (number == _last);
 			_last = number;
@@ -191,9 +275,9 @@ namespace WebArtWork.CoffeeShop
 			answer.Tip = Say.It(chosen.Why);
 			if (chosen.Where == Spot.ShiftBoard)
 			{
-				var baristas = 2 + Random.Next(3);
-				var guests = baristas * 11 - Random.Next(1, 8);
-				Ask(Spot.ShiftBoard, Say.It(chosen.Then), Say.It("Shift plan"), Say.It("Tomorrow {0} guests an hour are expected at noon. One barista makes 11 drinks an hour. How many baristas do you need?", guests), null, Item.None, baristas.ToString(), (baristas - 1).ToString(), (baristas + 2).ToString()).Tip = Say.It("Divide the guests by 11 and round up.");
+				// The real plan: what the shop expects tomorrow.
+				var baristas = Business.BaristasNeeded(out var guests);
+				Ask(Spot.ShiftBoard, Say.It(chosen.Then), Say.It("Shift plan"), Say.It("Tomorrow {0} guests an hour are expected at noon. One barista makes 11 drinks an hour. How many baristas do you need?", guests), null, Item.None, baristas.ToString(), (baristas > 1 ? baristas - 1 : 3).ToString(), (baristas > 1 ? baristas + 2 : 2).ToString()).Tip = Say.It("Divide the guests by 11 and round up.");
 			}
 			else
 			{
@@ -202,6 +286,19 @@ namespace WebArtWork.CoffeeShop
 			var back = Add(StepKind.Do, Spot.Guest, Say.It("Go back and finish it"), chosen.Brings, ShopSound.Good);
 			back.Index = place;
 			back.Tip = Say.It("Always go back and make sure that they are happy.");
+		}
+
+		void CallTheService(string kind)
+		{
+			Business.ServiceAsked = kind;
+			var name = Say.It(EquipmentKinds.Name(kind));
+			Note = Say.It("Something sounds wrong");
+			Skill = Learning.Find(RoleIds.Manager, "Solving problems");
+			var at = kind == EquipmentKinds.Grinder ? Spot.Grinder : kind == EquipmentKinds.Display ? Spot.Display : kind == EquipmentKinds.Oven ? Spot.Oven : kind == EquipmentKinds.Till ? Spot.Till : kind == EquipmentKinds.Fridge ? Spot.Milk : Spot.Machine;
+			Add(StepKind.Wait, at, Say.It("Look at it closely"), Timings.Listen).Tip = Say.It("Listen and look: noise, drops and a slow start are the first signs.");
+			Ask(at, Say.It("Decide"), Say.It("What do you do?"), Say.It("{0}: {1}% worn. What do you do?", name, (int)(Business.Owned(kind).Wear * 100)), Say.It("A planned service costs less than a repair and two days without coffee."), Item.None,
+				Say.It("Call the service now, for {0}", UiKit.Money(Business.ServicePrice(kind))), Say.It("Wait until it breaks"), Say.It("Hit it a little")).Tip = Say.It("A planned service costs less than a repair and two days without coffee.");
+			Add(StepKind.Do, Spot.ShiftBoard, Say.It("Write the visit on the board"), Item.Papers, ShopSound.Good).Tip = Say.It("Everybody has to know when somebody comes.");
 		}
 	}
 
@@ -351,9 +448,14 @@ namespace WebArtWork.CoffeeShop
 					if (folder != paper.Folder) options[next++] = Say.It(Folders[folder]);
 				Ask(Spot.AccountantDesk, Say.It("Sort paper {0} of 3", i), Say.It("Which folder?"), Say.It(paper.Text), null, Item.Papers, options).Tip = Say.It(FolderTips[paper.Folder]);
 			}
-			var sales = 40 + Random.Next(40);
-			var costs = 20 + Random.Next(18);
+			// The real numbers of yesterday, once there are some.
+			var days = Business.State.Days;
+			var day = days.Count > 0 && days[days.Count - 1].Sales >= 500 ? days[days.Count - 1] : null;
+			var sales = day != null ? (int)Math.Round(day.Sales / 100) : 40 + Random.Next(40);
+			var cards = day != null ? (int)Math.Round(day.CardSales / 100) : sales * 4 / 5;
+			var costs = day != null ? (int)Math.Round(day.Costs / 100) : 20 + Random.Next(18);
 			var profit = (sales - costs) * 100;
+			Ask(Spot.AccountantDesk, Say.It("Check the till report"), Say.It("Till report"), Say.It("Guests paid {0} by card and {1} in cash. What are the sales of the day?", UiKit.Money(cards * 100), UiKit.Money((sales - cards) * 100)), null, Item.Papers, UiKit.Money(sales * 100), UiKit.Money(sales * 100 + 1000), UiKit.Money(cards * 100 - 100)).Tip = Say.It("Cards and cash together are the sales. Card money comes from the bank the next day.");
 			Ask(Spot.AccountantDesk, Say.It("Work out the profit"), Say.It("Profit"), Say.It("Sales were {0} and all costs {1}. What is the profit?", UiKit.Money(sales * 100), UiKit.Money(costs * 100)), null, Item.Papers, UiKit.Money(profit), UiKit.Money(profit + 1000), UiKit.Money(profit - 200)).Tip = Say.It("Take the costs away from the sales. What is left is the profit.");
 		}
 	}
