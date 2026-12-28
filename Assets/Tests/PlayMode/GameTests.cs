@@ -262,7 +262,8 @@ namespace WebArtWork.CoffeeShop.Tests
 					_game.StartShift(role.Id);
 					var play = _game.Play;
 					Assert.IsTrue(play.Mentor.Here);
-					Assert.AreEqual(Say.It(role.Id == RoleIds.Cleaner ? _game.Business.State.Team[0].Name : "Trainer"), play.Mentor.Name);
+					// The cleaner may have the day off by now.
+					Assert.AreEqual(Say.It(role.Id == RoleIds.Cleaner && _game.Business.IsHere(_game.Business.State.Team[0]) ? _game.Business.State.Team[0].Name : "Trainer"), play.Mentor.Name);
 					var end = Time.realtimeSinceStartup + 80f;
 					var seen = new System.Collections.Generic.HashSet<object>();
 					while (!_game.Business.WasShown(role.Id) && Time.realtimeSinceStartup < end)
