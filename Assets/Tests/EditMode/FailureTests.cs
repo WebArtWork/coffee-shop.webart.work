@@ -148,10 +148,10 @@ namespace WebArtWork.CoffeeShop.Tests
 			var business = NewShop(true, RoleIds.Barista);
 			business.Advance(Business.DayTicks);
 			var normal = business.State.Journal.Latest.Where(a => !a.Negative).ToList();
-			CollectionAssert.AreEqual(new[] { ActivityIds.Delivery, ActivityIds.DaySales, ActivityIds.DaySupplies, ActivityIds.DayTaxes, ActivityIds.DayWages }, normal.Select(a => a.Kind));
+			CollectionAssert.AreEqual(new[] { ActivityIds.Delivery, ActivityIds.ShiftOpened, ActivityIds.DaySales, ActivityIds.DaySupplies, ActivityIds.DayTaxes, ActivityIds.DayWages, ActivityIds.ShiftClosed }, normal.Select(a => a.Kind));
 			var day = business.State.Days[0];
-			Assert.AreEqual(day.Served, normal[1].Count);
-			Assert.AreEqual(day.Sales, normal[1].Money, 1);
+			Assert.AreEqual(day.Served, normal[2].Count);
+			Assert.AreEqual(day.Sales, normal[2].Money, 1);
 			foreach (var activity in normal) Assert.IsTrue(JournalTexts.Knows(activity.Kind));
 		}
 

@@ -30,6 +30,9 @@ namespace WebArtWork.CoffeeShop
 			[ActivityIds.StockCount] = "Stock counted",
 			[ActivityIds.WrittenOff] = "Out of date, thrown away: {1}",
 			[ActivityIds.RanOut] = "Sold out: {1}",
+			[ActivityIds.ShiftOpened] = "Till opened, change in it: {0}",
+			[ActivityIds.ShiftClosed] = "Till closed, receipts: {0}",
+			[ActivityIds.CashDifference] = "The drawer does not match",
 		};
 
 		public static string Title(Activity activity) => Titles.TryGetValue(activity.Kind, out var text) ? Say.It(text, UiKit.Whole(activity.Count), Goods(activity.ItemId)) : activity.Kind;
@@ -39,6 +42,12 @@ namespace WebArtWork.CoffeeShop
 			foreach (var goods in Catalog.Ingredients)
 				if (goods.Id == id) return Say.It(goods.Name);
 			return Say.It(Catalog.Supplier(id)?.Name);
+		}
+
+		/// <summary>The number of the receipt a failure is about; null when it is about something else.</summary>
+		public static string Receipt(Activity activity)
+		{
+			return long.TryParse(activity.ItemId, out var number) ? Say.It("receipt {0}", number) : null;
 		}
 
 		public static IEnumerable<string> All() => Titles.Values;

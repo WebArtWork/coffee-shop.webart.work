@@ -23,6 +23,8 @@ namespace WebArtWork.CoffeeShop
 		readonly JournalPanel _journal;
 		readonly StockPanel _stock;
 		bool _goods;
+		readonly ReceiptsPanel _receipts;
+		bool _till;
 		bool _activities;
 
 		Business Business => _game.Business;
@@ -34,6 +36,7 @@ namespace WebArtWork.CoffeeShop
 			_game = game;
 			_journal = new JournalPanel(kit, game);
 			_stock = new StockPanel(kit, game);
+			_receipts = new ReceiptsPanel(kit, game);
 		}
 
 		/// <summary>What the software place shows the next time it is drawn.</summary>
@@ -50,7 +53,7 @@ namespace WebArtWork.CoffeeShop
 				case GameScreens.Place.Team: return Team(panel, rebuild);
 				case GameScreens.Place.Software: return Software(panel, rebuild);
 				case GameScreens.Place.Interior: return Interior(panel);
-				case GameScreens.Place.Reports: return Reports(panel);
+				case GameScreens.Place.Reports: return Reports(panel, rebuild);
 				default: return Menu(panel, rebuild);
 			}
 		}
@@ -365,25 +368,34 @@ namespace WebArtWork.CoffeeShop
 
 		// ---- Reports ----
 
-		Action Reports(RectTransform panel)
+		Action Reports(RectTransform panel, Action rebuild)
 		{
-			Title(panel, "Reports", "Where the money comes from and where it goes.");
-			var names = new[] { "Served", "Left without coffee", "Sales", "Ingredients", "Thrown away", "Wages", "Rent", "Software", "Taxes and fines", "Failures and theft", "Profit" };
+			Title(panel, "Reports", _till ? "Every sale is a receipt. The bank sends card money the next morning." : "Where the money comes from and where it goes.");
+			const float half = (Inner - 8f) / 2f;
+			void Tab(bool till)
+			{
+				_till = till;
+				rebuild();
+			}
+			_kit.Button(panel, "Money", Left, 106, half, 46, _till ? UiKit.Look.Quiet : UiKit.Look.Primary, () => Tab(false), 24).name = "Report money";
+			_kit.Button(panel, "Receipts", Left + half + 8, 106, half, 46, _till ? UiKit.Look.Primary : UiKit.Look.Quiet, () => Tab(true), 24).name = "Report receipts";
+			if (_till) return _receipts.Fill(panel, Left, 160, Inner, rebuild);
+			var names = new[] { "Served", "Left without coffee", "Sales", "Ingredients", "Thrown away", "Wages", "Rent", "Software", "Taxes and fines", "Card fees", "Failures and theft", "Profit" };
 			var heads = new[] { "Today", "Yesterday", "All time" };
 			var cells = new Text[names.Length, heads.Length];
-			for (var c = 0; c < heads.Length; c++) _kit.Text(panel, heads[c], 292 + c * 158, 112, 148, 36, 23, Palette.Muted, TextAnchor.MiddleRight, true, false);
+			for (var c = 0; c < heads.Length; c++) _kit.Text(panel, heads[c], 292 + c * 158, 154, 148, 32, 21, Palette.Muted, TextAnchor.MiddleRight, true, false);
 			for (var r = 0; r < names.Length; r++)
 			{
-				var y = 148 + r * 34;
+				var y = 186 + r * 30;
 				var last = r == names.Length - 1;
-				if (r % 2 == 0) _kit.Card("Stripe", panel, Left - 10, y, Inner + 20, 34, Palette.Oat, 0.4f);
-				_kit.Text(panel, names[r], Left, y, 260, 34, 23, Palette.Ink, TextAnchor.MiddleLeft, last, false);
-				for (var c = 0; c < heads.Length; c++) cells[r, c] = _kit.Text(panel, "", 292 + c * 158, y, 148, 34, 23, Palette.Ink, TextAnchor.MiddleRight, last, false);
+				if (r % 2 == 0) _kit.Card("Stripe", panel, Left - 10, y, Inner + 20, 30, Palette.Oat, 0.4f);
+				_kit.Text(panel, names[r], Left, y, 260, 30, 21, Palette.Ink, TextAnchor.MiddleLeft, last, false);
+				for (var c = 0; c < heads.Length; c++) cells[r, c] = _kit.Text(panel, "", 292 + c * 158, y, 148, 30, 21, Palette.Ink, TextAnchor.MiddleRight, last, false);
 			}
 
-			_kit.Text(panel, "Profit of the last days", Left, 528, 400, 38, 25, Palette.Brand, TextAnchor.MiddleLeft, true, false);
-			var note = _kit.Text(panel, "", Left, 528, Inner, 38, 21, Palette.Muted, TextAnchor.MiddleRight, false, false);
-			var chart = _kit.Card("Chart", panel, Left, 570, Inner, 194, Palette.Oat);
+			_kit.Text(panel, "Profit of the last days", Left, 550, 400, 36, 25, Palette.Brand, TextAnchor.MiddleLeft, true, false);
+			var note = _kit.Text(panel, "", Left, 550, Inner, 36, 21, Palette.Muted, TextAnchor.MiddleRight, false, false);
+			var chart = _kit.Card("Chart", panel, Left, 588, Inner, 188, Palette.Oat);
 			var bars = new List<RectTransform>();
 			var drawn = -1L;
 
@@ -404,18 +416,18 @@ namespace WebArtWork.CoffeeShop
 
 		static void Column(Text[,] cells, int c, Ledger ledger)
 		{
-			var values = new[] { ledger.Sales, -ledger.Ingredients, -ledger.Waste, -ledger.Wages, -ledger.Rent, -ledger.Software, -ledger.Taxes, -ledger.Losses, ledger.Profit };
+			var values = new[] { ledger.Sales, -ledger.Ingredients, -ledger.Waste, -ledger.Wages, -ledger.Rent, -ledger.Software, -ledger.Taxes, -ledger.CardFees, -ledger.Losses, ledger.Profit };
 			UiBuilder.SetText(cells[0, c], UiKit.Whole(ledger.Served));
 			UiBuilder.SetText(cells[1, c], UiKit.Whole(ledger.Lost));
 			for (var i = 0; i < values.Length; i++) UiBuilder.SetText(cells[i + 2, c], UiKit.Money(values[i]));
-			cells[9, c].color = ledger.Losses > 0.5 ? Palette.Danger : Palette.Ink;
-			cells[10, c].color = ledger.Profit < -0.5 ? Palette.Danger : Palette.Good;
+			cells[10, c].color = ledger.Losses > 0.5 ? Palette.Danger : Palette.Ink;
+			cells[11, c].color = ledger.Profit < -0.5 ? Palette.Danger : Palette.Good;
 		}
 
 		void Chart(RectTransform chart, List<RectTransform> bars, List<Ledger> days, Text note)
 		{
 			const int most = 20;
-			const float height = 194f;
+			const float height = 188f;
 			const float edge = 18f;
 			var first = Math.Max(0, days.Count - most);
 			if (days.Count == 0)

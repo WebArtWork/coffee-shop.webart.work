@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ITKamianets.Engine.Journal;
 using ITKamianets.Engine.Service;
+using ITKamianets.Engine.Till;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -16,6 +17,20 @@ namespace WebArtWork.CoffeeShop
 		public const string DaySales = "day-sales", DaySupplies = "day-supplies", DayTaxes = "day-taxes", DayWages = "day-wages", Returned = "returned";
 		// Goods. The last two are negative, but no failures: food goes bad in every shop.
 		public const string Delivery = "delivery", StockCount = "stock-count", WrittenOff = "written-off", RanOut = "ran-out";
+		// The till. The last one is negative when money is missing: it is the sum of what other failures took, so it is not one itself.
+		public const string ShiftOpened = "shift-opened", ShiftClosed = "shift-closed", CashDifference = "cash-difference";
+	}
+
+	/// <summary>Where the money of a failure is taken from.</summary>
+	public enum MoneyFrom
+	{
+		Bank,
+		/// <summary>Cash that is missing in the evening.</summary>
+		Drawer,
+		/// <summary>The same way as the guest paid.</summary>
+		Receipt,
+		/// <summary>It never came in, or it was goods.</summary>
+		Nowhere,
 	}
 
 	/// <summary>What can go wrong, which program notices it, and what the owner can do then.</summary>
@@ -29,18 +44,19 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>It is about somebody's work: the owner can talk to them.</summary>
 		public bool Talk;
 		/// <summary>Goods are gone, not money.</summary>
-		public bool Goods;
+		public bool Goods => From == MoneyFrom.Nowhere && Id != ActivityIds.Unpaid;
+		public MoneyFrom From;
 
 		public static readonly IReadOnlyList<Failure> All = new[]
 		{
-			new Failure { Id = ActivityIds.Unpaid, App = SoftwareIds.Pos, Luck = 0.35, Part = 1 },
-			new Failure { Id = ActivityIds.Refund, App = SoftwareIds.Pos, Talk = true },
-			new Failure { Id = ActivityIds.ShortChange, App = SoftwareIds.Pos, Talk = true },
-			new Failure { Id = ActivityIds.TillTheft, App = SoftwareIds.Accounting, Luck = 0.4, Part = 0.7 },
-			new Failure { Id = ActivityIds.FakeMoney, App = SoftwareIds.Accounting },
-			new Failure { Id = ActivityIds.Chargeback, App = SoftwareIds.Accounting, Luck = 0.6, Part = 1 },
-			new Failure { Id = ActivityIds.DessertTheft, App = SoftwareIds.Stock, Goods = true },
-			new Failure { Id = ActivityIds.Spoiled, App = SoftwareIds.Stock, Goods = true },
+			new Failure { Id = ActivityIds.Unpaid, From = MoneyFrom.Nowhere, App = SoftwareIds.Pos, Luck = 0.35, Part = 1 },
+			new Failure { Id = ActivityIds.Refund, From = MoneyFrom.Receipt, App = SoftwareIds.Pos, Talk = true },
+			new Failure { Id = ActivityIds.ShortChange, From = MoneyFrom.Drawer, App = SoftwareIds.Pos, Talk = true },
+			new Failure { Id = ActivityIds.TillTheft, From = MoneyFrom.Drawer, App = SoftwareIds.Accounting, Luck = 0.4, Part = 0.7 },
+			new Failure { Id = ActivityIds.FakeMoney, From = MoneyFrom.Drawer, App = SoftwareIds.Accounting },
+			new Failure { Id = ActivityIds.Chargeback, From = MoneyFrom.Receipt, App = SoftwareIds.Accounting, Luck = 0.6, Part = 1 },
+			new Failure { Id = ActivityIds.DessertTheft, App = SoftwareIds.Stock, From = MoneyFrom.Nowhere },
+			new Failure { Id = ActivityIds.Spoiled, App = SoftwareIds.Stock, From = MoneyFrom.Nowhere },
 			new Failure { Id = ActivityIds.ShortDelivery, App = SoftwareIds.Stock, Luck = 0.9, Part = 1 },
 			new Failure { Id = ActivityIds.Broken, App = SoftwareIds.Stock },
 			new Failure { Id = ActivityIds.Late, App = SoftwareIds.Shifts, Talk = true },
@@ -111,7 +127,9 @@ namespace WebArtWork.CoffeeShop
 		{
 			var watch = Watch;
 			_unpaidChance = UnpaidChance * Care(RoleIds.Cashier) * watch;
-			_changeChance = ShortChangeChance * Care(RoleIds.Cashier) * watch;
+			var counted = Day - State.CountedDay <= 1 ? CountedCare : 1;
+			// It can only happen with cash.
+			_changeChance = ShortChangeChance / (1 - Catalog.CardShare) * Care(RoleIds.Cashier) * watch * counted;
 			_refundChance = RefundChance * Care(RoleIds.Barista) * watch;
 			_abuseChance = HasSoftware(SoftwareIds.Loyalty) ? CardAbuseChance * watch : 0;
 		}
@@ -123,25 +141,24 @@ namespace WebArtWork.CoffeeShop
 		{
 			var number = State.CustomerNumber;
 			var unpaid = Chance.Of(number, 101) < _unpaidChance;
-			// Nobody sits down after that.
-			if (unpaid) order.WantsToStay = false;
-			var sale = Complete(order);
-			sale.Unpaid = unpaid;
+			OneOf(RoleIds.Cashier, number, out var person, out _);
+			var sale = Complete(order, unpaid, person);
 			sale.Refund = !unpaid && Chance.Of(number, 102) < _refundChance;
 			listener?.CustomerServed(sale);
-			if (unpaid) Fail(ActivityIds.Unpaid, order.Amount, 1, RoleIds.Cashier, listener);
+			if (unpaid) Fail(ActivityIds.Unpaid, order.Amount, 1, RoleIds.Cashier, listener, LastReceipt);
 			else if (sale.Refund) GiveBack(order, number, listener);
 			else
 			{
-				if (Chance.Of(number, 103) < _changeChance) Fail(ActivityIds.ShortChange, 20 + 10 * (int)(Chance.Of(number, 104) * 9), 1, RoleIds.Cashier, listener);
-				if (Chance.Of(number, 105) < _abuseChance) Fail(ActivityIds.CardAbuse, order.Drink.Price, 1, null, listener);
+				if (!order.Card && Chance.Of(number, 103) < _changeChance) Fail(ActivityIds.ShortChange, 20 + 10 * (int)(Chance.Of(number, 104) * 9), 1, RoleIds.Cashier, listener, LastReceipt);
+				if (Chance.Of(number, 105) < _abuseChance) Fail(ActivityIds.CardAbuse, order.Drink.Price, 1, null, listener, LastReceipt);
 				Praise(waiter, listener);
 			}
+			_spareWaiter = waiter;
 		}
 
 		void GiveBack(Order order, long number, IBusinessListener listener)
 		{
-			var activity = Fail(ActivityIds.Refund, order.Amount, 1, RoleIds.Barista, listener);
+			var activity = Fail(ActivityIds.Refund, order.Amount, 1, RoleIds.Barista, listener, LastReceipt);
 			if (Chance.Of(number, 106) < 0.5) Write(Chance.Of(number, 107) < 0.5 ? 1 : 2, ReasonIds.BadCoffee, activity.PersonId, activity.PersonName, RoleIds.Barista, listener);
 		}
 
@@ -149,20 +166,16 @@ namespace WebArtWork.CoffeeShop
 		Activity FailByHand(Order order, double quality, ref Sale sale)
 		{
 			var number = State.Total.Served;
-			if (Chance.Of(number, 108) < UnpaidByHand)
-			{
-				sale.Unpaid = true;
-				return FailOfPlayer(ActivityIds.Unpaid, order.Amount);
-			}
+			if (sale.Unpaid) return FailOfPlayer(ActivityIds.Unpaid, order.Amount);
 			if (ShiftRole == RoleIds.Barista && quality < RefundQuality)
 			{
 				sale.Refund = true;
 				return FailOfPlayer(ActivityIds.Refund, order.Amount);
 			}
-			return ShiftRole == RoleIds.Cashier && quality < 0.5 ? FailOfPlayer(ActivityIds.ShortChange, 20 + 10 * (int)(Chance.Of(number, 109) * 4)) : null;
+			return ShiftRole == RoleIds.Cashier && !order.Card && quality < 0.5 ? FailOfPlayer(ActivityIds.ShortChange, 20 + 10 * (int)(Chance.Of(number, 109) * 4)) : null;
 		}
 
-		Activity FailOfPlayer(string id, double money) => Record(Failure.Of(id), money, 1, OwnerId, null, ShiftRole, null);
+		Activity FailOfPlayer(string id, double money) => Record(Failure.Of(id), money, 1, OwnerId, null, ShiftRole, null, LastReceipt);
 
 		// ---- Once a day ----
 
@@ -195,7 +208,8 @@ namespace WebArtWork.CoffeeShop
 			switch (id)
 			{
 				case ActivityIds.TillTheft:
-					var stolen = Math.Round(s.Today.Sales * (0.05 + 0.10 * size));
+					// Only cash can be taken: a part of what lies in the drawer.
+					var stolen = Math.Floor(s.Drawer.Money * (0.15 + 0.3 * size));
 					if (roll < chance * (asleep ? 4 : 1) && stolen >= 50) FailAsleep(id, stolen, 1, listener);
 					break;
 				case ActivityIds.DessertTheft:
@@ -206,10 +220,13 @@ namespace WebArtWork.CoffeeShop
 					if (taken > 0) FailAsleep(id, worth, taken, listener);
 					break;
 				case ActivityIds.FakeMoney:
-					if (roll < chance * Care(RoleIds.Cashier) && s.Today.Sales > 500) Fail(id, size < 0.7 ? 200 : 500, 1, RoleIds.Cashier, listener);
+					var note = size < 0.7 ? 200 : 500;
+					if (roll < chance * Care(RoleIds.Cashier) && s.Drawer.Money - s.Drawer.Float >= note) Fail(id, note, 1, RoleIds.Cashier, listener);
 					break;
 				case ActivityIds.Chargeback:
-					if (roll < chance && s.Total.Served > 50) Fail(id, Math.Round(85 + 260 * size), 1, null, listener);
+					if (roll >= chance) break;
+					var receipt = CardReceipt(size);
+					if (receipt != null) Fail(id, receipt.Total, 1, null, listener, receipt);
 					break;
 				case ActivityIds.Spoiled:
 					var milk = 2 + (int)(size * 5);
@@ -241,22 +258,21 @@ namespace WebArtWork.CoffeeShop
 			else Record(Failure.Of(id), money, count, null, null, null, listener);
 		}
 
-		Activity Fail(string id, double money, int count, string role, IBusinessListener listener)
+		Activity Fail(string id, double money, int count, string role, IBusinessListener listener, Receipt receipt = null)
 		{
 			string person = null, name = null;
 			if (role != null) OneOf(role, State.Total.Served + State.Tick, out person, out name);
-			return Record(Failure.Of(id), money, count, person, name, role, listener);
+			return Record(Failure.Of(id), money, count, person, name, role, listener, receipt);
 		}
 
-		Activity Record(Failure failure, double money, int count, string personId, string personName, string roleId, IBusinessListener listener)
+		Activity Record(Failure failure, double money, int count, string personId, string personName, string roleId, IBusinessListener listener, Receipt receipt = null)
 		{
 			var s = State;
-			// Goods were paid for when they came.
-			if (failure.Goods) Book(ref s.Today.Losses, ref s.Total.Losses, money);
-			else Pay(ref s.Today.Losses, ref s.Total.Losses, money);
+			Book(ref s.Today.Losses, ref s.Total.Losses, money);
+			Take(failure.From, money, receipt);
 			s.Today.Failures++;
 			s.Total.Failures++;
-			var activity = new Activity { Tick = s.Tick, App = failure.App, Kind = failure.Id, Negative = true, Money = -money, Count = count, PersonId = personId, PersonName = personName, RoleId = roleId };
+			var activity = new Activity { Tick = s.Tick, App = failure.App, Kind = failure.Id, Negative = true, Money = -money, Count = count, PersonId = personId, PersonName = personName, RoleId = roleId, ItemId = receipt?.Number.ToString() };
 			var recorded = HasSoftware(failure.App);
 			if (recorded) s.Journal.Add(activity);
 			else s.Unexplained[failure.App] = MissingFor(failure.App) + money;

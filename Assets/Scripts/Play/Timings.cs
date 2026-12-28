@@ -29,6 +29,9 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>A contactless payment takes about 8 to 16 seconds with the receipt.</summary>
 		public static readonly WorkTime Card = WorkTime.Of(12, Counter);
 
+		/// <summary>Counting a drawer: an estimate.</summary>
+		public static readonly WorkTime CountDrawer = WorkTime.Of(3 * Minute, 30);
+
 		// ---- Pastry cook ----
 		public static readonly WorkTime Dough = WorkTime.Of(4 * Minute, 40);
 		const double Oven = 140;

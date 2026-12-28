@@ -125,7 +125,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.Advance(Business.DayTicks * 20 + 100);
 			var state = business.State;
 			// Goods in the shop are paid for, but no cost yet.
-			Assert.AreEqual(start + state.Total.Profit, state.Cash + business.StockValue, 0.01);
+			Assert.AreEqual(start + state.Total.Profit, state.Cash + state.Drawer.Money + state.CardMoney + business.StockValue, 0.01);
 			Assert.AreEqual(state.Total.Arrived, state.Total.Served + state.Total.Lost + state.Queue);
 			Assert.AreEqual(20, state.Days.Count);
 			Assert.AreEqual(1, state.Days[0].Day);
@@ -250,7 +250,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(8, report.Away.TotalHours, 0.001);
 			Assert.AreEqual(38, report.Days);
 			Assert.AreEqual(before, report.CashBefore);
-			Assert.AreEqual(report.CashAfter + report.StockAfter - report.CashBefore - report.StockBefore, report.Result.Profit, 0.01);
+			Assert.AreEqual(report.WorthAfter - report.WorthBefore, report.Result.Profit, 0.01);
 			Assert.Greater(report.Result.Served, 0);
 		}
 

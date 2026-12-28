@@ -74,7 +74,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			from = to = 0;
 			var hour = HourNumber;
-			return employee.AwakeHour != hour && Pauses.In(Chance.Hash(employee.Id), hour, PauseChance(employee), HourTicks, ShortestPause, LongestPause, out from, out to);
+			return employee.AwakeHour != hour && Pauses.In(employee.Hash - 1, hour, PauseChance(employee), HourTicks, ShortestPause, LongestPause, out from, out to);
 		}
 
 		/// <summary>Stands with a phone instead of working.</summary>
@@ -84,6 +84,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Who does nothing at this minute, and when that changes next.</summary>
 		void LookAtTeam()
 		{
+			_askedRole = null;
 			var count = _idle.Count;
 			var first = count > 0 ? _idle[0] : null;
 			_idle.Clear();
@@ -127,11 +128,19 @@ namespace WebArtWork.CoffeeShop
 
 		// ---- The queue ----
 
+		/// <summary>The last guest of the team: the object is used again for the next one.</summary>
+		Waiter _spareWaiter;
+
 		void Join()
 		{
 			var s = State;
 			s.Queue++;
-			s.Line.Add(new Waiter { Number = s.Total.Arrived, Since = s.Tick, Patience = WaitingLine.Patience(s.Total.Arrived, LeastPatience, MostPatience) });
+			var waiter = _spareWaiter ?? new Waiter();
+			_spareWaiter = null;
+			waiter.Number = s.Total.Arrived;
+			waiter.Since = s.Tick;
+			waiter.Patience = WaitingLine.Patience(s.Total.Arrived, LeastPatience, MostPatience);
+			s.Line.Add(waiter);
 		}
 
 		/// <summary>The next guest is served. The player's own guest is always the first in the line.</summary>
@@ -217,20 +226,25 @@ namespace WebArtWork.CoffeeShop
 			if (State.Team.Find(e => e.Id == picked)?.Skill >= GoodPerson) id = name = role = null;
 		}
 
+		/// <summary>The people of the role that was asked for last. Forgotten when the team changes.</summary>
+		readonly List<Employee> _ofRole = new List<Employee>();
+		string _askedRole;
+
 		/// <summary>One person of the role; the owner while nobody is hired for it.</summary>
 		void OneOf(string role, long number, out string id, out string name)
 		{
 			id = OwnerId;
 			name = null;
-			var count = Count(role);
-			if (count == 0) return;
-			var pick = (int)(Chance.Of(number, 23) * count);
-			foreach (var employee in State.Team)
+			if (!ReferenceEquals(role, _askedRole))
 			{
-				if (employee.RoleId != role || pick-- > 0) continue;
-				(id, name) = (employee.Id, employee.Name);
-				return;
+				_askedRole = role;
+				_ofRole.Clear();
+				foreach (var employee in State.Team)
+					if (employee.RoleId == role) _ofRole.Add(employee);
 			}
+			if (_ofRole.Count == 0) return;
+			var picked = _ofRole[(int)(Chance.Of(number, 23) * _ofRole.Count)];
+			(id, name) = (picked.Id, picked.Name);
 		}
 
 		/// <summary>Somebody got nothing. Not everybody writes about it, but a pause of the team is always noticed by more people.</summary>

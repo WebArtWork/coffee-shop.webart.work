@@ -122,6 +122,8 @@ namespace WebArtWork.CoffeeShop
 
 	public sealed class Drink
 	{
+		/// <summary>On receipts and in saves: never rename it.</summary>
+		public string Id;
 		public string Name;
 		public int Price;
 		public Part[] Recipe;
@@ -138,11 +140,17 @@ namespace WebArtWork.CoffeeShop
 	{
 		public const double StartingCash = 60000;
 		public const double DayRent = 1800;
+		/// <summary>Four of five guests pay by card: https://kosht.media/yak-pratsiuie-kav-iarnia-rozbir-pro-prymishchennia-personal-i-bukhhalteriiu-z-keruiuchym-partnerom-escobar/</summary>
+		public const double CardShare = 0.80;
+		/// <summary>What the bank keeps of a card payment in 2026: https://www.monobank.ua/acquiring</summary>
+		public const double CardFee = 0.013;
+		/// <summary>Change for the first guests of the day.</summary>
+		public const double DrawerFloat = 1000;
 
 		public static readonly IReadOnlyList<Role> Roles = new[]
 		{
 			new Role { Id = RoleIds.Barista, Name = "Barista", FirstDay = true, Limit = 3, DayWage = 1100, Duty = "Makes coffee and other drinks, and sets the grind, the water and the milk.", Effect = "About 11 drinks an hour each, and better coffee.", Subjects = "Cooking, Chemistry, English language" },
-			new Role { Id = RoleIds.Cashier, Name = "Cashier", FirstDay = true, Limit = 2, DayWage = 900, Duty = "Takes orders and payments, and closes the till at the end of the day.", Effect = "Takes about 22 orders an hour.", Subjects = "Maths, Ukrainian language, English language" },
+			new Role { Id = RoleIds.Cashier, Name = "Cashier", FirstDay = true, Limit = 2, DayWage = 850, Duty = "Takes orders and payments, and closes the till at the end of the day.", Effect = "Takes about 22 orders an hour.", Subjects = "Maths, Ukrainian language, English language" },
 			new Role { Id = RoleIds.Manager, Name = "Manager", Limit = 1, DayWage = 1500, Duty = "Plans shifts, trains new people and solves problems of guests.", Effect = "A team of 5 or more works 30% slower without one.", Subjects = "Business, Maths, Ukrainian language" },
 			new Role { Id = RoleIds.PastryCook, Name = "Pastry cook", Limit = 1, DayWage = 1300, Duty = "Makes desserts, sandwiches and pastries for the display.", Effect = "Desserts cost less to make and sell almost twice as often.", Subjects = "Cooking, Chemistry, Maths" },
 			new Role { Id = RoleIds.Purchasing, Name = "Purchasing manager", Limit = 1, DayWage = 1000, Duty = "Orders beans, milk and cups, and watches stock and expiry dates.", Effect = "Buys straight from the makers: about 15% cheaper.", Subjects = "Maths, Business" },
@@ -192,12 +200,12 @@ namespace WebArtWork.CoffeeShop
 
 		public static readonly IReadOnlyList<Drink> Drinks = new[]
 		{
-			new Drink { Name = "Espresso", Price = 60, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
-			new Drink { Name = "Americano", Price = 65, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 10) } },
-			new Drink { Name = "Cappuccino", Price = 85, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 210), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
-			new Drink { Name = "Latte", Price = 95, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 310), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
-			new Drink { Name = "Flat white", Price = 100, Recipe = new[] { new Part(GoodsIds.Beans, 27), new Part(GoodsIds.Milk, 250), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
-			new Drink { Name = "Tea", Price = 55, Recipe = new[] { new Part(GoodsIds.Tea, 1), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 10) } },
+			new Drink { Id = "espresso", Name = "Espresso", Price = 60, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Id = "americano", Name = "Americano", Price = 65, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 10) } },
+			new Drink { Id = "cappuccino", Name = "Cappuccino", Price = 85, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 210), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Id = "latte", Name = "Latte", Price = 95, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 310), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Id = "flat-white", Name = "Flat white", Price = 100, Recipe = new[] { new Part(GoodsIds.Beans, 27), new Part(GoodsIds.Milk, 250), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 5) } },
+			new Drink { Id = "tea", Name = "Tea", Price = 55, Recipe = new[] { new Part(GoodsIds.Tea, 1), new Part(GoodsIds.Cups, 1), new Part(GoodsIds.Sugar, 10) } },
 		};
 
 		public const int DessertPrice = 110;
@@ -228,16 +236,24 @@ namespace WebArtWork.CoffeeShop
 			"Mariia", "Roman", "Daryna", "Ihor", "Oksana", "Nazar", "Solomiia", "Petro", "Vira", "Artem", "Zlata", "Yurii",
 		};
 
-		public static Role Role(string id) => Find(Roles, r => r.Id == id);
-		public static Software Software(string id) => Find(SoftwareList, s => s.Id == id);
-		public static GoodsSupplier Supplier(string id) => Find(Suppliers, s => s.Id == id);
-		public static Interior Interior(string id) => Find(Interiors, i => i.Id == id);
+		// Asked for every hour of every day that is calculated.
+		static readonly Dictionary<string, Role> RolesById = ById(Roles, r => r.Id);
+		static readonly Dictionary<string, Software> SoftwareById = ById(SoftwareList, s => s.Id);
+		static readonly Dictionary<string, GoodsSupplier> SuppliersById = ById(Suppliers, s => s.Id);
+		static readonly Dictionary<string, Interior> InteriorsById = ById(Interiors, i => i.Id);
 
-		static T Find<T>(IReadOnlyList<T> list, System.Func<T, bool> match) where T : class
+		public static Role Role(string id) => Find(RolesById, id);
+		public static Software Software(string id) => Find(SoftwareById, id);
+		public static GoodsSupplier Supplier(string id) => Find(SuppliersById, id);
+		public static Interior Interior(string id) => Find(InteriorsById, id);
+
+		static Dictionary<string, T> ById<T>(IReadOnlyList<T> list, System.Func<T, string> id)
 		{
-			for (var i = 0; i < list.Count; i++)
-				if (match(list[i])) return list[i];
-			return null;
+			var all = new Dictionary<string, T>();
+			foreach (var item in list) all[id(item)] = item;
+			return all;
 		}
+
+		static T Find<T>(Dictionary<string, T> all, string id) where T : class => id != null && all.TryGetValue(id, out var found) ? found : null;
 	}
 }

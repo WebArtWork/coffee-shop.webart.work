@@ -66,6 +66,8 @@ namespace WebArtWork.CoffeeShop
 		static string About(Activity activity)
 		{
 			var app = Say.It(Catalog.Software(activity.App)?.Name ?? activity.App);
+			var receipt = JournalTexts.Receipt(activity);
+			if (receipt != null) app += ", " + receipt;
 			if (activity.PersonId == null) return app;
 			var name = activity.PersonId == Business.OwnerId ? Say.It("you") : Say.It(activity.PersonName);
 			var role = Catalog.Role(activity.RoleId);

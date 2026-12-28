@@ -25,7 +25,7 @@ The player can also **play any of the eight roles in first person** (`Work` at t
 | `Assets/Generated/`, `Assets/Scenes/` | Made by `ShopSceneBuilder`. Never edit by hand |
 | `Assets/Tests/` | `EditMode`: the rules. `PlayMode`: the real scene through its real buttons |
 | `docs/` | The website, GitHub Pages from `master`: Ukrainian in `docs/index.html` (the default), English in `docs/en/index.html`. Change both together |
-| `Packages/com.itkamianets.3d-unity-*` | Our new engine packages, embedded until they get their own repositories: `work` (steps and judging), `service` (patience, pauses, reviews), `social` (the page), `journal` (activities of the programs and the outbox for real software), `stock` (batches with dates, deliveries, suppliers) |
+| `Packages/com.itkamianets.3d-unity-*` | Our new engine packages, embedded until they get their own repositories: `work` (steps and judging), `service` (patience, pauses, reviews), `social` (the page), `journal` (activities of the programs and the outbox for real software), `stock` (batches with dates, deliveries, suppliers), `till` (receipts and the cash drawer) |
 | `installer/` | The Inno Setup script |
 
 ## Rules
@@ -39,7 +39,8 @@ The player can also **play any of the eight roles in first person** (`Work` at t
 - **Doing nothing costs guests.** `Business/Service.cs` has patience, pauses of the team and reviews; a bad review names the person (`owner` is the player). Reason ids are in saves.
 - **The page** is `Business/Page.cs` with `SocialTexts`. A post keeps where the camera stood, and `PhotoBooth` draws the photo again. Never name a real social network in the game.
 - **Things go wrong.** `Business/Failures.cs` has every failure: how likely, what it costs, which program records it as a negative activity, and what the owner can do. Without the program the money goes to `Unexplained`. A new failure needs an id in `ActivityIds`, a row in `Failure.All`, words in `JournalTexts`, and a view only if a guest is part of it. Ids are in saves and will be in real software: never rename them.
-- **Goods are real.** `Business/Stock.cs` has the shelves, the orders and the suppliers on `3d-unity-stock`; recipes and prices are in `Catalog`. Only `Stock.cs` takes goods. Goods are paid when they arrive and are a cost when they are used (`Ingredients`) or thrown away (`Waste`), so cash alone does not show a profit: compare `Business.Worth` (cash and goods).
+- **Goods are real.** `Business/Stock.cs` has the shelves, the orders and the suppliers on `3d-unity-stock`; recipes and prices are in `Catalog`. Only `Stock.cs` takes goods. Goods are paid when they arrive and are a cost when they are used (`Ingredients`) or thrown away (`Waste`), so cash alone does not show a profit: compare `Business.Worth` (cash, the drawer, card money on its way and goods).
+- **Every sale is a receipt.** `Business/Receipts.cs` on `3d-unity-till`. Only `Ring` writes one. A failure says with `MoneyFrom` where its money is taken from; one about a guest keeps the number of the receipt in `ItemId`. `cash-difference` is the sum of what other failures took from the drawer, so it never costs money again. Receipts have their own book with their own `SentNumber`, never the `ActivityBook`.
 - **Real software comes next, through one place.** `State.Journal` is what a program knows. An adapter implements `IActivitySink` of `3d-unity-journal` and never changes the business. Nothing is sent anywhere now. Keep keys out of the save and out of git.
 - Never put a call with an effect into the arguments of `listener?.Something(...)`: nobody listens while the game is closed, so it would not happen.
 - **Reusable first.** What another business game would need too goes into a package without words, prices or places of the coffee shop. The game fills it.
@@ -55,7 +56,7 @@ The player can also **play any of the eight roles in first person** (`Work` at t
 ## Checks
 
 - Tests: Unity Test Runner, EditMode and PlayMode.
-- Look: `Coffee Shop > Build Photo Tour`, then `Builds/Tour/CoffeeShopTour.exe -shots <folder> [-ukrainian] [-roles] [-social] [-failures] [-stock]`. It plays by itself with its own save and takes pictures of every screen and interior, or with `-roles` of every step of every role, or with `-social` of the page, the reviews and idle people, or with `-failures` of theft, unpaid orders and the journal, or with `-stock` of the goods, a supplier and an empty display. Never release this player.
+- Look: `Coffee Shop > Build Photo Tour`, then `Builds/Tour/CoffeeShopTour.exe -shots <folder> [-ukrainian] [-roles] [-social] [-failures] [-stock]`. It plays by itself with its own save and takes pictures of every screen and interior, or with `-roles` of every step of every role, or with `-social` of the page, the reviews and idle people, or with `-failures` of theft, unpaid orders and the journal, or with `-stock` of the goods, a supplier, an empty display and the receipts. Never release this player.
 
 ## Release
 

@@ -236,7 +236,8 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = NewShop(Catalog.Roles.Select(r => r.Id).ToArray());
 			business.Advance(Business.DayTicks * 400);
-			Assert.Less(JsonConvert.SerializeObject(business.State).Length, 60000);
+			// 60000 before there were receipts. The last 200 of them are about 28000: real till software needs them after a pause.
+			Assert.Less(JsonConvert.SerializeObject(business.State).Length, 100000);
 		}
 
 		[Test]

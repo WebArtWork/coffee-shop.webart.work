@@ -3,6 +3,7 @@ using ITKamianets.Engine.Journal;
 using ITKamianets.Engine.Service;
 using ITKamianets.Engine.Social;
 using ITKamianets.Engine.Stock;
+using ITKamianets.Engine.Till;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -19,6 +20,10 @@ namespace WebArtWork.CoffeeShop
 		public long AwakeHour = -1;
 		/// <summary>The day of the last talk with the owner.</summary>
 		public long TalkedDay = -100;
+
+		/// <summary>The id as a number, asked for every hour. Not saved.</summary>
+		internal ulong Hash => _hash != 0 ? _hash : _hash = Chance.Hash(Id) + 1;
+		ulong _hash;
 	}
 
 	/// <summary>The player's own rule for one kind of goods, in days of normal use. Without a rule the order is worked out by itself.</summary>
@@ -28,6 +33,13 @@ namespace WebArtWork.CoffeeShop
 		public int Level;
 		/// <summary>Order so much that it lasts for these days.</summary>
 		public int Days;
+	}
+
+	/// <summary>How many of a drink or dessert were sold. The menu is short, so a list is quicker than a dictionary.</summary>
+	public sealed class SoldItem
+	{
+		public string Id;
+		public int Count;
 	}
 
 	/// <summary>Money and people over some time: a day, or everything since the start.</summary>
@@ -48,12 +60,42 @@ namespace WebArtWork.CoffeeShop
 		public double Rent;
 		public double Software;
 		public double Taxes;
+		/// <summary>The part of the sales that was paid by card, and what the bank kept of it.</summary>
+		public double CardSales;
+		public double CardFees;
 		/// <summary>Money lost by failures: theft, unpaid orders and the like, less what came back.</summary>
 		public double Losses;
 		public long Failures;
 
-		public double Costs => Ingredients + Waste + Wages + Rent + Software + Taxes + Losses;
+		public double Costs => Ingredients + Waste + Wages + Rent + Software + Taxes + CardFees + Losses;
 		public double Profit => Sales - Costs;
+
+		/// <summary>What was sold and how much in each open hour. Only for the last days; null for the rest and for the total.</summary>
+		public List<SoldItem> Sold;
+		public int[] ByHour;
+
+		public void Count(int hour, double amount)
+		{
+			if (ByHour == null) ByHour = new int[Business.OpenHours];
+			ByHour[hour] += (int)amount;
+		}
+
+		public void CountItem(string id)
+		{
+			if (Sold == null) Sold = new List<SoldItem>();
+			for (var i = 0; i < Sold.Count; i++)
+				if (Sold[i].Id == id) { Sold[i].Count++; return; }
+			Sold.Add(new SoldItem { Id = id, Count = 1 });
+		}
+
+		public void Forget()
+		{
+			Sold = null;
+			ByHour = null;
+		}
+
+		public bool ShouldSerializeSold() => Sold != null;
+		public bool ShouldSerializeByHour() => ByHour != null;
 
 		public Ledger Copy() => (Ledger)MemberwiseClone();
 
@@ -72,6 +114,8 @@ namespace WebArtWork.CoffeeShop
 			Rent = Rent - before.Rent,
 			Software = Software - before.Software,
 			Taxes = Taxes - before.Taxes,
+			CardSales = CardSales - before.CardSales,
+			CardFees = CardFees - before.CardFees,
 			Losses = Losses - before.Losses,
 			Failures = Failures - before.Failures,
 		};
@@ -127,6 +171,13 @@ namespace WebArtWork.CoffeeShop
 		public long LastDeliveryId;
 		public string SupplierId = SupplierIds.Wholesale;
 		public Dictionary<string, OrderRule> OrderRules = new Dictionary<string, OrderRule>();
+
+		/// <summary>The till: the latest receipts, the drawer, and card money that comes tomorrow. The days say when the till was opened and when the player counted it.</summary>
+		public ReceiptBook Receipts = new ReceiptBook();
+		public Drawer Drawer = new Drawer();
+		public double CardMoney;
+		public long TillDay;
+		public long CountedDay = -100;
 
 		/// <summary>What the player learned by working: good tasks of each <see cref="Skill"/>, and the roles a colleague has shown once.</summary>
 		public Dictionary<string, int> Learned = new Dictionary<string, int>();

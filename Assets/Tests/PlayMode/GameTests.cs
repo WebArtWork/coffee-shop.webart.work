@@ -529,6 +529,26 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[UnityTest]
+		public IEnumerator Receipts_AreShownAndTheTillIsClosedByHand()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			var business = _game.Business;
+			business.Advance(Business.OpenTicks - 40);
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Reports);
+			yield return null;
+			AssertUkrainian("Reports");
+			yield return Press("Report receipts");
+			AssertUkrainian("Receipts");
+			yield return Press("Report money");
+			_game.StartShift(RoleIds.Cashier);
+			for (var i = 0; i < 200 && !business.Counting; i++) yield return null;
+			Assert.IsTrue(business.Counting, "The last hour begins with the drawer");
+			AssertUkrainian("Closing the till");
+		}
+
+		[UnityTest]
 		public IEnumerator Failures_AreSeenAndCanBeHandled()
 		{
 			Say.Fixed = Language.Ukrainian;

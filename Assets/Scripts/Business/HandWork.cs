@@ -14,6 +14,8 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The guest does not drink cow milk.</summary>
 		public bool PlantMilk;
 		public bool WantsToStay;
+		/// <summary>Pays by card, not in cash.</summary>
+		public bool Card;
 		public double Amount;
 	}
 
@@ -32,6 +34,8 @@ namespace WebArtWork.CoffeeShop
 		public double Ordered;
 		/// <summary>Shop minutes added to the advertising, the watched stock or the books in order.</summary>
 		public int Minutes;
+		/// <summary>The drawer was counted; the next day less cash goes wrong.</summary>
+		public bool Counted;
 		/// <summary>Part of the shop that got clean, 0 to 1.</summary>
 		public double Clean;
 		/// <summary>What the guest wrote about it; null when they wrote nothing.</summary>
@@ -96,7 +100,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			ShiftRole = null;
 			MyOrder = null;
-			WantsOrder = false;
+			WantsOrder = Counting = false;
 			GuestIsCalm = false;
 			Draft = null;
 			_ratesReady = false;
@@ -141,13 +145,20 @@ namespace WebArtWork.CoffeeShop
 			{
 				case RoleIds.Barista:
 				case RoleIds.Cashier:
-					if (MyOrder == null) return null;
+					if (MyOrder == null)
+					{
+						if (!Counting) return null;
+						Counting = false;
+						if (quality >= 0.5) s.CountedDay = Day;
+						result.Counted = true;
+						break;
+					}
 					var order = MyOrder;
 					var patience = MyGuestPatience;
 					TakeFromLine(true);
 					MyOrder = null;
 					WantsOrder = false;
-					var sale = Complete(order);
+					var sale = Complete(order, Chance.Of(s.Total.Served + 1, 108) < UnpaidByHand, OwnerId);
 					result.Failure = FailByHand(order, quality, ref sale);
 					result.Sale = sale;
 					// Good work gets a tip, and people remember a bad coffee longer than a good one.
@@ -155,6 +166,7 @@ namespace WebArtWork.CoffeeShop
 					s.Cash += result.Tip;
 					s.Today.Sales += result.Tip;
 					s.Total.Sales += result.Tip;
+					LastReceipt.Tip = result.Tip;
 					Rate(0.002 * (quality - 0.5));
 					// Who runs away writes nothing.
 					if (!sale.Unpaid) result.Review = TellAboutPlayer(quality, patience);
@@ -194,12 +206,20 @@ namespace WebArtWork.CoffeeShop
 			var result = new WorkResult { RoleId = ShiftRole, Quality = 1, Shown = true };
 			if (ShiftRole == RoleIds.Barista || ShiftRole == RoleIds.Cashier)
 			{
-				if (MyOrder == null) return null;
+				if (MyOrder == null)
+				{
+					if (!Counting) return null;
+					Counting = false;
+					State.CountedDay = Day;
+					result.Counted = true;
+					MarkShown(ShiftRole);
+					return result;
+				}
 				var order = MyOrder;
 				TakeFromLine(true);
 				MyOrder = null;
 				WantsOrder = false;
-				result.Sale = Complete(order);
+				result.Sale = Complete(order, false, OwnerId);
 				_ratesReady = false;
 			}
 			MarkShown(ShiftRole);
