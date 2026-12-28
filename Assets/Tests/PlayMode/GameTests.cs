@@ -559,7 +559,12 @@ namespace WebArtWork.CoffeeShop.Tests
 			_game.Crowd.Rebuild(business.State);
 			business.MarkShown(RoleIds.Barista);
 			_game.StartShift(RoleIds.Barista);
-			for (var i = 0; i < 900 && _game.Play.Job.Step == null; i++) yield return null;
+			for (var i = 0; i < 900 && _game.Play.Job.Step == null; i++)
+			{
+				// The clock of the test stands still: a minute has to pass before the order is taken.
+				if (business.MyOrder == null) _now += 1000;
+				yield return null;
+			}
 			Assert.AreSame(business.Regulars[0], business.MyOrder?.Regular);
 			var question = _game.Play.Job.Step.Question;
 			Assert.IsNotNull(question);

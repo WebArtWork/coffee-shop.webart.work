@@ -433,7 +433,7 @@ namespace WebArtWork.CoffeeShop
 			// The first and the last minute of an hour have their own work.
 			if (inHour == 0) return 0;
 			var end = tick - inHour + HourTicks - 1;
-			end = Math.Min(end, Math.Min(_nextChange, _nextFailure));
+			end = Math.Min(end, Math.Min(Math.Min(_nextChange, _nextFailure), _nextRegular));
 			if (tick <= PostTick) end = Math.Min(end, PostTick);
 			end = (int)Math.Min(end, Math.Min(tick + most, tick + (_nextDelivery - s.Tick)));
 			var (arrivals, service, leave, seats) = (s.ArrivalPart, s.ServicePart, s.LeavePart, s.SeatsBusy);
