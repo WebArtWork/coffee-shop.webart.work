@@ -55,6 +55,12 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>A text with places for values: <c>Say.It("Day {0}", 4)</c>.</summary>
 		public static string It(string english, params object[] values) => string.Format(It(english), values);
 
+		static string LastNumber(string text)
+		{
+			var all = System.Text.RegularExpressions.Regex.Matches(text, "\\d+");
+			return all.Count > 0 ? all[all.Count - 1].Value : "";
+		}
+
 		/// <summary>Why the shop closed by itself. The save keeps the English sentence, so only its day is taken from it.</summary>
 		public static string Reason(string saved)
 		{
@@ -65,7 +71,9 @@ namespace WebArtWork.CoffeeShop
 				if (char.IsDigit(letter)) day += letter;
 				else if (day.Length > 0) break;
 			}
-			return day.Length > 0 ? It(Business.OutOfMoney, day) : It(saved);
+			if (day.Length == 0) return It(saved);
+			// The rent sentence has a number of its own before the day.
+			return saved == string.Format(Business.NoRent, LastNumber(saved)) ? It(Business.NoRent, LastNumber(saved)) : It(Business.OutOfMoney, day);
 		}
 	}
 }

@@ -307,6 +307,9 @@ namespace WebArtWork.CoffeeShop
 			return null;
 		}
 
+		/// <summary>What somebody costs for a whole day, without overtime.</summary>
+		public static double PriceOf(Employee person) => person.Contract == Contract.Outsourced ? Catalog.Role(person.RoleId).Outside : person.Contract == Contract.HalfTime ? person.DayWage / 2.0 : person.DayWage;
+
 		const string PeopleOfGroup2 = "Tax group 2 allows 10 people";
 
 		// ---- What the owner sees ----

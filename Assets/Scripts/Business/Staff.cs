@@ -86,7 +86,7 @@ namespace WebArtWork.CoffeeShop
 			return empty;
 		}
 
-		const double HalfTimeEffect = 0.65, OutsideEffect = 0.75;
+		const double HalfTimeEffect = 0.65, OutsideEffect = 0.60;
 
 		/// <summary>New people are slower in their first days, and who comes for half a day or from outside does less.</summary>
 		static double Able(Employee employee)

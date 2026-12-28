@@ -48,7 +48,7 @@ namespace WebArtWork.CoffeeShop
 			foreach (var employee in business.State.Team)
 			{
 				// The others have a free shift or are ill.
-				if (!business.IsHere(employee)) continue;
+				if (!business.IsHere(employee) || employee.Contract == Contract.Outsourced) continue;
 				next.TryGetValue(employee.RoleId, out var index);
 				next[employee.RoleId] = index + 1;
 				var view = Person(employee.Id, Look(employee), Palette.Brand);
