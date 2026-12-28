@@ -10,7 +10,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-from number]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-from number]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -242,6 +242,41 @@ namespace WebArtWork.CoffeeShop
 			Application.Quit();
 		}
 
+		/// <summary>Every place: its page and its street.</summary>
+		IEnumerator Place()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 900000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Loft);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			business.Advance(Business.DayTicks * 9 + 200);
+			_screens.Open(GameScreens.Place.Interior);
+			yield return Shot("l0-interior");
+			Press("Tab place");
+			var number = 0;
+			foreach (var location in Business.Locations)
+			{
+				_screens.Open(GameScreens.Place.Interior);
+				Press("Place " + location.Id);
+				yield return Shot("l" + ++number + "-" + location.Id);
+				if (location == business.Location) continue;
+				if (number % 2 == 0) Press("Count people");
+				Press("Move");
+				yield return Shot("l" + number + "-" + location.Id + "-sure");
+				Press("Move");
+				if (number == 2) yield return Shot("l2-moving");
+				business.Advance(Business.DayTicks * (location.Days + 1));
+				_screens.Open(GameScreens.Place.None);
+				_game.Crowd.Rebuild(business.State);
+				yield return Shot("l" + number + "-" + location.Id + "-street", 2f);
+			}
+			Application.Quit();
+		}
+
 		/// <summary>The menu, a long menu with its stock and board, and a new drink made by hand.</summary>
 		IEnumerator Menu()
 		{
@@ -447,6 +482,11 @@ namespace WebArtWork.CoffeeShop
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-stock") >= 0)
 			{
 				yield return Stock();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-place") >= 0)
+			{
+				yield return Place();
 				yield break;
 			}
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-menu") >= 0)

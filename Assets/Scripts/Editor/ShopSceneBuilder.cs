@@ -34,6 +34,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 
 			var world = new GameObject("World").transform;
 			BuildStreet(world);
+			var places = Places(world);
 			var layouts = new List<ShopLayout>();
 			foreach (var look in InteriorLook.All) layouts.Add(BuildShop(world, look));
 			var person = BuildPerson();
@@ -44,6 +45,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			var root = new GameObject("Game");
 			var game = root.AddComponent<CoffeeShopGame>();
 			game.Layouts = layouts.ToArray();
+			game.Places = places;
 			var basis = ShapeKit.Paint(Palette.Cream);
 
 			game.Crowd = new GameObject("Crowd").AddComponent<CrowdView>();
@@ -178,7 +180,8 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			}
 
 			Counter(shop, look);
-			layout.Seats = Tables(shop, look);
+			layout.Tables = ShapeKit.Group(shop, "Tables").gameObject;
+			layout.Seats = Tables(layout.Tables.transform, look);
 			layout.Lamps = Lamps(shop, look);
 			layout.Desks = Desks(shop, look);
 			Decorate(shop, look);

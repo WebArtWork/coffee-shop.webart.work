@@ -286,6 +286,16 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 
 **Tests:** each location is the best for some strategy; none is a trap that a new player cannot leave; old saves earn the same as before within 5%.
 
+**Done 2026-12-28. What is different from the plan:**
+- Five places in `Business/Locations.cs`. All numbers in it are game numbers; only the character of each place has a source.
+- The tab `Place` is in `Interior`, because the bar at the bottom is full.
+- The kind of a guest is drawn for the queue and again for the order, so a guest with little patience is not always the one who takes the coffee away.
+- A shop that moves stays open in the rules, so its costs go on, but nobody comes until the doors open. Half of the difference of the rating from 3 is lost. Regular guests come with phase 9.
+- Months go from March, the first month of the game. Phase 8 gives them dates.
+- The owner alone earns money in every place, also without moving. In the shopping centre it is very little.
+- Competitors change once a month and one of them can close or open. Over ten years they stay about as strong as at the beginning.
+- The electric power of a place is known and used in phase 8.
+
 ## 7. Equipment
 
 **Why.** The machine is the biggest purchase. The start costs at least 5,000 dollars, 6,000 for the equipment alone [1], but the game starts with 60,000 hryvnia and the machine is free.

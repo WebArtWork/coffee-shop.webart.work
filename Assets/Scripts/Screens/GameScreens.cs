@@ -388,7 +388,7 @@ namespace WebArtWork.CoffeeShop
 			UiBuilder.SetText(_nav[Place.Software].GetComponentInChildren<Text>(), Say.It(NameOf(Place.Software)));
 			UiBuilder.SetText(_today, Say.It("Today {0}", UiKit.Signed(state.Today.Profit)));
 			UiBuilder.SetText(_clock, Say.It("Day {0}", business.Day) + "   " + UiKit.Clock(business.ClockHours));
-			UiBuilder.SetText(_status, !state.Open ? Say.It("Closed") : business.IsNight ? Say.It("Night: opens at 08:00") : state.Queue == 0 ? Say.It("Open, no queue") : Say.It("Open, {0} waiting", state.Queue));
+			UiBuilder.SetText(_status, !state.Open ? Say.It("Closed") : business.Moving ? Say.It("Moving: opens on day {0}", state.ReadyDay) : business.IsNight ? Say.It("Night: opens at 08:00") : state.Queue == 0 ? Say.It("Open, no queue") : Say.It("Open, {0} waiting", state.Queue));
 			UiBuilder.SetText(_rating, Say.It("Rating {0} / 5", state.Rating.ToString("0.0")));
 			UiBuilder.SetText(_condition, Say.It("Clean {0}%   Served {1}", Math.Round(state.Cleanliness * 100), UiKit.Whole(state.Today.Served)));
 		}

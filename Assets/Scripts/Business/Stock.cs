@@ -331,7 +331,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Guests who want to come on a working day and at the weekend, and the most the team can serve. Orders ask for them many times.</summary>
 		double _guestsWanted, _guestsServed;
 
-		double GuestsWanted(long day) => _guestsWanted * ((day - 1) % 7 >= 5 ? 1.2 : 1.0);
+		double GuestsWanted(long day) => day < State.ReadyDay ? 0 : _guestsWanted * StreetOn(_location, day);
 
 		/// <summary>Guests expected on a day, after <see cref="WorkOutNeeds"/>: who wants to come, but not more than the team can serve.</summary>
 		double GuestsOn(long day) => Math.Min(GuestsWanted(day), _guestsServed);

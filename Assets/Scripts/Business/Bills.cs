@@ -100,7 +100,7 @@ namespace WebArtWork.CoffeeShop
 		void WorkOutBills()
 		{
 			var s = State;
-			_rentPerHour = Catalog.DayRent / OpenHours;
+			_rentPerHour = _location.Rent / OpenHours;
 			_softwarePerHour = SoftwarePerDay / OpenHours;
 			_powerPerHour = Catalog.DayPower / OpenHours;
 			_taxPerHour = (Taxes2026.OwnerSocial + (s.TaxGroup == 2 ? Taxes2026.Group2Tax + Taxes2026.Group2Levy : 0)) / MonthDays / OpenHours;

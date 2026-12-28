@@ -64,9 +64,6 @@ namespace WebArtWork.CoffeeShop
 		const double Overdraft = -5000;
 		const int DaysKept = 60;
 
-		// How the day's customers spread over the opening hours (8:00 to 19:00); the numbers add up to 12.
-		static readonly double[] HourWeights = { 1.2, 1.6, 1.1, 0.8, 1.1, 1.3, 0.9, 0.8, 1.0, 1.2, 0.7, 0.3 };
-
 		public BusinessState State { get; }
 
 		// Worked out from the state at the start of an hour, or after the player changed something.
@@ -87,6 +84,7 @@ namespace WebArtWork.CoffeeShop
 			while (state.Line.Count < state.Queue) state.Line.Add(new Waiter { Number = state.Line.Count, Since = state.Tick, Patience = MostPatience });
 			SetUpShelves();
 			SetUpMenu();
+			SetUpLocation();
 			// A save from before there was a plan.
 			if (Employed > Taxes2026.Group2People) state.TaxGroup = 3;
 			if (state.PlannedWeek < 0 && state.Team.Count > 0) PlanWeek();
@@ -169,15 +167,18 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Customers who want to come in on an average day with the business as it is now.</summary>
 		public double CustomersPerDay => Demand(false);
 
-		double Demand(bool now)
+		double Demand(bool now) => Demand(now, _location);
+
+		double Demand(bool now, Location location)
 		{
-			var customers = 72 * (0.5 + (State.Rating - 1) / 4 * 1.5);
+			var customers = 72 * location.People * (1 + location.Talk * ((State.Rating - 1) / 4 * 1.5 - 0.5));
+			if (location == _location) customers *= RivalFactor();
 			customers *= CurrentInterior?.Appeal ?? 1;
-			customers *= MenuDemand();
-			if (!now) customers *= HappyDay();
+			customers *= MenuDemand(location);
+			if (!now) customers *= HappyDay(location);
 			customers *= 1 + 0.35 * (now ? Skill(RoleIds.Marketing, true) : Planned(RoleIds.Marketing));
 			customers *= FollowersFactor;
-			if (HasSoftware(SoftwareIds.Loyalty)) customers *= 1.10;
+			if (HasSoftware(SoftwareIds.Loyalty)) customers *= 1 + 0.10 * location.Talk;
 			if (HasSoftware(SoftwareIds.OnlineOrders)) customers *= 1.15;
 			if (State.AdMinutes > 0) customers *= AdsFactor;
 			return customers;
@@ -205,7 +206,7 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
-		public double FixedCostsPerDay => Catalog.DayRent + Catalog.DayPower + WagesPerDay + SoftwarePerDay;
+		public double FixedCostsPerDay => _location.Rent + Catalog.DayPower + WagesPerDay + SoftwarePerDay;
 
 		/// <summary>Why the shop closed by itself; {0} is the day.</summary>
 		public const string OutOfMoney = "The shop ran out of money on day {0} and closed. Cut the costs and open again: working alone always pays the rent.";
@@ -238,7 +239,7 @@ namespace WebArtWork.CoffeeShop
 			var isNew = State.InteriorId != null && State.InteriorId != id;
 			State.InteriorId = id;
 			if (isNew && State.Total.Served > 0) News(SocialTexts.NewLook, "Table");
-			State.SeatsBusy = Math.Min(State.SeatsBusy, Catalog.Interior(id).Seats);
+			State.SeatsBusy = Math.Min(State.SeatsBusy, Seats);
 			_ratesReady = false;
 			return null;
 		}
@@ -424,6 +425,7 @@ namespace WebArtWork.CoffeeShop
 				{
 					BillsMorning(listener);
 					if (!s.Open) return;
+					RivalsMorning();
 				}
 				if (s.LastDeliveryId == 0) FirstStock();
 				if (_failureDay != Day) PlanFailures(tick);
@@ -472,7 +474,7 @@ namespace WebArtWork.CoffeeShop
 
 			if (s.SeatsBusy > 0)
 			{
-				s.LeavePart += s.SeatsBusy / StayTicks;
+				s.LeavePart += s.SeatsBusy / _stayTicks;
 				while (s.LeavePart >= 1 && s.SeatsBusy > 0)
 				{
 					s.LeavePart -= 1;
@@ -513,8 +515,7 @@ namespace WebArtWork.CoffeeShop
 		void WorkOutArrivals(int hour)
 		{
 			var dayMood = 0.88 + 0.24 * Chance.Unit(Chance.Mix((ulong)Day * 104729));
-			var weekend = (Day - 1) % 7 >= 5 ? 1.2 : 1.0;
-			_arrivalsPerTick = Demand(true) * dayMood * weekend * HourWeights[hour] / OpenTicks;
+			_arrivalsPerTick = Moving ? 0 : Demand(true) * dayMood * StreetOn(_location, Day) * _location.Hours[hour] / OpenTicks;
 			if (State.HappyHour && IsHappy(hour)) _arrivalsPerTick *= HappyGuests;
 			_arrivalsReady = true;
 		}
@@ -540,7 +541,7 @@ namespace WebArtWork.CoffeeShop
 			var cook = Here(RoleIds.PastryCook) > 0 ? Skill(RoleIds.PastryCook, true) : Best(RoleIds.PastryCook);
 			_dessertFactor = cook > 0 ? 1 + 0.8 * cook : 1;
 			_cook = Best(RoleIds.PastryCook) > 0;
-			_seats = CurrentInterior?.Seats ?? 0;
+			_seats = Seats;
 			WorkOutFailures();
 			CheckGoodsOfMenu();
 			if (!MenuIsReady) WorkOutMenu();
@@ -573,7 +574,8 @@ namespace WebArtWork.CoffeeShop
 				drink = AllDrinks[line];
 				plant = false;
 			}
-			var stays = s.SeatsBusy < _seats && Chance.Unit(Chance.Mix(luck + 1)) < 0.65;
+			order.Kind = KindOf(s.CustomerNumber);
+			var stays = order.Kind != GuestKind.Hurry && s.SeatsBusy < _seats;
 			var chance = (stays ? 0.30 : 0.12) * _dessertFactor * (s.FreshDesserts > 0 ? FreshDessertsFactor : 1) * _dessertTaste * DessertHours[hour];
 			var dessert = Chance.Unit(Chance.Mix(luck + 2)) < chance;
 			if (dessert && (lacks = LacksDesserts()) >= 0)

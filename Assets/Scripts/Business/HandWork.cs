@@ -15,6 +15,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The guest does not drink cow milk.</summary>
 		public bool PlantMilk;
 		public bool WantsToStay;
+		public GuestKind Kind;
 		/// <summary>Pays by card, not in cash.</summary>
 		public bool Card;
 		/// <summary>What the drink and the dessert or sandwich cost now, and both together.</summary>
