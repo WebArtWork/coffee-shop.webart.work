@@ -351,6 +351,8 @@ namespace WebArtWork.CoffeeShop
 			Take(RoleIds.Barista);
 			Take(RoleIds.Cashier);
 			_game.BuyTerrace();
+			// The first message opened the interiors: the street has to be seen.
+			_screens.Open(GameScreens.Place.None);
 			void GoTo(long from, Func<DayOutside, bool> what, Func<DayOutside, int> hour)
 			{
 				var day = from;
