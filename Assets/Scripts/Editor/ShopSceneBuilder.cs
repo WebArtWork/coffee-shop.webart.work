@@ -152,8 +152,12 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			for (var i = 0; i < 6; i++) ShapeKit.Ball(planter, "Bush", new Vector3(-length / 2f + (i + 0.5f) * length / 6f, 0.5f, 0f), new Vector3(0.5f, 0.42f + i % 2 * 0.12f, 0.42f), i % 2 == 0 ? Palette.Leaf : Palette.LeafDark);
 		}
 
-		static void Sign(Transform parent, string text, Vector3 position, float size, Color colour) =>
-			GrayboxBuilder.Text(parent, "Sign", text, position, Quaternion.identity, size, colour, ShapeKit.Folder + "/Materials").gameObject.AddComponent<SignText>().English = text;
+		static SignText Sign(Transform parent, string text, Vector3 position, float size, Color colour)
+		{
+			var sign = GrayboxBuilder.Text(parent, "Sign", text, position, Quaternion.identity, size, colour, ShapeKit.Folder + "/Materials").gameObject.AddComponent<SignText>();
+			sign.English = text;
+			return sign;
+		}
 
 		// ---- The shop ----
 
@@ -277,7 +281,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			ShapeKit.Soft(counter, "MenuBoard", new Vector3(1f, 2.05f, D - 0.06f), new Vector3(3f, 1.4f, 0.1f), Palette.Ink, 0.03f);
 			var menu = "";
 			for (var i = 0; i < 5; i++) menu += (i > 0 ? "\n" : "") + Catalog.Drinks[i].Name + "   " + Catalog.Drinks[i].Price;
-			Sign(counter, menu, new Vector3(1f, 1.95f, D - 0.12f), 0.032f, Palette.Cream);
+			Sign(counter, menu, new Vector3(1f, 1.95f, D - 0.12f), 0.032f, Palette.Cream).gameObject.AddComponent<MenuBoard>();
 			Sign(counter, "MENU", new Vector3(1f, 2.6f, D - 0.12f), 0.032f, Palette.Amber);
 		}
 

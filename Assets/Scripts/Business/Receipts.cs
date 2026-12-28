@@ -14,7 +14,7 @@ namespace WebArtWork.CoffeeShop
 	public sealed partial class Business
 	{
 		/// <summary>The line of a dessert on a receipt. Drinks use their own ids.</summary>
-		public const string DessertLine = "dessert";
+		public const string DessertLine = "dessert", SandwichLine = "sandwich";
 		/// <summary>Best sellers and sales by hour are kept for so many days.</summary>
 		const int DaysInDetail = 7;
 		/// <summary>After the player counted the drawer everybody is more careful with cash the next day.</summary>
@@ -67,13 +67,13 @@ namespace WebArtWork.CoffeeShop
 		{
 			var s = State;
 			if (s.TillDay != Day) OpenTill();
-			var dessert = order.Dessert ? Math.Round(Catalog.DessertPrice * Catalog.PriceFactors[s.PriceLevel]) : 0;
 			var receipt = s.Receipts.Next();
 			receipt.Tick = s.Tick;
 			receipt.Inside = stays;
 			receipt.PersonId = personId;
-			receipt.Add(order.Drink.Id, order.Amount - dessert);
-			if (order.Dessert) receipt.Add(DessertLine, dessert);
+			receipt.Add(order.Drink.Id, order.Price);
+			var snack = order.Dessert ? DessertLine : order.Sandwich ? SandwichLine : null;
+			if (snack != null) receipt.Add(snack, order.SnackPrice);
 			var amount = receipt.Pay(unpaid ? PaymentKind.None : order.Card ? PaymentKind.Card : PaymentKind.Cash);
 
 			if (amount > 0 && !unpaid && Chance.Of(s.CustomerNumber, 231) < _untaxedChance)
@@ -92,7 +92,7 @@ namespace WebArtWork.CoffeeShop
 			Book(ref s.Today.Sales, ref s.Total.Sales, amount);
 			s.Today.Count(TickOfDay / HourTicks, amount);
 			s.Today.CountItem(order.Drink.Id);
-			if (order.Dessert) s.Today.CountItem(DessertLine);
+			if (snack != null) s.Today.CountItem(snack);
 		}
 
 		Receipt LastReceipt => State.Receipts.Find(State.Receipts.LastNumber);

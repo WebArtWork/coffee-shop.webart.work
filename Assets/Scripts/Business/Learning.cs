@@ -33,10 +33,13 @@ namespace WebArtWork.CoffeeShop
 	{
 		public int Learned(Skill skill) => State.Learned.TryGetValue(skill.Id, out var count) ? Math.Min(count, skill.Needed) : 0;
 		public bool Knows(Skill skill) => Learned(skill) >= skill.Needed;
-		public bool KnowsAll(string roleId) => Learning.Of(roleId).All(Knows);
+		public bool KnowsAll(string roleId) => ToLearn(roleId).All(Knows);
+
+		/// <summary>A barista learns only what is on the menu.</summary>
+		public IEnumerable<Skill> ToLearn(string roleId) => roleId != RoleIds.Barista ? Learning.Of(roleId) : Learning.Of(roleId).Where((_, i) => _menu[i].On);
 
 		/// <summary>0 to 1 for the whole role.</summary>
-		public double LearnedPart(string roleId) => Learning.Of(roleId).Average(s => Learned(s) / (double)s.Needed);
+		public double LearnedPart(string roleId) => ToLearn(roleId).Average(s => Learned(s) / (double)s.Needed);
 
 		public Help HelpWith(Skill skill) => skill.HelpAfter(Learned(skill));
 

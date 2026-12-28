@@ -154,7 +154,7 @@ namespace WebArtWork.CoffeeShop
 			else
 			{
 				if (!order.Card && Chance.Of(number, 103) < _changeChance) Fail(ActivityIds.ShortChange, 20 + 10 * (int)(Chance.Of(number, 104) * 9), 1, RoleIds.Cashier, listener, LastReceipt);
-				if (Chance.Of(number, 105) < _abuseChance) Fail(ActivityIds.CardAbuse, order.Drink.Price, 1, null, listener, LastReceipt);
+				if (Chance.Of(number, 105) < _abuseChance) Fail(ActivityIds.CardAbuse, order.Price, 1, null, listener, LastReceipt);
 				Praise(waiter, listener);
 			}
 			_spareWaiter = waiter;

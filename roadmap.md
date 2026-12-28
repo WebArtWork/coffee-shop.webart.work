@@ -258,6 +258,16 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 
 **Tests:** no price is best at both ends; every item is worth having for some shop; an item without stock is not offered; the shares of sales follow the popularity.
 
+**Done 2026-12-28. What is different from the plan:**
+- Seven things are new and off at the start: filter coffee, cocoa, matcha latte, iced latte, lemonade, a seasonal latte and a sandwich. A new thing is offered when its goods have come. What is sold out later is still asked for, and those guests are disappointed as in phase 1.
+- An order is one drink and at most one dessert or sandwich. Two drinks in one order are not built.
+- Popularity over the day has three parts: morning, noon and evening. The seasonal latte is popular in the first half of every 90 days until phase 8 brings a calendar.
+- `PriceLevel` stays in the save as the last choice for all prices, and old saves turn it into prices.
+- Combo is 10% less for the dessert or sandwich. Happy hours are 14 to 16, 20% less. Both are switches.
+- More than 10 things slow the barista by 3.5% each, and up to 11 things bring more guests. The best menu has 10 to 12 things.
+- A barista learns only the drinks that are on the menu.
+- How much people like each drink is a game number.
+
 ## 6. Location and competitors
 
 **Why.** The place decides more than anything else, and "Real estate" is one of the owner's subjects in EduDB.

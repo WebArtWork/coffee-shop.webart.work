@@ -22,7 +22,9 @@ namespace WebArtWork.CoffeeShop
 		readonly JournalPanel _journal;
 		readonly StockPanel _stock;
 		readonly TeamPanel _team;
-		bool _goods;
+		readonly MenuPanel _menu;
+		/// <summary>The open tab of the shop: doors, menu, stock.</summary>
+		int _shop;
 		readonly ReceiptsPanel _receipts;
 		readonly BillsPanel _bills;
 		/// <summary>The open tab of the reports: money, receipts, bills.</summary>
@@ -39,6 +41,7 @@ namespace WebArtWork.CoffeeShop
 			_journal = new JournalPanel(kit, game);
 			_stock = new StockPanel(kit, game);
 			_team = new TeamPanel(kit, game);
+			_menu = new MenuPanel(kit, game);
 			_receipts = new ReceiptsPanel(kit, game);
 			_bills = new BillsPanel(kit, game);
 		}
@@ -97,20 +100,24 @@ namespace WebArtWork.CoffeeShop
 		Action Shop(RectTransform panel, Action rebuild)
 		{
 			var state = Business.State;
-			Title(panel, "Shop", _goods ? _stock.About() : "Closing the shop stops the clock: no sales and no costs.");
-			const float half = (Inner - 8f) / 2f;
-			void Tab(bool goods)
+			Title(panel, "Shop", _shop == 1 ? _menu.About() : _shop == 2 ? _stock.About() : "Closing the shop stops the clock: no sales and no costs.");
+			const float part = (Inner - 16f) / 3f;
+			var names = new[] { "Doors", "Menu", "Stock" };
+			var tabs = new Button[names.Length];
+			for (var i = 0; i < names.Length; i++)
 			{
-				_goods = goods;
-				rebuild();
+				var tab = i;
+				tabs[i] = _kit.Button(panel, names[i], Left + i * (part + 8f), 108, part, 50, _shop == i ? UiKit.Look.Primary : UiKit.Look.Quiet, () =>
+				{
+					_shop = tab;
+					rebuild();
+				}, 24);
+				tabs[i].name = "Shop " + names[i].ToLowerInvariant();
 			}
-			_kit.Button(panel, "Doors and prices", Left, 108, half, 50, _goods ? UiKit.Look.Quiet : UiKit.Look.Primary, () => Tab(false), 24).name = "Shop doors";
-			var stock = _kit.Button(panel, "Stock", Left + half + 8, 108, half, 50, UiKit.Look.Quiet, () => Tab(true), 24);
-			stock.name = "Shop stock";
-			void Mark() => UiKit.SetState(stock, true, _goods ? UiKit.Look.Primary : Business.SomethingRunsOut ? UiKit.Look.Danger : UiKit.Look.Quiet, Business.SomethingRunsOut ? "Stock (!)" : "Stock");
-			if (_goods)
+			void Mark() => UiKit.SetState(tabs[2], true, _shop == 2 ? UiKit.Look.Primary : Business.SomethingRunsOut ? UiKit.Look.Danger : UiKit.Look.Quiet, Business.SomethingRunsOut ? "Stock (!)" : "Stock");
+			if (_shop > 0)
 			{
-				var goods = _stock.Fill(panel, Left, 168, Inner, rebuild);
+				var goods = _shop == 1 ? _menu.Fill(panel, Left, 164, Inner) : _stock.Fill(panel, Left, 168, Inner, rebuild);
 				return () =>
 				{
 					Mark();
@@ -124,30 +131,17 @@ namespace WebArtWork.CoffeeShop
 				else _game.OpenShop();
 			}, 30);
 
-			_kit.Text(panel, "Prices", Left, 244, 200, 40, 28, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-			var third = (Inner - 24f) / 3f;
-			for (var i = 0; i < Catalog.PriceNames.Length; i++)
-			{
-				var level = i;
-				_kit.Button(panel, Catalog.PriceNames[i], Left + i * (third + 12f), 286, third, 56, state.PriceLevel == i ? UiKit.Look.Primary : UiKit.Look.Quiet, () => _game.SetPriceLevel(level));
-			}
-			var priceText = new[]
-			{
-				"12% cheaper: about 18% more people come in.",
-				"What people expect to pay here.",
-				"15% more expensive: about 20% fewer people come in.",
-			};
-			_kit.Text(panel, priceText[state.PriceLevel], Left, 346, Inner, 36, 23, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			_kit.Text(panel, "Right now", Left, 250, 300, 40, 28, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			var want = Row(panel, "Customers who want to come, a day", 294);
+			var can = Row(panel, "Customers the team can serve, an hour", 336);
+			var wages = Row(panel, "Wages, a day", 378);
+			var fixedCosts = Row(panel, "Rent, wages and software, a day", 420);
+			var menu = Row(panel, "On the menu", 462);
+			var prices = Row(panel, "Prices against the usual ones", 504);
 
-			_kit.Text(panel, "Right now", Left, 390, 300, 40, 28, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-			var want = Row(panel, "Customers who want to come, a day", 430);
-			var can = Row(panel, "Customers the team can serve, an hour", 468);
-			var wages = Row(panel, "Wages, a day", 506);
-			var fixedCosts = Row(panel, "Rent, wages and software, a day", 544);
-
-			var tip = _kit.Card("Tip", panel, Left, 600, Inner, 160, Palette.Oat);
+			var tip = _kit.Card("Tip", panel, Left, 570, Inner, 190, Palette.Oat);
 			_kit.Text(tip, "What to do next", 24, 10, 600, 38, 24, Palette.Brand, TextAnchor.MiddleLeft, true, false);
-			var advice = _kit.Text(tip, "", 24, 46, Inner - 48, 106, 25, Palette.Ink, TextAnchor.UpperLeft);
+			var advice = _kit.Text(tip, "", 24, 46, Inner - 48, 136, 25, Palette.Ink, TextAnchor.UpperLeft);
 
 			return () =>
 			{
@@ -158,6 +152,8 @@ namespace WebArtWork.CoffeeShop
 				UiBuilder.SetText(can, Say.It("about {0}", UiKit.Whole(Business.ServedPerHour)));
 				UiBuilder.SetText(wages, UiKit.Money(Business.WagesPerDay));
 				UiBuilder.SetText(fixedCosts, UiKit.Money(Business.FixedCostsPerDay));
+				UiBuilder.SetText(menu, UiKit.Whole(Business.MenuLength));
+				UiBuilder.SetText(prices, Math.Round(Business.PriceOfMenu * 100) + "%");
 				UiBuilder.SetText(advice, Say.It(Advice(Business)));
 			};
 		}
@@ -204,6 +200,8 @@ namespace WebArtWork.CoffeeShop
 			if (last != null && last.Profit < 0) return "You lost money yesterday. Do you need everybody on the team already?";
 			if (business.Count(RoleIds.PastryCook) == 0 && state.Cash > 15000 && business.CustomersPerDay > 110) return "Many guests, no cakes of your own. A pastry cook would pay off.";
 			if (business.Count(RoleIds.Marketing) == 0 && state.Cash > 15000) return "The team has time for more guests. A marketing specialist would bring them.";
+			if (business.PriceOfMenu > 1.2) return "Prices are far above the usual ones, and people tell each other. Look into Shop, Menu.";
+			if (business.MenuLength < 10 && state.Total.Served > 1000 && business.Count(RoleIds.Barista) > 0) return "The menu is short. Two or three new drinks bring more guests: Shop, Menu.";
 			foreach (var software in Catalog.SoftwareList)
 				if (business.WhyNotBuySoftware(software.Id) == null && state.Cash > software.Price * 2.5) return Say.It("You can afford more software. Have a look at: {0}.", Say.It(software.Name));
 			foreach (var interior in Catalog.Interiors)

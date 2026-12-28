@@ -10,7 +10,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-from number]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-from number]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -242,6 +242,37 @@ namespace WebArtWork.CoffeeShop
 			Application.Quit();
 		}
 
+		/// <summary>The menu, a long menu with its stock and board, and a new drink made by hand.</summary>
+		IEnumerator Menu()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 400000;
+			_game.BuySoftware(SoftwareIds.Pos);
+			_game.UseInterior(InteriorIds.Cozy);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			business.Advance(Business.DayTicks * 7 + 200);
+			_screens.Open(GameScreens.Place.Shop);
+			yield return Shot("m1-doors");
+			Press("Shop menu");
+			yield return Shot("m2-menu");
+			foreach (var line in business.Menu) _game.SetOnMenu(line.Id, true);
+			_game.SetCombo(true);
+			_game.SetPrice("latte", 130);
+			yield return Shot("m3-new");
+			business.Advance(Business.DayTicks * 6);
+			_game.ShowGoods();
+			_game.SetPrice("latte", 105);
+			yield return Shot("m4-long");
+			Press("Shop stock");
+			yield return Shot("m5-stock");
+			_screens.Open(GameScreens.Place.None);
+			yield return Shot("m6-board", 1f);
+			Application.Quit();
+		}
+
 		/// <summary>Only the goods: the stock, a delivery, an empty display and what is sold out.</summary>
 		IEnumerator Stock()
 		{
@@ -416,6 +447,11 @@ namespace WebArtWork.CoffeeShop
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-stock") >= 0)
 			{
 				yield return Stock();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-menu") >= 0)
+			{
+				yield return Menu();
 				yield break;
 			}
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-bills") >= 0)

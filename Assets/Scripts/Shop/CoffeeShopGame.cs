@@ -186,6 +186,26 @@ namespace WebArtWork.CoffeeShop
 			Decide(null, ShopSound.Click, false);
 		}
 
+		public void SetPrice(string id, int price)
+		{
+			Business.SetPrice(id, price);
+			Decide(null, ShopSound.Click, false);
+		}
+
+		public void SetOnMenu(string id, bool on) => Decide(Business.SetOnMenu(id, on), ShopSound.Click, false);
+
+		public void SetCombo(bool on)
+		{
+			Business.SetCombo(on);
+			Decide(null, ShopSound.Click, false);
+		}
+
+		public void SetHappyHour(bool on)
+		{
+			Business.SetHappyHour(on);
+			Decide(null, ShopSound.Click, false);
+		}
+
 		public void OpenShop() => Decide(Business.OpenShop() ? null : "Not ready", ShopSound.DoorBell, true);
 
 		public void CloseShop()
