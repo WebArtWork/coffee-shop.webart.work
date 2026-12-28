@@ -241,7 +241,7 @@ namespace WebArtWork.CoffeeShop
 			var next = Array.FindIndex(steps, s => !s.done);
 			if (next < 0) return;
 
-			_goals = _kit.Card("FirstSteps", _safe, 24, 148, 380, 78 + steps.Length * 60, Palette.Cream);
+			_goals = _kit.Card("FirstSteps", _safe, 24, LeftTop, 380, 78 + steps.Length * 60, Palette.Cream);
 			_kit.Text(_goals, "First steps", 26, 14, 330, 44, 28, Palette.Brand, TextAnchor.MiddleLeft, true, false);
 			for (var i = 0; i < steps.Length; i++)
 			{
@@ -304,6 +304,9 @@ namespace WebArtWork.CoffeeShop
 
 		static string SourceName(string id) => id == SourceIds.Loan ? "A loan" : id == SourceIds.Partner ? "A partner" : "Own savings";
 		static string LevelName(string id) => id == LevelIds.Hard ? "Hard" : id == LevelIds.Normal ? "Normal" : "Easy";
+
+		/// <summary>The cards on the left begin under the money, and under the other shop when there is one.</summary>
+		float LeftTop => Game.Company.Other == null ? 148 : 268;
 
 		/// <summary>With two shops: how the other one is, and the way there.</summary>
 		void BuildOther()
@@ -443,7 +446,7 @@ namespace WebArtWork.CoffeeShop
 			if (_alert != null) Destroy(_alert.gameObject);
 			_alert = null;
 			if (idle == null) return;
-			_alert = _kit.Card("Alert", _safe, 24, _other != null ? 268 : _goals == null ? 148 : 480, 380, 164, Palette.Cream);
+			_alert = _kit.Card("Alert", _safe, 24, LeftTop + (_goals == null ? 0 : 332), 380, 164, Palette.Cream);
 			_kit.Text(_alert, Say.It("{0}: on the phone", Say.It(idle.Name)), 24, 10, 332, 38, 26, Palette.Danger, TextAnchor.MiddleLeft, true, false);
 			_kit.Text(_alert, idle.RoleId == RoleIds.Barista || idle.RoleId == RoleIds.Cashier ? "The queue stands still and guests leave." : "The work is not done now.", 24, 48, 332, 34, 21, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 			_kit.Button(_alert, "Back to work, please!", 18, 92, 344, 56, UiKit.Look.Accent, () => Game.Talk(idle.Id), 25).name = "Call back";
