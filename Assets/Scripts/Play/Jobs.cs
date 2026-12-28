@@ -75,6 +75,24 @@ namespace WebArtWork.CoffeeShop
 	{
 		public BaristaJob(Business business, int seed) : base(business, seed) { }
 
+		protected override bool Lost => !Business.Counting && base.Lost;
+
+		protected override void Plan()
+		{
+			if (Business.StartCleaning()) CleanTheMachine();
+			else base.Plan();
+		}
+
+		/// <summary>The evening: a machine that is cleaned every day lives twice as long.</summary>
+		void CleanTheMachine()
+		{
+			Note = Say.It("Last hour. Clean the machine.");
+			Skill = Learning.Find(RoleIds.Barista, "Espresso");
+			Add(StepKind.Do, Spot.Machine, Say.It("Empty the old coffee")).Tip = Say.It("Knock out the old coffee and take the handles off.");
+			Add(StepKind.Timing, Spot.Machine, Say.It("Rinse the machine"), Timings.Rinse, Item.None, ShopSound.Pour).Tip = Say.It("Cleaning powder, then short rinses for 40 to 60 seconds. Old coffee oil makes tomorrow's coffee bitter.");
+			Add(StepKind.Timing, Spot.Steamer, Say.It("Clean the steam pipe"), Timings.SteamPipe, Item.None, ShopSound.Pour).Tip = Say.It("Dry milk blocks the pipe. Open the steam for 5 to 9 seconds and wipe it.");
+		}
+
 		protected override void Plan(Order order)
 		{
 			var name = order.Drink.Name;
@@ -220,6 +238,14 @@ namespace WebArtWork.CoffeeShop
 
 		protected override void Plan()
 		{
+			// A machine that nobody looks after will break.
+			var service = Business.NeedsService;
+			Business.ServiceAsked = null;
+			if (service != null && Random.Next(2) == 0)
+			{
+				CallTheService(service);
+				return;
+			}
 			int number;
 			do number = Random.Next(Cases.Length); while (number == _last);
 			_last = number;
@@ -247,6 +273,19 @@ namespace WebArtWork.CoffeeShop
 			var back = Add(StepKind.Do, Spot.Guest, Say.It("Go back and finish it"), chosen.Brings, ShopSound.Good);
 			back.Index = place;
 			back.Tip = Say.It("Always go back and make sure that they are happy.");
+		}
+
+		void CallTheService(string kind)
+		{
+			Business.ServiceAsked = kind;
+			var name = Say.It(EquipmentKinds.Name(kind));
+			Note = Say.It("Something sounds wrong");
+			Skill = Learning.Find(RoleIds.Manager, "Solving problems");
+			var at = kind == EquipmentKinds.Grinder ? Spot.Grinder : kind == EquipmentKinds.Display ? Spot.Display : kind == EquipmentKinds.Oven ? Spot.Oven : kind == EquipmentKinds.Till ? Spot.Till : kind == EquipmentKinds.Fridge ? Spot.Milk : Spot.Machine;
+			Add(StepKind.Wait, at, Say.It("Look at it closely"), Timings.Listen).Tip = Say.It("Listen and look: noise, drops and a slow start are the first signs.");
+			Ask(at, Say.It("Decide"), Say.It("What do you do?"), Say.It("{0}: {1}% worn. What do you do?", name, (int)(Business.Owned(kind).Wear * 100)), Say.It("A planned service costs less than a repair and two days without coffee."), Item.None,
+				Say.It("Call the service now, for {0}", UiKit.Money(Business.ServicePrice(kind))), Say.It("Wait until it breaks"), Say.It("Hit it a little")).Tip = Say.It("A planned service costs less than a repair and two days without coffee.");
+			Add(StepKind.Do, Spot.ShiftBoard, Say.It("Write the visit on the board"), Item.Papers, ShopSound.Good).Tip = Say.It("Everybody has to know when somebody comes.");
 		}
 	}
 

@@ -102,6 +102,7 @@ namespace WebArtWork.CoffeeShop
 				case BillIds.Tax: return "Taxes";
 				case BillIds.Social: return "Social tax for the team";
 				case BillIds.Fine: return "Fine of the tax office";
+				case BillIds.Equipment: return "Machines and service";
 				default: return "Wages";
 			}
 		}

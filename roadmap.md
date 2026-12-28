@@ -317,6 +317,17 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 
 **Tests:** equipment pays off in a fitting shop; no breakdown can kill a shop with one machine and little money; old saves get a used machine for free.
 
+**Done 2026-12-28. What is different from the plan:**
+- Every new shop also starts with used equipment for free. Phase 10 changes this for a harder start.
+- There is one machine, not two. Machines with two or three groups make more drinks an hour, and that only helps when more people work there.
+- Prices of coffee machines follow a Ukrainian shop. Life, service, repairs, speed and power are game numbers.
+- Service and repairs come as a bill in the next month, so a breakdown never needs cash today.
+- A machine can be rented for a price a day; it is not tied to the price of the beans.
+- Each place has a limit of electric power, and big machines do not fit into a small one.
+- The old one is sold for up to 30% of its price when a new one comes.
+- `broke-down` is negative but not a failure of `Failure.All`: machines wear out.
+- A better machine pays itself back in about nine months in a busy shop, and only after years for the owner alone.
+
 ## 8. Outside events
 
 **Why.** Weather, seasons and power cuts decide a real month in Ukraine. One Kyiv restaurant pays about 15,000 hryvnia for ten hours of a big 85 kW generator [7]. Another uses about 8 litres of diesel an hour, and a small shop needs less.

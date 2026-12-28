@@ -40,6 +40,10 @@ namespace WebArtWork.CoffeeShop
 		public int Minutes;
 		/// <summary>The drawer was counted; the next day less cash goes wrong.</summary>
 		public bool Counted;
+		/// <summary>The coffee machine was cleaned in the evening.</summary>
+		public bool Cleaned;
+		/// <summary>The kind of equipment the manager called the service for; null when it was something else.</summary>
+		public string Serviced;
 		/// <summary>Who learned something from the manager.</summary>
 		public string Taught;
 		/// <summary>The bill the accountant paid; null when there was none.</summary>
@@ -158,6 +162,12 @@ namespace WebArtWork.CoffeeShop
 					{
 						if (!Counting) return null;
 						Counting = false;
+						if (ShiftRole == RoleIds.Barista)
+						{
+							if (quality >= 0.5) s.CleanedDay = Day;
+							result.Cleaned = true;
+							break;
+						}
 						if (quality >= 0.5) s.CountedDay = Day;
 						result.Counted = true;
 						break;
@@ -182,7 +192,10 @@ namespace WebArtWork.CoffeeShop
 					break;
 				case RoleIds.Manager:
 					Rate(quality >= 0.5 ? 0.008 * quality : -0.004);
-					result.Taught = Teach(quality)?.Name;
+					var service = quality >= 0.5 ? ServiceAsked : null;
+					ServiceAsked = null;
+					if (service != null && CallService(service) == null) result.Serviced = service;
+					else result.Taught = Teach(quality)?.Name;
 					break;
 				case RoleIds.PastryCook:
 					result.Desserts = Math.Min(Math.Min(MostDesserts - s.FreshDesserts, CanBake), (int)Math.Round(TaskDesserts * quality));
@@ -226,8 +239,8 @@ namespace WebArtWork.CoffeeShop
 				{
 					if (!Counting) return null;
 					Counting = false;
-					State.CountedDay = Day;
-					result.Counted = true;
+					if (ShiftRole == RoleIds.Barista) (State.CleanedDay, result.Cleaned) = (Day, true);
+					else (State.CountedDay, result.Counted) = (Day, true);
 					MarkShown(ShiftRole);
 					return result;
 				}
@@ -241,6 +254,9 @@ namespace WebArtWork.CoffeeShop
 			MarkShown(ShiftRole);
 			return result;
 		}
+
+		/// <summary>What the manager talks about now: the service comes when the task is done well.</summary>
+		public string ServiceAsked { get; set; }
 
 		void Rate(double change) => State.Rating = Clamp(State.Rating + change, 1, 5);
 

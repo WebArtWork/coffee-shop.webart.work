@@ -231,7 +231,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < count; i++)
 			{
 				var at = (first + i) % count;
-				if (_menu[at].On && !(noMilk && NeedsMilk(AllDrinks[at])) && Lacks(AllDrinks[at].Recipe, false) < 0) return at;
+				if (_menu[at].On && CanMake(AllDrinks[at]) && !(noMilk && NeedsMilk(AllDrinks[at])) && Lacks(AllDrinks[at].Recipe, false) < 0) return at;
 			}
 			return -1;
 		}

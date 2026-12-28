@@ -88,6 +88,8 @@ namespace WebArtWork.CoffeeShop
 		public double SocialTax;
 		public double Utilities;
 		public double Fines;
+		/// <summary>Service, repairs and rent of machines.</summary>
+		public double Equipment;
 		/// <summary>The part of the sales that was paid by card, and what the bank kept of it.</summary>
 		public double CardSales;
 		public double CardFees;
@@ -95,7 +97,7 @@ namespace WebArtWork.CoffeeShop
 		public double Losses;
 		public long Failures;
 
-		public double Costs => Ingredients + Waste + Wages + Rent + Software + Taxes + SocialTax + Utilities + Fines + CardFees + Losses;
+		public double Costs => Ingredients + Waste + Wages + Rent + Software + Taxes + SocialTax + Utilities + Fines + Equipment + CardFees + Losses;
 		public double Profit => Sales - Costs;
 
 		/// <summary>What was sold and how much in each open hour. Only for the last days; null for the rest and for the total.</summary>
@@ -145,6 +147,7 @@ namespace WebArtWork.CoffeeShop
 			SocialTax = SocialTax - before.SocialTax,
 			Utilities = Utilities - before.Utilities,
 			Fines = Fines - before.Fines,
+			Equipment = Equipment - before.Equipment,
 			CardSales = CardSales - before.CardSales,
 			CardFees = CardFees - before.CardFees,
 			Losses = Losses - before.Losses,
@@ -177,6 +180,15 @@ namespace WebArtWork.CoffeeShop
 		public List<string> CountedStreets = new List<string>();
 		public List<Rival> Rivals = new List<Rival>();
 		public long RivalsMonth;
+
+		/// <summary>One of each kind. A save from before there was equipment gets used ones for free.</summary>
+		public List<OwnedEquipment> Equipment = new List<OwnedEquipment>();
+		public bool AutoService = true;
+		public long EquipmentDay;
+		/// <summary>The day the player cleaned the machine.</summary>
+		public long CleanedDay = -100;
+		/// <summary>Service, repairs and rent of machines this month.</summary>
+		public double EquipmentOwed;
 
 		/// <summary>The plan of the week was made by the player and is repeated.</summary>
 		public bool OwnPlan;

@@ -198,6 +198,7 @@ namespace WebArtWork.CoffeeShop
 			if (CurrentInterior == null) return "Choose an interior first";
 			if (Moving) return "Moving now";
 			var location = LocationOf(locationId);
+			if (PowerUsed > location.Power) return "Your machines need more electric power";
 			// The costs go on while the doors are closed.
 			return State.Cash < location.Price + location.Days * FixedCostsPerDay ? "Not enough money" : null;
 		}

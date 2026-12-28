@@ -12,6 +12,8 @@ namespace WebArtWork.CoffeeShop
 		// Failures.
 		public const string Unpaid = "unpaid", Refund = "refund", ShortChange = "short-change", TillTheft = "till-theft", FakeMoney = "fake-money";
 		public const string DessertTheft = "dessert-theft", Spoiled = "spoiled", ShortDelivery = "short-delivery", Broken = "broken";
+		// Equipment. Breaking down is negative, but not a failure: machines wear out.
+		public const string ServiceDone = "service-done", BrokeDown = "broke-down", Repaired = "repaired";
 		public const string Chargeback = "chargeback", Late = "late", NotCollected = "not-collected", CardAbuse = "card-abuse";
 		// The normal day.
 		public const string DaySales = "day-sales", DaySupplies = "day-supplies", DayTaxes = "day-taxes", DayWages = "day-wages", Returned = "returned";
@@ -236,7 +238,7 @@ namespace WebArtWork.CoffeeShop
 				case ActivityIds.Spoiled:
 					var milk = 2 + (int)(size * 5);
 					var litres = (int)Math.Min(milk, Free(Milk) / 1000);
-					if (litres > 0 && roll < chance * (s.SupplyMinutes > 0 ? 0.4 : Care(RoleIds.Purchasing)) * (HasSoftware(SoftwareIds.Stock) ? 0.6 : 1)) Fail(id, _shelves[Milk].Take(litres * 1000), litres, RoleIds.Purchasing, listener);
+					if (litres > 0 && roll < chance * (s.SupplyMinutes > 0 ? 0.4 : Care(RoleIds.Purchasing)) * (HasSoftware(SoftwareIds.Stock) ? 0.6 : 1) * (_models[2] == FirstModel(EquipmentKinds.Fridge) ? 1 : 0.5)) Fail(id, _shelves[Milk].Take(litres * 1000), litres, RoleIds.Purchasing, listener);
 					break;
 				case ActivityIds.Broken:
 					var cups = 1 + (int)(size * 5);

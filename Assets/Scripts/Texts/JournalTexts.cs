@@ -25,6 +25,9 @@ namespace WebArtWork.CoffeeShop
 			[ActivityIds.DaySupplies] = "Ingredients of the day",
 			[ActivityIds.DayTaxes] = "Taxes of the day",
 			[ActivityIds.DayWages] = "Wages of the day",
+			[ActivityIds.ServiceDone] = "Service done: {1}",
+			[ActivityIds.BrokeDown] = "Broken: {1}",
+			[ActivityIds.Repaired] = "Works again: {1}",
 			[ActivityIds.Returned] = "Money came back",
 			[ActivityIds.Delivery] = "Goods delivered: {1}",
 			[ActivityIds.StockCount] = "Stock counted",
@@ -57,7 +60,9 @@ namespace WebArtWork.CoffeeShop
 				case BillIds.Tax: return Say.It("taxes");
 				case BillIds.Social: return Say.It("social tax");
 				case BillIds.Fine: return Say.It("fine");
+				case BillIds.Equipment: return Say.It("machines and service");
 			}
+			if (System.Array.IndexOf(EquipmentKinds.All, id) >= 0) return Say.It(EquipmentKinds.Name(id));
 			foreach (var goods in Catalog.Ingredients)
 				if (goods.Id == id) return Say.It(goods.Name);
 			return Say.It(Catalog.Supplier(id)?.Name);
