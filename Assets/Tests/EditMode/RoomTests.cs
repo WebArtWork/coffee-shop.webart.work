@@ -18,7 +18,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var business = new Business(new BusinessState { Cash = 100_000, Seed = 0 });
 			business.PutRoom(room);
 			Assert.IsNull(business.UseInterior(room.Id));
-			Assert.IsNull(business.BuySoftware(SoftwareIds.Pos));
+			Assert.IsNull(business.ChoosePlan(PlanIds.Start));
 			foreach (var role in roles) Assert.IsNull(business.Hire(business.Candidates(role)[0]));
 			Assert.IsTrue(business.OpenShop());
 			return business;

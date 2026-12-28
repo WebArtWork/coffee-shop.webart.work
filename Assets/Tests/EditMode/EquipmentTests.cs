@@ -12,7 +12,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = new Business(new BusinessState { Cash = cash + 100000, LocationId = location });
 			business.UseInterior(InteriorIds.Cozy);
-			foreach (var software in new[] { SoftwareIds.Pos, SoftwareIds.Stock }) business.BuySoftware(software);
+			business.ChoosePlan(PlanIds.Pro);
 			foreach (var role in roles) Crew.Hire(business, role);
 			Assert.IsTrue(business.OpenShop());
 			business.State.Cash = cash;

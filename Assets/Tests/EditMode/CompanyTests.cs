@@ -15,7 +15,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var company = new Company(state);
 			var first = company.Current;
 			first.UseInterior(InteriorIds.Cozy);
-			first.BuySoftware(SoftwareIds.Pos);
+			first.ChoosePlan(PlanIds.Start);
 			first.OpenShop();
 			first.ChooseTaxGroup(3);
 			foreach (var role in new[] { RoleIds.Barista, RoleIds.Cashier, RoleIds.Manager }) Crew.Hire(first, role);
@@ -128,7 +128,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var company = TwoShops();
 			var second = company.Other;
 			foreach (var role in new[] { RoleIds.Barista, RoleIds.Cashier, RoleIds.Cleaner }) Crew.Hire(second, role);
-			foreach (var software in new[] { SoftwareIds.OnlineOrders, SoftwareIds.Accounting }) second.BuySoftware(software);
+			second.ChoosePlan(PlanIds.Pro);
 			Assert.IsNull(second.BuyEquipment("machine-two"));
 			for (var month = 0; month < 4; month++)
 			{

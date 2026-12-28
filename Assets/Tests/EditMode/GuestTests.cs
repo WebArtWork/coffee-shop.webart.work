@@ -16,7 +16,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = new Business(new BusinessState { Cash = 500000 });
 			business.UseInterior(InteriorIds.Cozy);
-			foreach (var software in new[] { SoftwareIds.Pos, SoftwareIds.Loyalty }) business.BuySoftware(software);
+			business.ChoosePlan(PlanIds.Start);
 			business.OpenShop();
 			foreach (var role in roles) Crew.Hire(business, role);
 			return business;
@@ -65,7 +65,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			}
 			TestContext.WriteLine($"left {business.Regulars.Count}, lost {business.State.RegularsLost}");
-			Assert.Greater(business.State.RegularsLost, 15);
+			Assert.Greater(business.State.RegularsLost, 10, "The invitations of the program hold some of them");
 			Assert.IsTrue(business.State.Journal.Latest.Any(a => a.Kind == ActivityIds.GuestLost && a.Negative && a.PersonName != null) || business.State.Journal.Latest.All(a => a.Kind != ActivityIds.GuestLost));
 		}
 
@@ -125,7 +125,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var visits = regular.Visits;
 			business.Advance(Business.DayTicks);
 			Assert.AreEqual(visits + 1, regular.Visits);
-			business.CancelSoftware(SoftwareIds.Loyalty);
+			business.State.Software.Remove(SoftwareIds.Loyalty);
 			Assert.AreEqual("Loyalty cards first", business.WhyNotInvite(regular));
 		}
 

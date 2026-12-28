@@ -36,7 +36,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		static Business NewShop(params string[] team)
 		{
 			var business = new Business(new BusinessState { Cash = 500000 });
-			business.BuySoftware(SoftwareIds.Pos);
+			business.ChoosePlan(PlanIds.Start);
 			business.UseInterior(InteriorIds.Cozy);
 			business.OpenShop();
 			foreach (var role in team) Crew.Hire(business, role);

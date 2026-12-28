@@ -11,7 +11,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = new Business(new BusinessState { Cash = 500000 });
 			business.UseInterior(InteriorIds.Cozy);
-			foreach (var software in Catalog.SoftwareList) Assert.IsNull(business.BuySoftware(software.Id));
+			Assert.IsNull(business.ChoosePlan(PlanIds.Pro));
 			foreach (var role in roles) Crew.Hire(business, role);
 			Assert.IsTrue(business.OpenShop());
 			return business;
@@ -42,7 +42,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				Assert.AreEqual(2, DaysOff(person));
 				Assert.LessOrEqual(business.HoursOf(person), Business.NormalHours, "The shift planner saves the overtime");
 			}
-			business.CancelSoftware(SoftwareIds.Shifts);
+			business.State.Software.Remove(SoftwareIds.Shifts);
 			Assert.AreEqual(2, business.OvertimeOf(team[0]), 0.001);
 		}
 
@@ -64,7 +64,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Sick_StayAtHomeAndAColleagueStepsIn()
 		{
 			var business = NewShop(Front);
-			business.CancelSoftware(SoftwareIds.Loyalty);
+			business.State.Software.Remove(SoftwareIds.Loyalty);
 			var sick = 0;
 			var covered = 0;
 			for (var day = 0; day < 200; day++)
@@ -88,7 +88,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Wages_AreWhatTheShiftsCostAndPaidTwiceAMonth()
 		{
 			var business = NewShop(Front);
-			business.CancelSoftware(SoftwareIds.Shifts);
+			business.State.Software.Remove(SoftwareIds.Shifts);
 			business.State.CareForTeam = false;
 			var expected = 0.0;
 			var paid = 0;

@@ -157,7 +157,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				Mark();
 				if (state.Open) UiKit.SetState(open, true, UiKit.Look.Danger, "Close the shop");
-				else UiKit.SetState(open, Business.CanOpen, UiKit.Look.Primary, Business.CanOpen ? "Open the shop" : Business.CurrentInterior == null ? "Choose an interior first" : "Buy the till system first");
+				else UiKit.SetState(open, Business.CanOpen, UiKit.Look.Primary, Business.CanOpen ? "Open the shop" : Business.CurrentInterior == null ? "Choose an interior first" : "Choose a Waiter Cloud plan first");
 				UiBuilder.SetText(want, Say.It("about {0}", UiKit.Whole(Business.CustomersPerDay)));
 				UiBuilder.SetText(can, Say.It("about {0}", UiKit.Whole(Business.ServedPerHour)));
 				UiBuilder.SetText(wages, UiKit.Money(Business.WagesPerDay));
@@ -179,7 +179,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var state = business.State;
 			if (business.CurrentInterior == null) return "Choose an interior. Guests need somewhere to sit.";
-			if (!business.HasSoftware(SoftwareIds.Pos)) return "Buy the till system. Without it you cannot take payments.";
+			if (!business.HasSoftware(SoftwareIds.Pos)) return "Choose a plan of Waiter Cloud. Without a till you cannot take payments.";
 			if (!state.Open) return state.Cash < 0 ? "Let some people go before you open again. Working alone always pays the rent." : "Everything is ready. Open the door!";
 			if (business.HasLateBill) return "A bill is late and gets more expensive. Pay it in Reports, Bills.";
 			if (business.Outside.HasCut && !business.IsNight && business.Backup.Id == BackupIds.None && state.Cash > 10000) return "There is no power today, and the doors will close for some hours. A gas burner helps: Interior, Equipment.";
@@ -205,8 +205,8 @@ namespace WebArtWork.CoffeeShop
 			foreach (var role in new[] { RoleIds.Barista, RoleIds.Cashier })
 				if (business.Count(role) == 1 && business.EmptyShifts(role) > 0) return Say.It("{0}: {1} shifts of the week are empty and you stand there yourself. A second person would take them.", Say.It(Catalog.Role(role).Name), business.EmptyShifts(role));
 			var blind = business.BlindSpot(out var missing);
-			if (missing > 300 && business.WhyNotBuySoftware(blind.Id) == null) return Say.It("{0} disappeared and no program knows why. This one would record it: {1}.", UiKit.Money(missing), Say.It(blind.Name));
-			if (last != null && last.Waste > 150 && last.Waste > last.Ingredients * 0.1 && business.WhyNotBuySoftware(SoftwareIds.Stock) == null) return Say.It("Goods for {0} were thrown away yesterday. Stock control orders only what you need.", UiKit.Money(last.Waste));
+			if (missing > 300 && state.Cash > 3000) return Say.It("{0} disappeared and nobody knows why. This plan would record it: {1}.", UiKit.Money(missing), blind.FullName);
+			if (last != null && last.Waste > 150 && last.Waste > last.Ingredients * 0.1 && !business.HasSoftware(SoftwareIds.Stock)) return Say.It("Goods for {0} were thrown away yesterday. With the plan Pro you order only what you need.", UiKit.Money(last.Waste));
 			if (state.Cleanliness < 0.5) return "The shop is dirty and the rating suffers. Hire a cleaner.";
 			if (last != null && last.Profit < 0) return "You lost money yesterday. Do you need everybody on the team already?";
 			if (business.Count(RoleIds.PastryCook) == 0 && state.Cash > 15000 && business.CustomersPerDay > 110) return "Many guests, no cakes of your own. A pastry cook would pay off.";
@@ -214,8 +214,7 @@ namespace WebArtWork.CoffeeShop
 			if (business.IsBroken(EquipmentKinds.Machine)) return "The coffee machine is broken: there is only tea and filter coffee until it is repaired.";
 			if (business.PriceOfMenu > 1.2) return "Prices are far above the usual ones, and people tell each other. Look into Shop, Menu.";
 			if (business.MenuLength < 10 && state.Total.Served > 1000 && business.Count(RoleIds.Barista) > 0) return "The menu is short. Two or three new drinks bring more guests: Shop, Menu.";
-			foreach (var software in Catalog.SoftwareList)
-				if (business.WhyNotBuySoftware(software.Id) == null && state.Cash > software.Price * 2.5) return Say.It("You can afford more software. Have a look at: {0}.", Say.It(software.Name));
+			if (business.State.ProgramPlan != PlanIds.Pro && state.Cash > 20000) return "The shop has grown. The plan Pro of Waiter Cloud adds stock and tax records: look into Software.";
 			foreach (var interior in Catalog.Interiors)
 				if (!state.OwnedInteriors.Contains(interior.Id) && state.Cash > interior.Price * 1.3 && interior.Appeal > business.CurrentInterior.Appeal) return Say.It("Time for a nicer place? {0} has {1} seats.", Say.It(interior.Name), interior.Seats);
 			return "Everything runs well. Save up for the next step.";
@@ -225,7 +224,7 @@ namespace WebArtWork.CoffeeShop
 
 		Action Software(RectTransform panel, Action rebuild)
 		{
-			Title(panel, "Software", _activities ? "What your programs recorded. Failures are red." : "Paid once, then a small fee every day.");
+			Title(panel, "Software", _activities ? "What your programs recorded. Failures are red." : "One program for the whole shop. The fee comes with the bills of the month.");
 			const float half = (Inner - 8f) / 2f;
 			var unseen = Business.State.Journal.UnseenFailures;
 			void Tab(bool activities)
@@ -233,38 +232,38 @@ namespace WebArtWork.CoffeeShop
 				_activities = activities;
 				rebuild();
 			}
-			_kit.Button(panel, "Programs", Left, 108, half, 50, _activities ? UiKit.Look.Quiet : UiKit.Look.Primary, () => Tab(false), 24).name = "Programs";
+			_kit.Button(panel, Catalog.ProgramName, Left, 108, half, 50, _activities ? UiKit.Look.Quiet : UiKit.Look.Primary, () => Tab(false), 24).name = "Programs";
 			_kit.Button(panel, unseen > 0 && !_activities ? Say.It("Activities ({0} new)", unseen) : Say.It("Activities"), Left + half + 8, 108, half, 50, _activities ? UiKit.Look.Primary : UiKit.Look.Quiet, () => Tab(true), 24).name = "Activities";
 			if (_activities) return _journal.Fill(panel, Left, 168, Inner, Height - 168 - 20, rebuild);
+			var card = _kit.Card("Program", panel, Left, 168, Inner, 616, Palette.Oat);
+			_kit.Picture(card, "Logo", "waiter-cloud", 18, 8, 92);
+			_kit.Text(card, Catalog.ProgramName, 124, 14, Inner - 146, 44, 34, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(card, Catalog.ProgramKind, 124, 58, Inner - 146, 32, 21, Palette.Good, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(card, Catalog.ProgramAbout, 22, 104, Inner - 44, 62, 22, Palette.Ink, TextAnchor.UpperLeft);
 			var live = new List<Action>();
-			for (var i = 0; i < Catalog.SoftwareList.Count; i++)
+			for (var i = 0; i < Catalog.Plans.Count; i++)
 			{
-				var software = Catalog.SoftwareList[i];
-				var card = _kit.Card("Software " + software.Id, panel, Left, 168 + i * 103, Inner, 97, Palette.Oat);
-				_kit.Text(card, software.Name, 22, 3, 300, 34, 26, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-				_kit.Text(card, Say.It("{0} a day", UiKit.Money(software.DayFee)), 330, 3, 180, 34, 21, Palette.Muted, TextAnchor.MiddleRight, false, false);
-				_kit.Text(card, software.Does, 22, 35, 520, 30, 20, Palette.Ink, TextAnchor.MiddleLeft, false, false);
-				_kit.Text(card, software.Effect, 22, 63, 520, 30, 21, Palette.Good, TextAnchor.MiddleLeft, true, false);
-				var owned = Business.HasSoftware(software.Id);
-				var button = _kit.Button(card, "", Inner - 188, 19, 170, 58, UiKit.Look.Primary, () =>
-				{
-					if (owned) _game.CancelSoftware(software.Id);
-					else _game.BuySoftware(software.Id);
-				}, 23);
-				button.name = "Buy " + software.Id;
+				var plan = Catalog.Plans[i];
+				var row = _kit.Card("Plan " + plan.Id, card, 14, 176 + i * 131, Inner - 28, 121, Palette.Cream);
+				_kit.Text(row, plan.Name, 20, 8, 180, 40, 28, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+				_kit.Text(row, plan.MonthFee == 0 ? UiKit.Money(0) : Say.It("{0} a month", UiKit.Money(plan.MonthFee)), 200, 8, 262, 40, 24, Palette.Brand, TextAnchor.MiddleRight, true, false);
+				_kit.Text(row, plan.Adds, 20, 50, 442, 62, 21, Palette.Ink, TextAnchor.UpperLeft);
+				var button = _kit.Button(row, "", Inner - 28 - 184, 30, 168, 62, UiKit.Look.Primary, () => _game.ChoosePlan(plan.Id), 24);
+				button.name = "Choose " + plan.Id;
 				live.Add(() =>
 				{
-					if (owned) UiKit.SetState(button, !software.Required, UiKit.Look.Quiet, software.Required ? "Installed" : "Cancel");
-					else Offer(button, Business.WhyNotBuySoftware(software.Id), software.Price);
+					var problem = Business.WhyNotChoosePlan(plan.Id);
+					UiKit.SetState(button, problem == null, UiKit.Look.Primary, problem ?? "Choose");
 				});
 			}
+			_kit.Text(card, "waiter.cloud", 22, 572, Inner - 44, 34, 21, Palette.Muted, TextAnchor.MiddleCenter, false, false);
 			return () => { foreach (var action in live) action(); };
 		}
 
 		public static void Offer(Button button, string problem, int price)
 		{
 			// The price stays readable when there is not enough money; other reasons say what to do.
-			var text = problem == null || problem == "Not enough money" ? UiKit.Money(price) : problem == "Buy the till system first" ? "Till first" : problem == "Choose an interior first" ? "Interior first" : problem;
+			var text = problem == null || problem == "Not enough money" ? UiKit.Money(price) : problem == "Choose an interior first" ? "Interior first" : problem;
 			UiKit.SetState(button, problem == null, UiKit.Look.Primary, text);
 		}
 

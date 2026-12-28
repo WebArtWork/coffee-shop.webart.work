@@ -19,6 +19,7 @@ Written 2026-12-28 from a review of version 0.1.0 on `master`. Status: see the t
 | 9 | [Regular guests](#9-regular-guests) | 2, 5 | Medium | [x] 2026-12-28 |
 | 10 | [Goals, loans and a second shop](#10-goals-loans-and-a-second-shop) | 4, 6 | Large | [x] 2026-12-28 |
 | 11 | [Interiors from VRoom](#interiors-from-vroom) | | Large | [x] 2026-12-28 in the game; templates and access in VRoom are open |
+| 12 | [Waiter Cloud](#waiter-cloud) | | Medium | [x] in the list 2026-12-29; [ ] its screens in the shop |
 | Later | [Real software](#after-the-ten-phases-real-software) | 1, 2 | | [ ] |
 
 ## What the game does now
@@ -447,6 +448,27 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 ---
 
+## Waiter Cloud
+
+**Decision of the owner (2026-12-29):** the game has one program, [Waiter Cloud](https://waiter.cloud) of Web Art Work, with its own logo, description and prices. How it is integrated into the simulator is decided later.
+
+**Done:** one item in `Software` with the three plans of the site (read on 2026-12-29).
+
+| Plan | A month | Parts of the game |
+| --- | --- | --- |
+| Free | 0 | Online orders. No till, so the shop cannot open with it |
+| Start | 690 | Till, shifts, loyalty |
+| Pro | 1,290 | Stock, accounting |
+
+- There is no price for buying any more, only the fee in the bills of the month. Each shop pays its own plan.
+- An old save with stock control or accounting gets Pro, every other one with a till gets Start.
+- Online orders and loyalty are now in every open shop, so they bring 4% and 3% more guests instead of 15% and 10%. The usual sales of a small team are 12,600 hryvnias a day, a little over the 12,500 of before.
+- The planning of the week is not on the site yet. The game puts it into Start, next to the shifts of the till.
+
+**Open:** which daily screens of Waiter Cloud the player uses in the shop, the till first. The website of the game still describes the programs of version 0.1.0: change it with the next release.
+
+---
+
 ## After the ten phases: real software
 
 The programs in the game stand for real ones. The first possible step needs only phases 1 and 2.
@@ -474,7 +496,7 @@ The programs in the game stand for real ones. The first possible step needs only
 
 Until there is an answer, build the default.
 
-1. Which real software comes first? Default: none. Phases 1 and 2 follow the objects of Poster.
+1. Which real software comes first? Decided on 2026-12-29: Waiter Cloud.
 2. May the game get harder and closer to real start costs? Default: yes, for new games only, with an easy start as it is now.
 3. Power cuts yes, and nothing else about the war? Default: yes, and with a switch in the menu to turn them off.
 4. Are laws and taxes only Ukrainian? Default: yes, of the current year, in one place.

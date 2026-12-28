@@ -43,9 +43,9 @@ namespace WebArtWork.CoffeeShop.Tests
 		static Business NewShop(bool allSoftware, params string[] team)
 		{
 			var business = new Business(new BusinessState { Cash = 500000 });
-			business.BuySoftware(SoftwareIds.Pos);
+			business.ChoosePlan(PlanIds.Start);
 			business.UseInterior(InteriorIds.Cozy);
-			if (allSoftware) foreach (var software in Catalog.SoftwareList) business.BuySoftware(software.Id);
+			if (allSoftware) business.ChoosePlan(PlanIds.Pro);
 			foreach (var role in team) Crew.Hire(business, role);
 			business.OpenShop();
 			return business;
@@ -112,7 +112,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			double Waste(bool manager, bool program)
 			{
 				var business = NewShop(false, manager ? new[] { RoleIds.Barista, RoleIds.Cashier, RoleIds.Purchasing } : SmallTeam);
-				if (program) business.BuySoftware(SoftwareIds.Stock);
+				if (program) business.ChoosePlan(PlanIds.Pro);
 				business.Advance(Business.DayTicks * 60);
 				return business.State.Total.Waste / business.State.Total.Served;
 			}

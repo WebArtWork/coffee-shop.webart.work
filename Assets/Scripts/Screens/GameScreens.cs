@@ -234,7 +234,7 @@ namespace WebArtWork.CoffeeShop
 			var steps = new (string text, bool done, Place place)[]
 			{
 				("Choose an interior", business.CurrentInterior != null, Place.Interior),
-				("Buy the till system", business.HasSoftware(SoftwareIds.Pos), Place.Software),
+				("Choose a Waiter Cloud plan", business.HasSoftware(SoftwareIds.Pos), Place.Software),
 				("Open the shop", business.State.Open || business.State.Total.Served > 0, Place.Shop),
 				("Hire your first barista", business.Count(RoleIds.Barista) > 0, Place.Team),
 			};

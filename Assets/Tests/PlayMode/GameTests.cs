@@ -69,8 +69,8 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			yield return Press("Choose an interior");
 			yield return Press("Use " + InteriorIds.Cozy);
-			yield return Press("Buy the till system");
-			yield return Press("Buy " + SoftwareIds.Pos);
+			yield return Press("Choose a Waiter Cloud plan");
+			yield return Press("Choose " + PlanIds.Start);
 			_game.OpenShop();
 			yield return null;
 		}
@@ -149,7 +149,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			foreach (var sign in UnityEngine.Object.FindObjectsByType<TextMesh>()) texts.Add(sign.text);
 			foreach (var text in texts)
 			{
-				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|VRoom|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|^X$", "");
+				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|VRoom|QR|Waiter Cloud( Pro)?|waiter\\.cloud|^Start$|^Pro$|тариф Pro|Тариф Pro|тарифом Pro|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|^X$", "");
 				Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(rest, "[A-Za-z]"), where + " still shows: " + text);
 			}
 		}
@@ -162,7 +162,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			AssertUkrainian("Welcome");
 			yield return StartBusiness();
 			_game.Business.State.Cash = 1_000_000;
-			foreach (var software in Catalog.SoftwareList) _game.BuySoftware(software.Id);
+			_game.ChoosePlan(PlanIds.Pro);
 			foreach (var role in Catalog.Roles) _game.Hire(_game.Business.Candidates(role.Id)[0]);
 			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
 			foreach (var interior in Catalog.Interiors)
@@ -604,7 +604,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return StartBusiness();
 			var business = _game.Business;
 			business.State.Cash = 1_000_000;
-			_game.BuySoftware(SoftwareIds.Loyalty);
+			_game.ChoosePlan(PlanIds.Start);
 			for (var i = 0; i < 4; i++)
 				business.State.Regulars.Add(new Regular { Id = ++business.State.LastRegularId, Name = Catalog.GuestNames[i], Drink = "latte", Budget = 300, Hour = i, Trust = 0.2 + 0.2 * i, LastDay = business.Day - (i == 1 ? 8 : 1), Visits = i + 1, Known = true });
 			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();

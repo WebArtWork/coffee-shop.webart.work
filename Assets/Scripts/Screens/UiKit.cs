@@ -80,6 +80,16 @@ namespace WebArtWork.CoffeeShop
 			return button;
 		}
 
+		/// <summary>A square picture from Resources.</summary>
+		public void Picture(Transform parent, string name, string resource, float x, float y, float size)
+		{
+			var picture = new GameObject(name, typeof(RectTransform)).AddComponent<RawImage>();
+			picture.transform.SetParent(parent, false);
+			picture.texture = Resources.Load<Texture2D>(resource);
+			picture.raycastTarget = false;
+			Place(picture.gameObject, x, y, size, size);
+		}
+
 		/// <summary>One line to type or paste in.</summary>
 		public InputField Input(Transform parent, string name, string hint, string text, float x, float y, float width, float height, int size, Action<string> onChange)
 		{

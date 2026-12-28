@@ -41,9 +41,9 @@ namespace WebArtWork.CoffeeShop.Tests
 		static Business NewShop(bool allSoftware, params string[] team)
 		{
 			var business = new Business(new BusinessState { Cash = 500000 });
-			business.BuySoftware(SoftwareIds.Pos);
+			business.ChoosePlan(PlanIds.Start);
 			business.UseInterior(InteriorIds.Cozy);
-			if (allSoftware) foreach (var software in Catalog.SoftwareList) business.BuySoftware(software.Id);
+			if (allSoftware) business.ChoosePlan(PlanIds.Pro);
 			business.OpenShop();
 			foreach (var role in team) Crew.Hire(business, role);
 			return business;
@@ -96,19 +96,17 @@ namespace WebArtWork.CoffeeShop.Tests
 			var business = NewShop(false, RoleIds.Barista, RoleIds.Cashier);
 			var watcher = new Watcher();
 			business.Advance(Business.DayTicks * 60, watcher);
-			Assert.IsTrue(business.State.Journal.Latest.All(a => a.App == SoftwareIds.Pos));
+			Assert.IsTrue(business.State.Journal.Latest.All(a => a.App != SoftwareIds.Stock && a.App != SoftwareIds.Accounting));
 			var stock = watcher.Failures.Where(f => f.App == SoftwareIds.Stock).Sum(f => -f.Money);
 			Assert.Greater(stock, 0);
 			Assert.AreEqual(stock, business.MissingFor(SoftwareIds.Stock), 0.01);
 			var blind = business.BlindSpot(out var missing);
 			Assert.IsNotNull(blind);
-			Assert.AreEqual(business.State.Unexplained.Values.Max(), missing);
-			business.BuySoftware(blind.Id);
-			Assert.AreEqual(0, business.MissingFor(blind.Id));
+			Assert.AreEqual(business.State.Unexplained.Values.Sum(), missing, 0.01);
+			business.ChoosePlan(blind.Id);
+			Assert.AreEqual(0, business.MissingFor(SoftwareIds.Stock));
 			business.Advance(Business.DayTicks * 60);
-			Assert.IsTrue(business.State.Journal.Latest.Any(a => a.App == blind.Id && a.Negative));
-			// What needs a program does not happen without it.
-			Assert.IsFalse(watcher.Failures.Any(f => f.App == SoftwareIds.Loyalty || f.App == SoftwareIds.OnlineOrders));
+			Assert.IsTrue(business.State.Journal.Latest.Any(a => a.App == SoftwareIds.Stock && a.Negative));
 		}
 
 		[Test]

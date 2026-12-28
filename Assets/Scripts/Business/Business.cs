@@ -85,6 +85,7 @@ namespace WebArtWork.CoffeeShop
 			State = state ?? throw new ArgumentNullException(nameof(state));
 			// A save from before guests had patience knows only how many wait.
 			while (state.Line.Count < state.Queue) state.Line.Add(new Waiter { Number = state.Line.Count, Since = state.Tick, Patience = MostPatience });
+			SetUpPlan();
 			SetUpShelves();
 			SetUpMenu();
 			SetUpLocation();
@@ -189,8 +190,8 @@ namespace WebArtWork.CoffeeShop
 			if (!now) customers *= HappyDay(location);
 			customers *= 1 + 0.35 * (now ? Skill(RoleIds.Marketing, true) : Planned(RoleIds.Marketing));
 			customers *= FollowersFactor;
-			if (HasSoftware(SoftwareIds.Loyalty)) customers *= 1 + 0.10 * location.Talk;
-			if (HasSoftware(SoftwareIds.OnlineOrders)) customers *= 1.15;
+			if (HasSoftware(SoftwareIds.Loyalty)) customers *= 1 + 0.03 * location.Talk;
+			if (HasSoftware(SoftwareIds.OnlineOrders)) customers *= 1.04;
 			if (State.AdMinutes > 0) customers *= AdsFactor;
 			return customers;
 		}
@@ -207,15 +208,8 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
-		public double SoftwarePerDay
-		{
-			get
-			{
-				var sum = 0.0;
-				foreach (var id in State.Software) sum += Catalog.Software(id)?.DayFee ?? 0;
-				return sum;
-			}
-		}
+		public Plan ProgramPlan => Catalog.Plan(State.ProgramPlan);
+		public double SoftwarePerDay => (ProgramPlan?.MonthFee ?? 0) / (double)MonthDays;
 
 		public double FixedCostsPerDay => _location.Rent + Catalog.DayPower + _morePower + EquipmentPerDay + WagesPerDay + SoftwarePerDay;
 
@@ -233,9 +227,6 @@ namespace WebArtWork.CoffeeShop
 			if (State.InteriorId == id) return "In use";
 			if (State.OwnedInteriors.Contains(id)) return null;
 			if (Spendable < interior.Price) return OpeningCosts > 0 ? KeepForOpening : "Not enough money";
-			// Without a till the shop cannot open, so a first purchase must never make the till impossible.
-			var till = Catalog.Software(SoftwareIds.Pos).Price;
-			if (!HasSoftware(SoftwareIds.Pos) && Spendable - interior.Price < till) return "Buy the till system first";
 			return null;
 		}
 
@@ -257,38 +248,39 @@ namespace WebArtWork.CoffeeShop
 			return null;
 		}
 
-		public string WhyNotBuySoftware(string id)
+		/// <summary>A save from before Waiter Cloud has single programs. It gets the smallest plan that has all of them.</summary>
+		void SetUpPlan()
 		{
-			var software = Catalog.Software(id);
-			if (software == null) return "Unknown software";
-			if (HasSoftware(id)) return "Installed";
-			if (!software.Required)
-			{
-				if (!HasSoftware(SoftwareIds.Pos)) return "Buy the till system first";
-				if (CurrentInterior == null) return "Choose an interior first";
-			}
-			return Spendable < software.Price ? OpeningCosts > 0 ? KeepForOpening : "Not enough money" : null;
+			if (State.ProgramPlan == null && State.Software.Count > 0)
+				State.ProgramPlan = State.Software.Contains(SoftwareIds.Stock) || State.Software.Contains(SoftwareIds.Accounting) ? PlanIds.Pro : PlanIds.Start;
+			if (ProgramPlan != null) UseParts(ProgramPlan);
 		}
 
-		public string BuySoftware(string id)
+		void UseParts(Plan plan)
 		{
-			var problem = WhyNotBuySoftware(id);
-			if (problem != null) return problem;
-			State.Cash -= Catalog.Software(id).Price;
-			State.Software.Add(id);
+			State.Software.Clear();
+			State.Software.AddRange(plan.Parts);
 			// From now on it is written down.
-			State.Unexplained.Remove(id);
+			foreach (var id in plan.Parts) State.Unexplained.Remove(id);
+		}
+
+		public string WhyNotChoosePlan(string id)
+		{
+			var plan = Catalog.Plan(id);
+			if (plan == null) return "Unknown plan";
+			if (State.ProgramPlan == id) return "Your plan";
+			return plan.HasTill ? null : "No till";
+		}
+
+		/// <summary>Takes a plan of Waiter Cloud, or changes it. Nothing is paid now: the fee comes with the bills of the month.</summary>
+		public string ChoosePlan(string id)
+		{
+			var problem = WhyNotChoosePlan(id);
+			if (problem != null) return problem;
+			State.ProgramPlan = id;
+			UseParts(ProgramPlan);
 			_ratesReady = false;
 			return null;
-		}
-
-		/// <summary>Ends a subscription. Coming back means buying it again. The till cannot be cancelled.</summary>
-		public bool CancelSoftware(string id)
-		{
-			var software = Catalog.Software(id);
-			if (software == null || software.Required || !State.Software.Remove(id)) return false;
-			_ratesReady = false;
-			return true;
 		}
 
 		/// <summary>Three people who would take the job. The same day always shows the same ones; somebody new comes for each one who was hired.</summary>

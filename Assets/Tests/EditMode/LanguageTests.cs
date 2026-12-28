@@ -14,7 +14,9 @@ namespace WebArtWork.CoffeeShop.Tests
 
 		static IEnumerable<string> CatalogTexts() =>
 			Catalog.Roles.SelectMany(r => new[] { r.Name, r.Duty, r.Effect, r.Subjects })
-				.Concat(Catalog.SoftwareList.SelectMany(s => new[] { s.Name, s.Does, s.Effect }))
+				.Concat(Catalog.SoftwareList.Select(s => s.Name))
+				.Concat(Catalog.Plans.Select(p => p.Adds))
+				.Concat(new[] { Catalog.ProgramKind, Catalog.ProgramAbout })
 				.Concat(Catalog.Interiors.SelectMany(i => new[] { i.Name, i.Look }))
 				.Concat(Catalog.Ingredients.SelectMany(g => new[] { g.Name, g.Unit }))
 				.Concat(Catalog.Suppliers.SelectMany(s => new[] { s.Name, s.About }))
@@ -46,7 +48,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			}
 			// Prefixes of the names of objects, and a reason shown as the price; never on the screen.
-			missing.RemoveAll(t => new[] { "Role ", "Hire ", "Software ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Talk ", "Handle activity ", "Goods ", "Supplier ", "Shop ", "Equipment ", "Get ", "Call service", "Auto service", "Place ", "Count people", "Tab ", "Room ", "Room id", "Paste room", "Open room", "Update ", "Cannot cancel", "Only one shop", "Unknown supplier", "Not ready", "Menu ", "Cheaper ", "Dearer ", "Prices ", "Happy hour", "Order automatically", "Order now", "Report ", "Pay ", "Contract ", "Tax group", "Team people", "Team week", "Team page", "Care for the team", "Shift ", "Start ", "Part ", "Go to the other", "Call back", "About: Olena, barista", "Unknown role: " }.Contains(t) || t == "Not enough money");
+			missing.RemoveAll(t => new[] { "Role ", "Hire ", "Plan ", "Choose ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Talk ", "Handle activity ", "Goods ", "Supplier ", "Shop ", "Equipment ", "Get ", "Call service", "Auto service", "Place ", "Count people", "Tab ", "Room ", "Room id", "Paste room", "Open room", "Update ", "Cannot cancel", "Only one shop", "Unknown supplier", "Not ready", "Menu ", "Cheaper ", "Dearer ", "Prices ", "Happy hour", "Order automatically", "Order now", "Report ", "Pay ", "Contract ", "Tax group", "Team people", "Team week", "Team page", "Care for the team", "Shift ", "Start ", "Part ", "Go to the other", "Call back", "About: Olena, barista", "Unknown role: " }.Contains(t) || t == "Not enough money");
 			CollectionAssert.IsEmpty(missing);
 		}
 

@@ -195,6 +195,9 @@ namespace WebArtWork.CoffeeShop
 		public List<string> OwnedInteriors = new List<string>();
 		/// <summary>Interiors from VRoom: what the rules need to know, so that time away needs no network.</summary>
 		public List<RoomInterior> Rooms = new List<RoomInterior>();
+		/// <summary>The plan of Waiter Cloud, an id of PlanIds; null before one is chosen.</summary>
+		public string ProgramPlan;
+		/// <summary>The parts that the plan opens. In a save from before the plans, the programs that were bought.</summary>
 		public List<string> Software = new List<string>();
 		public List<Employee> Team = new List<Employee>();
 		/// <summary>The last price for the whole menu. A save from before the menu has only this.</summary>

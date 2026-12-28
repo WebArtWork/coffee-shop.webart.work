@@ -104,7 +104,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return Arrive();
 			Assert.IsNull(_game.Rooms.Problem);
 			_game.UseInterior(RoomInterior.IdOf(project));
-			_game.BuySoftware(SoftwareIds.Pos);
+			_game.ChoosePlan(PlanIds.Start);
 			foreach (var role in team) _game.Hire(_game.Business.Candidates(role)[0]);
 			_game.OpenShop();
 			yield return null;
@@ -174,7 +174,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			Shot("small-screen", screens.Lens);
 			yield return Press("Use " + RoomInterior.IdOf(Small));
 			screens.Open(GameScreens.Place.None);
-			_game.BuySoftware(SoftwareIds.Pos);
+			_game.ChoosePlan(PlanIds.Start);
 			foreach (var role in new[] { RoleIds.Barista, RoleIds.Cashier, RoleIds.Cleaner }) _game.Hire(_game.Business.Candidates(role)[0]);
 			_game.OpenShop();
 			yield return null;
