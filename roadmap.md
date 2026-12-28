@@ -236,7 +236,7 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 - Half time does 60% of the work for half of the wage. Work from outside comes every day and does 60%.
 - Fines come from sales without a receipt for the tax office (4% of sales when nobody looks after the papers) and from late reports. They count as a cost on the day of the sale. How often it happens and that it costs the whole sale once more are game numbers: no source was found for a fine of this size.
 - Electricity costs 180 a day. This is a game number too.
-- Wages went down with the new social tax: barista 1,050 to 950, cashier 900 to 770. Accountant, marketing specialist and purchasing manager are one person each.
+- Wages went down with the new social tax: barista 1,050 to 950, cashier 850 to 770. Accountant, marketing specialist and purchasing manager are one person each.
 - The accountant's own work pays the next bill and gives half of the forgotten sales a receipt. The papers to sort are still examples.
 - Rent, wages and programs are counted at the start of each hour, not each minute: a year away has to stay quick.
 - A small team keeps 16% of 12,200 a day after half a year.
