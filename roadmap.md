@@ -17,7 +17,7 @@ Written 2026-12-28 from a review of version 0.1.0 on `master`. Status: see the t
 | 7 | [Equipment](#7-equipment) | 4 | Medium | [x] 2026-12-28 |
 | 8 | [Outside events](#8-outside-events) | 1, 7 | Medium | [x] 2026-12-28 |
 | 9 | [Regular guests](#9-regular-guests) | 2, 5 | Medium | [x] 2026-12-28 |
-| 10 | [Goals, loans and a second shop](#10-goals-loans-and-a-second-shop) | 4, 6 | Large | [ ] |
+| 10 | [Goals, loans and a second shop](#10-goals-loans-and-a-second-shop) | 4, 6 | Large | [x] 2026-12-28 |
 | Later | [Real software](#after-the-ten-phases-real-software) | 1, 2 | | [ ] |
 
 ## What the game does now
@@ -405,6 +405,20 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 - An easy, a normal and a hard start. "Hard" is close to the real numbers.
 
 **Tests:** the loan is paid exactly once a month; every start can be won and none is won by waiting; both shops give the same numbers away and watched.
+
+**Done 2026-12-28. What is different from the plan:**
+
+- `Business/Finance.cs` has the start, the plan, the loan, the partner and the goals. `Business/Company.cs` has the two shops. The screens are the start message and `Reports`, then `Goals`.
+- **Start:** three sources of money and three levels. The easy start with savings is exactly the one of before. Normal costs 60 000 and hard 200 000 on the day of the opening. Hard is close to the lower end of real numbers, not to the average.
+- **Loan:** 7% a year when the bank trusts you, 13% otherwise, after the state program of affordable loans 5-7-9% (https://minfin.com.ua/ua/credits/business/5-7-9/, read on 2026-12-28). 24 equal payments, a bill once a month. A late payment costs 2% and trust. The limit follows the sales of the last month.
+- **Partner:** gets 30% of the profit of each month, and leaves for 1.5 times the money. Game numbers without a source.
+- **Goals** belong to the first shop. A test plays all nine starts: a sensible owner wins after 7 to 15 months, and nobody wins by waiting.
+- **Two shops:** each runs with its own copy of the account, and once a day of the company the copies become one. So the shops never wait for each other, and any way to cut the time gives the same. Without a manager, a shop where the owner is not works slower.
+- The second shop costs 120 000 and the price of the place. It needs a month with a profit, a manager in the first shop, and money that is not promised to anybody. Both shops use tax group 3.
+- A year of two shops with full teams takes about 9 seconds in .NET. Time away longer than 30 days uses two threads.
+- The save has payload version 2. A save of version 1 becomes a company with one shop. The limit of 100 000 characters is for each shop.
+- **A mistake of phase 3 is fixed here:** when there was not enough cash for all wages, nothing was paid, and the debt grew without an end while the shop went on. Now people get what is there.
+- Not done: the other shop has no picture on the screen, only its numbers, and people cannot move from one shop to the other.
 
 ---
 

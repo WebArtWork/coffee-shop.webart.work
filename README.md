@@ -83,6 +83,7 @@ The plan is made by itself every Monday, a colleague steps in for the ill, raise
 - **Machines.** Used and new machines, with wear, service and breakdowns. A machine that is cleaned every evening lives twice as long.
 - **Outside.** The game begins on 1 March 2027. There are seasons, holidays, festivals, days without water and power cuts, which can be turned off in the menu. A gas burner, a battery or a generator helps.
 - **Regular guests.** Up to 40 people with invented names, a favourite drink and trust. Good service makes them bring friends, bad service sends them to a competitor. `Page`, then `Guests`.
+- **Start, goals and a second shop.** Own savings, a loan or a partner, and an easy, normal or hard start. A plan against the fact, five goals, and a second shop with the same account. `Reports`, then `Goals`.
 
 ## Taxes and bills
 

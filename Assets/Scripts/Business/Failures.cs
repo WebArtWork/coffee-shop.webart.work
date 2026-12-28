@@ -15,6 +15,8 @@ namespace WebArtWork.CoffeeShop
 		// Equipment. Breaking down is negative, but not a failure: machines wear out.
 		public const string ServiceDone = "service-done", BrokeDown = "broke-down", Repaired = "repaired";
 		// Regular guests, by the loyalty program. The last one is negative, but no failure.
+		// The owner.
+		public const string GoalReached = "goal-reached";
 		public const string GuestJoined = "guest-joined", PointsUsed = "points-used", GuestLost = "guest-lost";
 		// The world outside.
 		public const string PowerCut = "power-cut", NoWater = "no-water", Blogger = "blogger", Inspection = "inspection", BeansJump = "beans-jump";

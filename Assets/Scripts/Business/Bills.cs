@@ -8,7 +8,7 @@ namespace WebArtWork.CoffeeShop
 	/// <summary>Stable ids of the bills. They go into the save: never rename them.</summary>
 	public static class BillIds
 	{
-		public const string Rent = "rent", Power = "power", Software = "software", Tax = "tax", Social = "social", Fine = "fine", Equipment = "equipment";
+		public const string Rent = "rent", Power = "power", Software = "software", Tax = "tax", Social = "social", Fine = "fine", Equipment = "equipment", Loan = "loan", Partner = "partner";
 	}
 
 	/// <summary>Something that has to be paid until a day.</summary>
@@ -60,7 +60,7 @@ namespace WebArtWork.CoffeeShop
 		public int DayOfMonth => (int)((Day - 1) % MonthDays) + 1;
 
 		/// <summary>Costs of this month that have no bill yet.</summary>
-		double Growing => State.UntaxedSales * Taxes2026.UntaxedFine + State.EquipmentOwed + State.RentOwed + State.PowerOwed + State.SoftwareOwed + State.TaxOwed + State.SocialOwed;
+		double Growing => State.UntaxedSales * Taxes2026.UntaxedFine + State.InterestOwed + (State.Loan?.Left ?? 0) + State.EquipmentOwed + State.RentOwed + State.PowerOwed + State.SoftwareOwed + State.TaxOwed + State.SocialOwed;
 
 		/// <summary>Everything the shop owes: wages, bills, and the costs of this month.</summary>
 		public double Owed
@@ -72,6 +72,9 @@ namespace WebArtWork.CoffeeShop
 				return sum;
 			}
 		}
+
+		/// <summary>Cash that would be left after paying everything but the loan.</summary>
+		public double OwnMoney => State.Cash - Owed + (State.Loan?.Left ?? 0);
 
 		/// <summary>Cash that is not promised to anybody in the next days.</summary>
 		double FreeCash
@@ -103,7 +106,8 @@ namespace WebArtWork.CoffeeShop
 			_rentPerHour = _location.Rent / OpenHours;
 			_softwarePerHour = SoftwarePerDay / OpenHours;
 			_powerPerHour = (Catalog.DayPower + _morePower) / OpenHours;
-			_taxPerHour = (Taxes2026.OwnerSocial + (s.TaxGroup == 2 ? Taxes2026.Group2Tax + Taxes2026.Group2Levy : 0)) / MonthDays / OpenHours;
+			_taxPerHour = _taxOfDay / OpenHours;
+			_interestPerHour = s.Loan == null ? 0 : s.Loan.Left * s.Loan.Rate / YearDays / OpenHours;
 			_taxRate = s.TaxGroup == 2 ? 0 : Taxes2026.Group3Tax + Taxes2026.Group3Levy;
 			_untaxedChance = UntaxedShare * (HasSoftware(SoftwareIds.Accounting) ? 0.6 : 1) * (1 - 0.9 * Math.Min(1, Best(RoleIds.Accountant)));
 			if (s.BookMinutes > 0) _untaxedChance *= BooksFactor;
@@ -123,6 +127,8 @@ namespace WebArtWork.CoffeeShop
 			Book(ref s.Today.SocialTax, ref s.Total.SocialTax, _socialPerHour);
 			s.SocialOwed += _socialPerHour;
 			PayForEquipment(_equipmentPerHour);
+			Book(ref s.Today.Finance, ref s.Total.Finance, _interestPerHour);
+			s.InterestOwed += _interestPerHour;
 		}
 
 		/// <summary>The part of a sale that the state wants.</summary>
@@ -130,7 +136,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var s = State;
 			// Above the limit of the group the tax is 15%.
-			var rate = s.YearSales > Taxes2026.LimitOf(s.TaxGroup) ? Taxes2026.OverLimit : _taxRate;
+			var rate = s.YearSales + s.OtherSales > Taxes2026.LimitOf(s.TaxGroup) ? Taxes2026.OverLimit : _taxRate;
 			s.YearSales += amount;
 			if (rate <= 0) return;
 			Book(ref s.Today.Taxes, ref s.Total.Taxes, amount * rate);
@@ -151,6 +157,7 @@ namespace WebArtWork.CoffeeShop
 				Send(BillIds.Rent, ref s.RentOwed, 5);
 				Send(BillIds.Power, ref s.PowerOwed, 10);
 				Send(BillIds.Equipment, ref s.EquipmentOwed, 12);
+				FinanceOfTheMonth(listener);
 				Report();
 				Send(BillIds.Tax, ref s.TaxOwed, 20);
 				Send(BillIds.Social, ref s.SocialOwed, 20);
@@ -160,7 +167,7 @@ namespace WebArtWork.CoffeeShop
 			// More sales than the group allows: the next one begins at once.
 			if (s.TaxGroup == 2 && s.YearSales > Taxes2026.Group2Limit * NearLimit) ChooseTaxGroup(3);
 			for (var i = 0; i < s.Bills.Count; i++)
-				if (s.Bills[i].Due <= Day && Settle(s.Bills[i])) i--;
+				if (s.Bills[i].Due <= Day && Settle(s.Bills[i], listener)) i--;
 			BeLate(listener);
 		}
 
@@ -172,20 +179,21 @@ namespace WebArtWork.CoffeeShop
 			if (amount > 0) State.Bills.Add(new Bill { Kind = kind, Amount = amount, Due = Day + due - 1 });
 		}
 
-		bool Settle(Bill bill)
+		bool Settle(Bill bill, IBusinessListener listener)
 		{
 			if (State.Cash < bill.Amount) return false;
 			State.Cash -= bill.Amount;
 			State.Bills.Remove(bill);
+			if (bill.Kind == BillIds.Loan) LoanPaid(bill, listener);
 			RecordBill(bill.Kind == BillIds.Tax || bill.Kind == BillIds.Social ? ActivityIds.TaxPaid : ActivityIds.BillPaid, bill.Kind, -bill.Amount, false);
 			return true;
 		}
 
 		/// <summary>The player pays now what is due later.</summary>
-		public bool PayBill(string kind)
+		public bool PayBill(string kind, IBusinessListener listener = null)
 		{
 			var bill = State.Bills.Find(b => b.Kind == kind);
-			return bill != null && Settle(bill);
+			return bill != null && Settle(bill, listener);
 		}
 
 		/// <summary>The bill that has to be paid first; null when there is none.</summary>
@@ -211,7 +219,8 @@ namespace WebArtWork.CoffeeShop
 				if (!bill.Late)
 				{
 					bill.Late = true;
-					more = Math.Round(bill.Amount * (tax ? Taxes2026.LateFine : bill.Kind == BillIds.Rent ? LateRent : 0), 2);
+					more = Math.Round(bill.Amount * (tax ? Taxes2026.LateFine : bill.Kind == BillIds.Rent ? LateRent : bill.Kind == BillIds.Loan ? LateLoan : 0), 2);
+					if (bill.Kind == BillIds.Loan) s.BankTrust = Math.Max(0, s.BankTrust - 0.2);
 					RecordBill(ActivityIds.LatePayment, bill.Kind, -more, true);
 				}
 				else if (tax) more = Math.Round(bill.Amount * Taxes2026.LatePerDay, 2);
@@ -277,6 +286,7 @@ namespace WebArtWork.CoffeeShop
 
 		string WhyNotGroup2()
 		{
+			if (State.HasSister) return "Two shops need tax group 3";
 			if (Employed > Taxes2026.Group2People) return "Too many people";
 			return State.LastYearSales > Taxes2026.Group2Limit * NearLimit || State.YearSales > 0 && State.TaxGroup == 3 ? "Only at the start of a year" : null;
 		}
@@ -332,6 +342,7 @@ namespace WebArtWork.CoffeeShop
 			Expect(BillIds.Rent, s.RentOwed, 5);
 			Expect(BillIds.Power, s.PowerOwed, 10);
 			Expect(BillIds.Equipment, s.EquipmentOwed, 12);
+			if (s.Loan != null && s.Loan.Left > 0 && next + 14 <= Day + MonthDays) list.Add(new Payment { Kind = BillIds.Loan, Day = next + 14, Amount = -Math.Min(s.Loan.Payment, s.Loan.Left * 1.02), Guess = true });
 			Expect(BillIds.Tax, s.TaxOwed, 20);
 			Expect(BillIds.Social, s.SocialOwed, 20);
 			var wages = WagesPerDay;

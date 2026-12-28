@@ -172,13 +172,13 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>How many strangers come beside the regulars of today.</summary>
-		void CountStrangers()
+		void CountStrangers(double demand)
 		{
 			var today = 0;
 			var start = (Day - 1) * DayTicks;
 			foreach (var regular in State.Regulars)
 				if (regular.Due >= start) today++;
-			_strangers = today == 0 ? 1 : Math.Max(0.4, 1 - InsteadOfStrangers * today / Math.Max(1, Demand(true)));
+			_strangers = today == 0 ? 1 : Math.Max(0.4, 1 - InsteadOfStrangers * today / Math.Max(1, demand));
 		}
 
 		// ---- Visits ----

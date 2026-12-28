@@ -91,6 +91,8 @@ namespace WebArtWork.CoffeeShop
 		public double Fines;
 		/// <summary>Service, repairs and rent of machines.</summary>
 		public double Equipment;
+		/// <summary>Interest of a loan, and what the partner gets.</summary>
+		public double Finance;
 		/// <summary>The part of the sales that was paid by card, and what the bank kept of it.</summary>
 		public double CardSales;
 		public double CardFees;
@@ -98,7 +100,7 @@ namespace WebArtWork.CoffeeShop
 		public double Losses;
 		public long Failures;
 
-		public double Costs => Ingredients + Waste + Wages + Rent + Software + Taxes + SocialTax + Utilities + Fines + Equipment + CardFees + Losses;
+		public double Costs => Ingredients + Waste + Wages + Rent + Software + Taxes + SocialTax + Utilities + Fines + Equipment + Finance + CardFees + Losses;
 		public double Profit => Sales - Costs;
 
 		/// <summary>What was sold and how much in each open hour. Only for the last days; null for the rest and for the total.</summary>
@@ -127,6 +129,7 @@ namespace WebArtWork.CoffeeShop
 
 		public bool ShouldSerializeSold() => Sold != null;
 		public bool ShouldSerializeByHour() => ByHour != null;
+		public bool ShouldSerializeFinance() => Finance != 0;
 
 		/// <summary>A finished day keeps two digits: seventeen of them only fill the save.</summary>
 		public void Round()
@@ -142,10 +145,14 @@ namespace WebArtWork.CoffeeShop
 			Utilities = Math.Round(Utilities, 2);
 			Fines = Math.Round(Fines, 2);
 			Equipment = Math.Round(Equipment, 2);
+			Finance = Math.Round(Finance, 2);
 			CardSales = Math.Round(CardSales, 2);
 			CardFees = Math.Round(CardFees, 2);
 			Losses = Math.Round(Losses, 2);
 		}
+
+		/// <summary>Two shops together.</summary>
+		public Ledger With(Ledger other) => Since(new Ledger().Since(other));
 
 		public Ledger Copy() => (Ledger)MemberwiseClone();
 
@@ -168,6 +175,7 @@ namespace WebArtWork.CoffeeShop
 			Utilities = Utilities - before.Utilities,
 			Fines = Fines - before.Fines,
 			Equipment = Equipment - before.Equipment,
+			Finance = Finance - before.Finance,
 			CardSales = CardSales - before.CardSales,
 			CardFees = CardFees - before.CardFees,
 			Losses = Losses - before.Losses,
@@ -248,6 +256,27 @@ namespace WebArtWork.CoffeeShop
 		public List<Bill> Bills = new List<Bill>();
 		public long BillsDay;
 		public long BilledMonth = -1;
+
+		/// <summary>The start the player chose, and all the money of it. A save from before there was a choice had an easy start with savings.</summary>
+		public string Source = SourceIds.Savings;
+		public string Level = LevelIds.Easy;
+		public double Invested = Catalog.StartingCash;
+		public bool OpeningPaid;
+		public Loan Loan;
+		public double InterestOwed;
+		/// <summary>0 to 1.</summary>
+		public double BankTrust = 0.6;
+		/// <summary>What the partner gave; 0 without one.</summary>
+		public double PartnerMoney;
+		public OwnerPlan Plan;
+		/// <summary>The days the goals were reached.</summary>
+		public Dictionary<string, long> Goals = new Dictionary<string, long>();
+
+		/// <summary>The second shop of a company; there is another shop; the owner is not here; the sales of the other shop this year.</summary>
+		public bool Branch;
+		public bool HasSister;
+		public bool Alone;
+		public double OtherSales;
 
 		/// <summary>1 to 5 stars.</summary>
 		public double Rating = 2.5;

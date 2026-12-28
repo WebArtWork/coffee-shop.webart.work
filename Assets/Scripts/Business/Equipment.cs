@@ -210,7 +210,7 @@ namespace WebArtWork.CoffeeShop
 			var now = Model(model.Kind);
 			if (now == model) return "In use";
 			if (PowerUsed - now.Power + model.Power > _location.Power + 1e-9) return "Not enough electric power";
-			return State.Cash + WorthOf(model.Kind) < model.Price ? "Not enough money" : null;
+			return Spendable + WorthOf(model.Kind) < model.Price ? "Not enough money" : null;
 		}
 
 		/// <summary>The new one comes at once and the old one is sold.</summary>

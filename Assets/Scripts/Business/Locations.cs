@@ -192,7 +192,7 @@ namespace WebArtWork.CoffeeShop
 		public string CountPeople(string locationId)
 		{
 			if (Counted(locationId)) return "Counted";
-			if (State.Cash < CountingPrice) return "Not enough money";
+			if (Spendable < CountingPrice) return "Not enough money";
 			State.Cash -= CountingPrice;
 			// Bought once, like a program.
 			State.CountedStreets.Add(locationId);
@@ -207,7 +207,7 @@ namespace WebArtWork.CoffeeShop
 			var location = LocationOf(locationId);
 			if (PowerUsed > location.Power) return "Your machines need more electric power";
 			// The costs go on while the doors are closed.
-			return State.Cash < location.Price + location.Days * FixedCostsPerDay ? "Not enough money" : null;
+			return Spendable < location.Price + location.Days * FixedCostsPerDay ? "Not enough money" : null;
 		}
 
 		/// <summary>The shop packs and opens somewhere else. The guests of the old street stay there.</summary>
