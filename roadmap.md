@@ -148,7 +148,7 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 **Tests:** the sum of receipts is the sales of the day; drawer plus card money equals sales; every refund points at a receipt; money of the last day arrives after a load.
 
 **Done 2026-12-28. What is different from the plan:**
-- Receipts and the drawer are a package of their own, `3d-unity-till`. The book keeps 200 receipts; best sellers and sales by hour stay for 7 days.
+- Receipts and the drawer are a package of their own, `3d-unity-till`. The book keeps up to 200 receipts; best sellers and sales by hour stay for 7 days.
 - A tip is on the receipt but not a part of its total, so the sales of a day are totals and tips.
 - A guest who runs away leaves a receipt with no payment. The loss is booked, no cash moves.
 - `cash-difference` is the sum of what `short-change`, `fake-money` and `till-theft` took. It is not a failure of its own, so nothing is counted twice.

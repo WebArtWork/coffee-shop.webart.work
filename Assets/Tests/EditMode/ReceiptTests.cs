@@ -175,7 +175,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = NewShop(true, RoleIds.Barista, RoleIds.Cashier);
 			business.Advance(Business.DayTicks * 80);
-			Assert.AreEqual(ReceiptBook.Kept, business.State.Receipts.Latest.Count);
+			Assert.That(business.State.Receipts.Latest.Count, Is.InRange(ReceiptBook.Kept * 7 / 8, ReceiptBook.Kept));
 			Assert.AreEqual(business.State.Total.Served, business.State.Receipts.LastNumber);
 			Assert.LessOrEqual(business.State.Days.Count(d => d.Sold != null), 7);
 			TestContext.WriteLine("receipts " + JsonConvert.SerializeObject(business.State.Receipts).Length + ", all " + JsonConvert.SerializeObject(business.State).Length);

@@ -20,6 +20,10 @@ namespace WebArtWork.CoffeeShop
 		public long AwakeHour = -1;
 		/// <summary>The day of the last talk with the owner.</summary>
 		public long TalkedDay = -100;
+
+		/// <summary>The id as a number, asked for every hour. Not saved.</summary>
+		internal ulong Hash => _hash != 0 ? _hash : _hash = Chance.Hash(Id) + 1;
+		ulong _hash;
 	}
 
 	/// <summary>The player's own rule for one kind of goods, in days of normal use. Without a rule the order is worked out by itself.</summary>

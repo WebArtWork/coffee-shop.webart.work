@@ -74,7 +74,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			from = to = 0;
 			var hour = HourNumber;
-			return employee.AwakeHour != hour && Pauses.In(Chance.Hash(employee.Id), hour, PauseChance(employee), HourTicks, ShortestPause, LongestPause, out from, out to);
+			return employee.AwakeHour != hour && Pauses.In(employee.Hash - 1, hour, PauseChance(employee), HourTicks, ShortestPause, LongestPause, out from, out to);
 		}
 
 		/// <summary>Stands with a phone instead of working.</summary>

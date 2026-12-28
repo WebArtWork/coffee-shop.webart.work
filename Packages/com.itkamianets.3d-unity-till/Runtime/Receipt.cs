@@ -83,7 +83,7 @@ namespace ITKamianets.Engine.Till
 	{
 		public const int Kept = 200;
 
-		/// <summary>How many stay in the book.</summary>
+		/// <summary>The book never has more.</summary>
 		public int Most = Kept;
 		public long LastNumber;
 		/// <summary>The newest receipt that real software has confirmed.</summary>
@@ -91,17 +91,20 @@ namespace ITKamianets.Engine.Till
 		/// <summary>Oldest first.</summary>
 		public List<Receipt> Latest = new List<Receipt>();
 
-		/// <summary>An empty receipt with the next number, already in the book. The oldest one is reused when the book is full.</summary>
+		readonly Stack<Receipt> _free = new Stack<Receipt>();
+
+		/// <summary>An empty receipt with the next number, already in the book. When the book is full its oldest eighth is dropped and used again.</summary>
 		public Receipt Next()
 		{
-			Receipt receipt = null;
-			while (Latest.Count > 0 && Latest.Count >= Most)
+			if (Latest.Count > 0 && Latest.Count >= Most)
 			{
-				receipt = Latest[0];
-				Latest.RemoveAt(0);
+				// Several at once: moving the whole list for each sale would be slow.
+				var old = System.Math.Min(Latest.Count, Latest.Count - Most + 1 + Most / 8);
+				for (var i = 0; i < old; i++) _free.Push(Latest[i]);
+				Latest.RemoveRange(0, old);
 			}
-			if (receipt == null) receipt = new Receipt();
-			else receipt.Clear();
+			var receipt = _free.Count > 0 ? _free.Pop() : new Receipt();
+			receipt.Clear();
 			receipt.Number = ++LastNumber;
 			Latest.Add(receipt);
 			return receipt;
