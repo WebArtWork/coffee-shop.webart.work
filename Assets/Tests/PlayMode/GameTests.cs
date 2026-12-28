@@ -533,6 +533,111 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[UnityTest]
+		public IEnumerator AStartWithALoan_AndASecondShop()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			AssertUkrainian("Start");
+			yield return Press("Start " + SourceIds.Loan);
+			yield return Press("Start " + LevelIds.Normal);
+			AssertUkrainian("Loan and normal");
+			Assert.AreEqual(150000, _game.Business.State.Cash);
+			yield return StartBusiness();
+			var business = _game.Business;
+			Assert.IsTrue(business.State.OpeningPaid);
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			screens.Open(GameScreens.Place.Reports);
+			yield return null;
+			yield return Press("Report goals");
+			AssertUkrainian("Goals");
+			business.State.Cash = 1_000_000;
+			_game.ShowGoods();
+			screens.Open(GameScreens.Place.Reports);
+			yield return null;
+			yield return Press("Pay everything back");
+			Assert.IsNull(business.State.Loan);
+			Assert.Greater(business.GoalDay(GoalIds.NoDebts), 0);
+
+			business.Advance(Business.DayTicks);
+			business.State.Goals[GoalIds.FirstProfit] = 1;
+			var manager = business.Candidates(RoleIds.Manager)[0];
+			manager.StartDay = business.Day;
+			_game.Hire(manager);
+			business.State.Cash = 1_000_000;
+			screens.Open(GameScreens.Place.Interior);
+			yield return null;
+			yield return Press("Tab place");
+			yield return Press("Place " + LocationIds.Office);
+			AssertUkrainian("Second shop");
+			yield return Press("Second shop");
+			yield return Press("Second shop");
+			Assert.IsNotNull(_game.Company.Other);
+			screens.Open(GameScreens.Place.None);
+			yield return null;
+			AssertUkrainian("Other shop");
+			yield return Press("Go to the other");
+			Assert.AreEqual(LocationIds.Office, _game.Business.Location.Id);
+			_game.OpenShop();
+			Assert.IsTrue(_game.Business.State.Open);
+			screens.Open(GameScreens.Place.Reports);
+			yield return null;
+			AssertUkrainian("Goals of two shops");
+
+			// Away: one report for both shops, and the save brings both back.
+			var served = _game.Company.Shops[0].State.Total.Served;
+			_now += 3 * 60 * Minute;
+			for (var i = 0; i < 5; i++) yield return null;
+			AssertUkrainian("Away with two shops");
+			Assert.Greater(_game.Company.Shops[0].State.Total.Served, served);
+			_game.Save();
+			var loaded = new BusinessSave(_directory).LoadOrNew();
+			Assert.AreEqual(2, loaded.Shops.Count);
+			Assert.AreEqual(1, loaded.Active);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		[UnityTest]
+		public IEnumerator RegularGuests_AreKnown()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			yield return StartBusiness();
+			var business = _game.Business;
+			business.State.Cash = 1_000_000;
+			_game.BuySoftware(SoftwareIds.Loyalty);
+			for (var i = 0; i < 4; i++)
+				business.State.Regulars.Add(new Regular { Id = ++business.State.LastRegularId, Name = Catalog.GuestNames[i], Drink = "latte", Budget = 300, Hour = i, Trust = 0.2 + 0.2 * i, LastDay = business.Day - (i == 1 ? 8 : 1), Visits = i + 1, Known = true });
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			screens.Open(GameScreens.Place.Page);
+			yield return null;
+			yield return Press("Page people");
+			AssertUkrainian("Guests");
+			yield return Press("Person 2");
+			Assert.AreEqual(business.Day, business.Regulars[1].InvitedDay);
+			screens.Open(GameScreens.Place.None);
+
+			// The first one waits, and the barista has to remember the usual drink.
+			business.State.Line.Clear();
+			business.State.Line.Add(new ITKamianets.Engine.Service.Waiter { Number = -business.Regulars[0].Id, Since = business.State.Tick, Patience = 600 });
+			business.State.Queue = 1;
+			_game.Crowd.Rebuild(business.State);
+			business.MarkShown(RoleIds.Barista);
+			_game.StartShift(RoleIds.Barista);
+			for (var i = 0; i < 900 && _game.Play.Job.Step == null; i++)
+			{
+				// The clock of the test stands still: a minute has to pass before the order is taken.
+				if (business.MyOrder == null) _now += 1000;
+				yield return null;
+			}
+			Assert.AreSame(business.Regulars[0], business.MyOrder?.Regular);
+			var question = _game.Play.Job.Step.Question;
+			Assert.IsNotNull(question);
+			Assert.AreEqual(Say.It("Latte"), question.Options[question.Right]);
+			AssertUkrainian("The usual");
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		[UnityTest]
 		public IEnumerator Outside_IsShown()
 		{
 			Say.Fixed = Language.Ukrainian;

@@ -28,6 +28,10 @@ namespace WebArtWork.CoffeeShop
 			[ActivityIds.ServiceDone] = "Service done: {1}",
 			[ActivityIds.BrokeDown] = "Broken: {1}",
 			[ActivityIds.Repaired] = "Works again: {1}",
+			[ActivityIds.GoalReached] = "Goal reached: {1}",
+			[ActivityIds.GuestJoined] = "A new regular guest",
+			[ActivityIds.PointsUsed] = "Free coffee with a card",
+			[ActivityIds.GuestLost] = "A regular went to a competitor, visits: {0}",
 			[ActivityIds.PowerCut] = "No electricity, hours: {0}",
 			[ActivityIds.NoWater] = "No water, hours: {0}",
 			[ActivityIds.Blogger] = "A food blogger wrote about you, days: {0}",
@@ -66,6 +70,13 @@ namespace WebArtWork.CoffeeShop
 				case BillIds.Social: return Say.It("social tax");
 				case BillIds.Fine: return Say.It("fine");
 				case BillIds.Equipment: return Say.It("machines and service");
+				case BillIds.Loan: return Say.It("loan");
+				case BillIds.Partner: return Say.It("partner");
+				case GoalIds.FirstProfit: return Say.It("a month with a profit");
+				case GoalIds.NoDebts: return Say.It("no debts");
+				case GoalIds.MoneyBack: return Say.It("the start money is earned back");
+				case GoalIds.Rating: return Say.It("rating 4.5");
+				case GoalIds.SecondShop: return Say.It("a second shop");
 			}
 			if (System.Array.IndexOf(EquipmentKinds.All, id) >= 0) return Say.It(EquipmentKinds.Name(id));
 			foreach (var goods in Catalog.Ingredients)

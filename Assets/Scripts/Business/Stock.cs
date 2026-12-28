@@ -211,7 +211,7 @@ namespace WebArtWork.CoffeeShop
 			foreach (var part in recipe)
 			{
 				var goods = GoodsOf(part, plantMilk);
-				if (!_shelves[goods].Has(part.Amount + Reserved(goods))) return goods;
+				if (!_shelves[goods].Has(MyOrder == null ? part.Amount : part.Amount + Reserved(goods))) return goods;
 			}
 			return -1;
 		}
@@ -297,6 +297,7 @@ namespace WebArtWork.CoffeeShop
 				OneOf(RoleIds.Purchasing, waiter.Number, out var id, out var name);
 				review = Write(2, goods == Milk || goods == PlantMilk ? ReasonIds.NoMilk : ReasonIds.SoldOut, id, name, RoleIds.Purchasing, listener);
 			}
+			Disappointed(waiter.Number, 0.12, listener);
 			listener?.CustomerLeft(false, review);
 		}
 

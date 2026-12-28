@@ -24,6 +24,13 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Somebody waited too long and leaves from this place.</summary>
 		public event Action<Vector3> GaveUp;
 
+		/// <summary>A regular guest stands in the queue and says hello.</summary>
+		public event Action<Regular, Vector3> Greeted;
+		/// <summary>Who has this number in the queue; null for a stranger.</summary>
+		public Func<long, Regular> Knows;
+		/// <summary>Regulars look the same on every visit: their numbers are far from those of strangers.</summary>
+		const int RegularLooks = 5000;
+
 		/// <summary>Somebody took the order and runs without paying.</summary>
 		public event Action<Sale, Vector3> RanOff;
 		/// <summary>A thief has just taken something here.</summary>
@@ -71,7 +78,7 @@ namespace WebArtWork.CoffeeShop
 			if (!state.Open) return;
 			for (var i = 0; i < state.Queue; i++)
 			{
-				var customer = new Customer { View = Take() };
+				var customer = new Customer { View = Take(i < state.Line.Count ? Knows?.Invoke(state.Line[i].Number) : null) };
 				customer.View.Place(ShopPlaces.QueueSpot(i), 90f);
 				_queue.Add(customer);
 			}
@@ -101,14 +108,19 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
-		public void Join()
+		public void Join(Regular regular = null)
 		{
 			if (People >= MostPeople) return;
-			var customer = new Customer { View = Take() };
+			var customer = new Customer { View = Take(regular) };
 			customer.View.Place(StreetEnd(), 0f);
 			_queue.Add(customer);
 			var spot = _queue.Count - 1;
-			customer.View.Walk(FaceTill(customer), ShopPlaces.DoorOutside, ShopPlaces.DoorInside, new Vector3(ShopPlaces.DoorInside.x, 0f, 0.2f), ShopPlaces.QueueSpot(spot));
+			var face = FaceTill(customer);
+			customer.View.Walk(regular == null ? face : () =>
+			{
+				face();
+				Greeted?.Invoke(regular, customer.View.transform.position);
+			}, ShopPlaces.DoorOutside, ShopPlaces.DoorInside, new Vector3(ShopPlaces.DoorInside.x, 0f, 0.2f), ShopPlaces.QueueSpot(spot));
 		}
 
 		public void TurnAway()
@@ -352,7 +364,7 @@ namespace WebArtWork.CoffeeShop
 
 		Vector3 StreetEnd() => _number % 2 == 0 ? ShopPlaces.StreetLeft : ShopPlaces.StreetRight;
 
-		PersonView Take()
+		PersonView Take(Regular regular = null)
 		{
 			PersonView view;
 			if (_pool.Count > 0)
@@ -369,7 +381,7 @@ namespace WebArtWork.CoffeeShop
 			view.Speed = _walkSpeed;
 			view.Working = false;
 			view.Carrying = false;
-			view.Dress(Basis, _number++, false, Palette.Brand);
+			view.Dress(Basis, regular != null ? RegularLooks + regular.Id * 11 : _number++, false, Palette.Brand);
 			return view;
 		}
 

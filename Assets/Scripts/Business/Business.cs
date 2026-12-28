@@ -115,7 +115,7 @@ namespace WebArtWork.CoffeeShop
 
 		public bool HasSoftware(string id) => State.Software.Contains(id);
 		public Interior CurrentInterior => Catalog.Interior(State.InteriorId);
-		public bool CanOpen => CurrentInterior != null && HasSoftware(SoftwareIds.Pos);
+		public bool CanOpen => CurrentInterior != null && HasSoftware(SoftwareIds.Pos) && (State.OpeningPaid || Spendable >= 0);
 
 		public int Count(string roleId)
 		{
@@ -165,6 +165,8 @@ namespace WebArtWork.CoffeeShop
 			// A small team arranges itself; a big one without a manager gets in its own way.
 			if (manager > 0) capacity *= 1 + 0.10 * manager;
 			else if (people >= BigTeam) capacity *= 0.70;
+			// The owner is in the other shop, and nobody was told to stand in.
+			if (State.Alone && manager <= 0) capacity *= baristas == 0 || cashiers == 0 ? 0.5 : 0.92;
 			// More people do not make the machine quicker.
 			return _machineCups > 0 ? Math.Min(capacity, _machineCups) : capacity;
 		}
@@ -179,7 +181,7 @@ namespace WebArtWork.CoffeeShop
 
 		double Demand(bool now, Location location)
 		{
-			var customers = 72 * location.People * (1 + location.Talk * ((State.Rating - 1) / 4 * 1.5 - 0.5));
+			var customers = 72 * location.People * (1 + location.Talk * RatingPart * ((State.Rating - 1) / 4 * 1.5 - 0.5));
 			if (location == _location) customers *= RivalFactor();
 			customers *= CurrentInterior?.Appeal ?? 1;
 			customers *= MenuDemand(location);
@@ -216,6 +218,8 @@ namespace WebArtWork.CoffeeShop
 
 		public double FixedCostsPerDay => _location.Rent + Catalog.DayPower + _morePower + EquipmentPerDay + WagesPerDay + SoftwarePerDay;
 
+		const string KeepForOpening = "Keep the money for the opening";
+
 		/// <summary>Why the shop closed by itself; {0} is the day.</summary>
 		public const string OutOfMoney = "The shop ran out of money on day {0} and closed. Cut the costs and open again: working alone always pays the rent.";
 
@@ -227,10 +231,10 @@ namespace WebArtWork.CoffeeShop
 			if (interior == null) return "Unknown interior";
 			if (State.InteriorId == id) return "In use";
 			if (State.OwnedInteriors.Contains(id)) return null;
-			if (State.Cash < interior.Price) return "Not enough money";
+			if (Spendable < interior.Price) return OpeningCosts > 0 ? KeepForOpening : "Not enough money";
 			// Without a till the shop cannot open, so a first purchase must never make the till impossible.
 			var till = Catalog.Software(SoftwareIds.Pos).Price;
-			if (!HasSoftware(SoftwareIds.Pos) && State.Cash - interior.Price < till) return "Buy the till system first";
+			if (!HasSoftware(SoftwareIds.Pos) && Spendable - interior.Price < till) return "Buy the till system first";
 			return null;
 		}
 
@@ -262,7 +266,7 @@ namespace WebArtWork.CoffeeShop
 				if (!HasSoftware(SoftwareIds.Pos)) return "Buy the till system first";
 				if (CurrentInterior == null) return "Choose an interior first";
 			}
-			return State.Cash < software.Price ? "Not enough money" : null;
+			return Spendable < software.Price ? OpeningCosts > 0 ? KeepForOpening : "Not enough money" : null;
 		}
 
 		public string BuySoftware(string id)
@@ -294,13 +298,13 @@ namespace WebArtWork.CoffeeShop
 			if (role == null) return list;
 			for (var i = 0; list.Count < 3 && i < 12; i++)
 			{
-				var seed = Chance.Mix(Chance.Hash(roleId) + (ulong)Day * 31 + (ulong)i * 7919);
+				var seed = Chance.Mix(Chance.Hash(roleId) + (State.Branch ? 977UL : 0) + (ulong)Day * 31 + (ulong)i * 7919);
 				var candidate = new Employee
 				{
 					Id = roleId + "-" + Day + "-" + i,
 					RoleId = roleId,
 					StartDay = i == 0 && Count(roleId) == 0 ? Day : Day + 1 + (long)(Chance.Unit(Chance.Mix(seed + 5)) * 5),
-					Name = FreeName(Chance.Hash(roleId) + (ulong)Day * 5 + (ulong)i * 7, list),
+					Name = FreeName(Chance.Hash(roleId) + (State.Branch ? 11UL : 0) + (ulong)Day * 5 + (ulong)i * 7, list),
 					Skill = Math.Round(0.80 + 0.45 * Chance.Unit(seed), 2),
 				};
 				// Better people ask for more, but some are a bargain.
@@ -356,6 +360,7 @@ namespace WebArtWork.CoffeeShop
 		public bool OpenShop()
 		{
 			if (State.Open || !CanOpen) return false;
+			PayOpening();
 			State.Open = true;
 			State.ClosedReason = null;
 			_ratesReady = false;
@@ -363,6 +368,13 @@ namespace WebArtWork.CoffeeShop
 			FirstStock();
 			if (State.Page.Published == 0) News(SocialTexts.Opened, "Sign");
 			return true;
+		}
+
+		/// <summary>The owner is in the other shop now, or came back.</summary>
+		internal void SetAlone(bool alone)
+		{
+			State.Alone = alone;
+			_ratesReady = false;
 		}
 
 		/// <summary>Closes the shop: time in the business stands still, nothing is earned and nothing is paid.</summary>
@@ -397,8 +409,10 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>Moves the business on by game minutes. Stops early if the shop runs out of money.</summary>
-		public void Advance(long ticks, IBusinessListener listener = null)
+		/// <returns>The minutes that counted: fewer when the shop closed by itself.</returns>
+		public long Advance(long ticks, IBusinessListener listener = null)
 		{
+			var all = ticks;
 			while (ticks > 0 && State.Open)
 			{
 				// Nothing happens at night.
@@ -419,6 +433,7 @@ namespace WebArtWork.CoffeeShop
 				Step(night, listener);
 				ticks--;
 			}
+			return all - ticks;
 		}
 
 		/// <summary>
@@ -433,7 +448,7 @@ namespace WebArtWork.CoffeeShop
 			// The first and the last minute of an hour have their own work.
 			if (inHour == 0) return 0;
 			var end = tick - inHour + HourTicks - 1;
-			end = Math.Min(end, Math.Min(_nextChange, _nextFailure));
+			end = Math.Min(end, Math.Min(Math.Min(_nextChange, _nextFailure), _nextRegular));
 			if (tick <= PostTick) end = Math.Min(end, PostTick);
 			end = (int)Math.Min(end, Math.Min(tick + most, tick + (_nextDelivery - s.Tick)));
 			var (arrivals, service, leave, seats) = (s.ArrivalPart, s.ServicePart, s.LeavePart, s.SeatsBusy);
@@ -485,6 +500,13 @@ namespace WebArtWork.CoffeeShop
 					EquipmentMorning(listener);
 					OutsideMorning(listener);
 				}
+				if (s.RegularsDay != Day)
+				{
+					s.RegularsDay = Day;
+					RegularsMorning(listener);
+					WorkOutArrivals(tick / HourTicks);
+				}
+				PlanRegulars(tick);
 				if (s.LastDeliveryId == 0) FirstStock();
 				if (_failureDay != Day) PlanFailures(tick);
 				_dayReady = true;
@@ -503,21 +525,9 @@ namespace WebArtWork.CoffeeShop
 			while (s.ArrivalPart >= 1)
 			{
 				s.ArrivalPart -= 1;
-				s.Today.Arrived++;
-				s.Total.Arrived++;
-				s.HourArrived++;
-				if (s.Queue < QueueLimit)
-				{
-					Join();
-					listener?.CustomerJoined();
-				}
-				else
-				{
-					Lose(1);
-					listener?.CustomerLost();
-					Complain(s.Total.Arrived, true, listener);
-				}
+				Arrive(0, listener);
 			}
+			if (tick >= _nextRegular) RegularsCome(tick, listener);
 
 			if (WantsOrder) TakeOrder(listener);
 
@@ -527,9 +537,11 @@ namespace WebArtWork.CoffeeShop
 			{
 				s.ServicePart -= 1;
 				var waiter = TakeFromLine(false);
+				_guest = RegularOf(waiter.Number);
 				var order = NextOrder(_teamOrder, out var missing);
 				if (order == null) LeaveWithout(waiter, missing, listener);
 				else ServeByTeam(order, waiter, listener);
+				_guest = null;
 			}
 			if (s.Queue > 0) LosePatience(listener);
 			if (ShiftRole != null) Neglect(listener);
@@ -548,6 +560,28 @@ namespace WebArtWork.CoffeeShop
 			s.Tick++;
 			if ((tick + 1) % HourTicks == 0) EndHour();
 			if (tick + 1 == OpenTicks) EndDay(listener);
+		}
+
+		/// <summary>Somebody comes in and queues, or sees the queue and goes. The number of a stranger is the next one; a regular brings their own.</summary>
+		void Arrive(long number, IBusinessListener listener)
+		{
+			var s = State;
+			s.Today.Arrived++;
+			s.Total.Arrived++;
+			s.HourArrived++;
+			if (number == 0) number = s.Total.Arrived;
+			if (s.Queue < QueueLimit)
+			{
+				Join(number);
+				listener?.CustomerJoined();
+				return;
+			}
+			Lose(1);
+			listener?.CustomerLost();
+			_guest = RegularOf(number);
+			Complain(number, true, listener);
+			_guest = null;
+			Disappointed(number, 0.10, listener);
 		}
 
 		/// <summary>Counted at the start of an hour: what changes in between costs something from the next one.</summary>
@@ -577,7 +611,9 @@ namespace WebArtWork.CoffeeShop
 		void WorkOutArrivals(int hour)
 		{
 			var dayMood = 0.88 + 0.24 * Chance.Unit(Chance.Mix((ulong)Day * 104729));
-			_arrivalsPerTick = Moving ? 0 : Demand(true) * OutsideGuests * dayMood * StreetOn(_location, Day) * _location.Hours[hour] / OpenTicks;
+			var demand = Demand(true);
+			CountStrangers(demand);
+			_arrivalsPerTick = Moving ? 0 : _strangers * demand * OutsideGuests * dayMood * StreetOn(_location, Day) * _location.Hours[hour] / OpenTicks;
 			if (State.HappyHour && IsHappy(hour)) _arrivalsPerTick *= HappyGuests;
 			_arrivalsReady = true;
 		}
@@ -626,9 +662,10 @@ namespace WebArtWork.CoffeeShop
 			if (!_ratesReady) WorkOutRates(TickOfDay / HourTicks);
 			var luck = Chance.Mix((ulong)(++s.CustomerNumber) * 2654435761);
 			var hour = Math.Min(OpenHours - 1, TickOfDay / HourTicks);
-			var line = ChooseDrink(Chance.Unit(luck), hour);
+			var usual = _guest == null ? -1 : Favourite(_guest, hour);
+			var line = usual >= 0 ? usual : ChooseDrink(Chance.Unit(luck), hour);
 			var drink = AllDrinks[line];
-			var plant = NeedsMilk(drink) && Chance.Of(s.CustomerNumber, 201) < PlantMilkShare;
+			var plant = _guest == null && NeedsMilk(drink) && Chance.Of(s.CustomerNumber, 201) < PlantMilkShare;
 			var lacks = Lacks(drink.Recipe, plant);
 			if (lacks >= 0)
 			{
@@ -662,6 +699,9 @@ namespace WebArtWork.CoffeeShop
 			order.Price = PriceNow(_menu[line], hour);
 			order.SnackPrice = dessert ? SnackPriceNow(DessertOnMenu, hour) : sandwich ? SnackPriceNow(SandwichOnMenu, hour) : 0;
 			order.Amount = order.Price + order.SnackPrice;
+			order.FullPrice = (int)order.Price;
+			order.Regular = _guest;
+			if (_guest != null) UseCard(_guest, order);
 			return order;
 		}
 
@@ -709,6 +749,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var s = State;
 			// Whoever still waits at closing time goes home without coffee.
+			foreach (var waiter in s.Line) Disappointed(waiter.Number, 0.05, listener);
 			Lose(s.Queue);
 			s.HourLost = 0;
 			s.Queue = 0;
@@ -732,12 +773,12 @@ namespace WebArtWork.CoffeeShop
 			EquipmentEvening(day);
 			OrderGoods();
 			StaffEvening(day, listener);
+			GoalsOfTheDay(listener);
+			day.Round();
 			listener?.DayEnded(day);
 
-			day.Round();
-
 			// Goods are money too: a big delivery alone never closes the shop.
-			if (Worth < Overdraft && day.Profit < 0 && ProfitOfTheWeek < 0)
+			if (Worth + (s.Loan?.Left ?? 0) < Overdraft && day.Profit < 0 && ProfitOfTheWeek < 0)
 			{
 				CloseByItself(OutOfMoney, day.Day, listener);
 			}

@@ -279,8 +279,8 @@ namespace WebArtWork.CoffeeShop.Tests
 				var business = NewShop();
 				HireFullTeam(business);
 				business.Advance(5000);
-				Assert.IsTrue(new BusinessSave(folder).Write(business.State));
-				var loaded = new BusinessSave(folder).LoadOrNew();
+				Assert.IsTrue(new BusinessSave(folder).Write(new Company(business.State).State));
+				var loaded = new BusinessSave(folder).LoadOrNew().Shops[0];
 				Assert.AreEqual(Json(business), JsonConvert.SerializeObject(loaded));
 			}
 			finally
