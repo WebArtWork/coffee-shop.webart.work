@@ -224,7 +224,7 @@ namespace WebArtWork.CoffeeShop
 					// Sales that were forgotten get their receipt, and the next bill is paid.
 					Untaxed(-0.5 * quality * s.UntaxedSales);
 					var next = quality >= 0.5 ? NextBill : null;
-					if (next != null && Settle(next)) (result.PaidBill, result.Paid) = (next.Kind, next.Amount);
+					if (next != null && Settle(next, null)) (result.PaidBill, result.Paid) = (next.Kind, next.Amount);
 					break;
 				case RoleIds.Marketing:
 					result.Minutes = Add(ref s.AdMinutes, quality);

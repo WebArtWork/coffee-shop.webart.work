@@ -62,6 +62,38 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[Test]
+		public void WhenBothClose_TheTimeStopsAtTheSameMinute()
+		{
+			string After(int part)
+			{
+				var company = TwoShops();
+				foreach (var shop in company.Shops)
+				{
+					shop.State.Cash = -500000;
+					shop.State.Total.Sales = 1;
+				}
+				company.State.Account = -500000;
+				for (var done = 0; done < Business.DayTicks * 60; done += part) company.Advance(part);
+				Assert.IsFalse(company.AnyOpen);
+				return Json(company);
+			}
+			Assert.AreEqual(After(1), After(5000));
+		}
+
+		[Test]
+		public void AShopThatClosedLongAgo_IsNoNews()
+		{
+			var company = TwoShops();
+			const long start = 1_800_000_000_000;
+			company.AdvanceTo(start);
+			company.Other.CloseShop();
+			company.Other.State.ClosedReason = "long ago";
+			var report = AwayReport.Calculate(company, start + 3600 * 1000);
+			Assert.IsFalse(report.OtherClosed);
+			Assert.IsNull(report.ClosedReason);
+		}
+
+		[Test]
 		public void TheAccount_IsOne()
 		{
 			var company = TwoShops();

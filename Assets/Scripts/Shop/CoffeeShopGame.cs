@@ -103,7 +103,9 @@ namespace WebArtWork.CoffeeShop
 			{
 				// Nobody works by hand while the game sleeps.
 				Play.End();
+				var won = Company.Shops[0].Won;
 				var report = AwayReport.Calculate(Company, now);
+				if (report != null) report.Won = !won && Company.Shops[0].Won;
 				Refresh();
 				Crowd.Rebuild(Business.State);
 				Save();
@@ -200,7 +202,7 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		public void SetContract(string employeeId, Contract contract) => Decide(Business.SetContract(employeeId, contract), ShopSound.Click, false);
-		public void PayBill(string kind) => Decide(Business.PayBill(kind) ? null : "Not enough money", ShopSound.Coin, false);
+		public void PayBill(string kind) => Decide(Business.PayBill(kind, this) ? null : "Not enough money", ShopSound.Coin, false);
 		public void ChooseTaxGroup(int group) => Decide(Business.ChooseTaxGroup(group), ShopSound.Click, false);
 
 		public void ChooseStart(string source, string level) => Decide(Business.ChooseStart(source, level), ShopSound.Click, false);

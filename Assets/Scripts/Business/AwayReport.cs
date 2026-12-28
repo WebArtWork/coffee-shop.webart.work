@@ -20,6 +20,8 @@ namespace WebArtWork.CoffeeShop
 		public string ClosedReason;
 		/// <summary>The shop where the owner is not closed, and this one did not.</summary>
 		public bool OtherClosed;
+		/// <summary>The last goal was reached.</summary>
+		public bool Won;
 		public int GoodReviews;
 		public int BadReviews;
 
@@ -33,12 +35,15 @@ namespace WebArtWork.CoffeeShop
 			if (other == null) return Calculate(company.Current, nowMs);
 			var before = other.State.Total.Copy();
 			var cash = company.Cash;
+			var (here, there) = (company.Current.State.Open, other.State.Open);
 			var report = Calculate(company.Current, nowMs, now => company.AdvanceTo(now));
 			if (report == null) return null;
 			report.Other = other.State.Total.Since(before);
 			report.Result = report.Result.With(report.Other);
 			(report.CashBefore, report.CashAfter) = (cash, company.Cash);
-			report.OtherClosed = report.ClosedReason == null && other.State.ClosedReason != null;
+			// Only what closed now is news.
+			if (!here) report.ClosedReason = null;
+			report.OtherClosed = report.ClosedReason == null && there && !other.State.Open;
 			return report;
 		}
 

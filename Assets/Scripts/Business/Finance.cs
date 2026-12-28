@@ -114,7 +114,6 @@ namespace WebArtWork.CoffeeShop
 
 		void PayOpening()
 		{
-			if (State.OpeningPaid) return;
 			State.Cash -= OpeningCosts;
 			State.OpeningPaid = true;
 			if (State.Plan == null) State.Plan = Estimate();
@@ -225,8 +224,9 @@ namespace WebArtWork.CoffeeShop
 		{
 			var loan = State.Loan;
 			if (loan == null) return "No loan";
+			if (!State.OpeningPaid) return KeepForOpening;
 			if (State.Cash < DebtToBank) return "Not enough money";
-			while (PayBill(BillIds.Loan)) { }
+			while (PayBill(BillIds.Loan, listener)) { }
 			// The last bill may have ended it.
 			if (State.Loan == null) return null;
 			State.Cash -= loan.Left + State.InterestOwed;
@@ -237,8 +237,9 @@ namespace WebArtWork.CoffeeShop
 
 		void EndLoan(IBusinessListener listener)
 		{
+			// A loan that was taken and given back the same week proves nothing.
+			if (State.Loan.Left < State.Loan.Amount) State.BankTrust = Math.Min(1, State.BankTrust + 0.1);
 			State.Loan = null;
-			State.BankTrust = Math.Min(1, State.BankTrust + 0.1);
 			_ratesReady = false;
 			CheckDebts(listener);
 		}
@@ -247,6 +248,7 @@ namespace WebArtWork.CoffeeShop
 		public string BuyOut(IBusinessListener listener = null)
 		{
 			if (State.PartnerMoney <= 0) return "No partner";
+			if (!State.OpeningPaid) return KeepForOpening;
 			var price = State.PartnerMoney * PartnerPrice;
 			if (State.Cash < price) return "Not enough money";
 			State.Cash -= price;
@@ -279,10 +281,10 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>The bank remembers.</summary>
-		void LoanPaid(Bill bill)
+		void LoanPaid(Bill bill, IBusinessListener listener)
 		{
 			if (!bill.Late) State.BankTrust = Math.Min(1, State.BankTrust + 0.03);
-			if (State.Loan != null && State.Loan.Left < 0.01 && !State.Bills.Exists(b => b.Kind == BillIds.Loan)) EndLoan(null);
+			if (State.Loan != null && State.Loan.Left < 0.01 && !State.Bills.Exists(b => b.Kind == BillIds.Loan)) EndLoan(listener);
 		}
 
 		// ---- Goals ----

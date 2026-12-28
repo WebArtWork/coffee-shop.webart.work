@@ -18,7 +18,8 @@ namespace WebArtWork.CoffeeShop
 	/// <summary>
 	/// The shops of one owner. Each runs with its own copy of the account, and once in a day of the company the copies become
 	/// one again: the money of the other shop comes in the evening. So the shops never wait for each other, and a night away
-	/// gives the same as the night watched, however it is cut. With one shop nothing here changes anything.
+	/// gives the same as the night watched, however it is cut. On one day both can pay from the same money, and then the account is
+	/// below zero in the evening; nothing is made or lost. With one shop nothing here changes anything.
 	/// </summary>
 	public sealed class Company
 	{
@@ -98,19 +99,19 @@ namespace WebArtWork.CoffeeShop
 			while (ticks > 0 && AnyOpen)
 			{
 				var part = Math.Min(ticks, Business.DayTicks - State.Minutes);
+				long counted;
 				if (together)
 				{
 					var work = Task.Run(() => _shops[1].Advance(part));
-					_shops[0].Advance(part);
-					work.Wait();
+					counted = Math.Max(_shops[0].Advance(part), work.Result);
 				}
 				else
 				{
-					_shops[0].Advance(part, first);
-					_shops[1].Advance(part, second);
+					counted = Math.Max(_shops[0].Advance(part, first), _shops[1].Advance(part, second));
 				}
 				ticks -= part;
-				State.Minutes += (int)part;
+				// Both can close before the part is over.
+				State.Minutes += (int)counted;
 				if (State.Minutes < Business.DayTicks) continue;
 				State.Minutes = 0;
 				Share();
@@ -124,7 +125,11 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < _shops.Count; i++)
 			{
 				_shops[i].State.Cash = State.Account;
-				if (_shops.Count > 1) _shops[i].State.OtherSales = _shops[1 - i].State.YearSales;
+				if (_shops.Count < 2) continue;
+				// A closed shop stands still, and its sales are of an earlier year then.
+				var other = _shops[1 - i];
+				var sameYear = (other.Day - 1) / Business.YearDays == (_shops[i].Day - 1) / Business.YearDays;
+				_shops[i].State.OtherSales = sameYear ? other.State.YearSales : 0;
 			}
 		}
 

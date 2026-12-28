@@ -99,6 +99,31 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[Test]
+		public void TheMoneyForTheOpening_CannotBeSpent()
+		{
+			var business = new Business(new BusinessState());
+			business.ChooseStart(SourceIds.Loan, LevelIds.Hard);
+			Assert.IsNotNull(business.RepayLoan());
+			Assert.IsNotNull(business.BuyEquipment("machine-three"));
+			business.ChooseStart(SourceIds.Partner, LevelIds.Normal);
+			Assert.IsNotNull(business.BuyOut());
+			business.UseInterior(InteriorIds.Cozy);
+			business.BuySoftware(SoftwareIds.Pos);
+			Assert.IsTrue(business.OpenShop());
+		}
+
+		[Test]
+		public void TrustOfTheBank_IsNotForFree()
+		{
+			var business = NewShop(SourceIds.Savings, LevelIds.Easy, RoleIds.Barista);
+			business.Advance(Business.DayTicks * 31);
+			var trust = business.State.BankTrust;
+			Assert.IsNull(business.TakeLoan(1000));
+			Assert.IsNull(business.RepayLoan());
+			Assert.AreEqual(trust, business.State.BankTrust);
+		}
+
+		[Test]
 		public void MissedPayments_LoseTheTrustOfTheBank()
 		{
 			var business = NewShop(SourceIds.Loan, LevelIds.Easy, RoleIds.Barista);

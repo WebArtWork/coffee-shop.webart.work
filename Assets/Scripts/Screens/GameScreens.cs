@@ -101,7 +101,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				if (activity.Kind == ActivityIds.GoalReached && Game.Company.Shops[0].Won)
 				{
-					ShowMessage("You did it!", "Every goal is reached: a shop that earns, no debts, a rating of 4.5 and a second door. The business goes on as long as you like.", "Back to the business", null);
+					ShowWon();
 					return;
 				}
 				if (Playing) return;
@@ -329,6 +329,8 @@ namespace WebArtWork.CoffeeShop
 			_otherText.color = other.State.Open ? Palette.Ink : Palette.Danger;
 		}
 
+		void ShowWon() => ShowMessage("You did it!", "Every goal is reached: a shop that earns, no debts, a rating of 4.5 and a second door. The business goes on as long as you like.", "Back to the business", null);
+
 		void ShowAway(AwayReport report)
 		{
 			var card = Message("While you were away", 760, 740);
@@ -357,6 +359,7 @@ namespace WebArtWork.CoffeeShop
 			_kit.Button(card, report.OtherClosed ? "The other shop is closed: go there" : report.ClosedReason == null ? "Back to work" : "The shop is closed: see why", 48, 626, 664, 76, UiKit.Look.Primary, () =>
 			{
 				CloseMessage();
+				if (report.Won) ShowWon();
 				if (report.OtherClosed) Game.GoToOther();
 				if (report.ClosedReason != null) ShowMessage("The shop is closed", Say.Reason(report.ClosedReason), "Go to the shop", () => Open(Place.Shop));
 			}, 30);

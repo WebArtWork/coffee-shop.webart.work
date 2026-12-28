@@ -409,8 +409,10 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>Moves the business on by game minutes. Stops early if the shop runs out of money.</summary>
-		public void Advance(long ticks, IBusinessListener listener = null)
+		/// <returns>The minutes that counted: fewer when the shop closed by itself.</returns>
+		public long Advance(long ticks, IBusinessListener listener = null)
 		{
+			var all = ticks;
 			while (ticks > 0 && State.Open)
 			{
 				// Nothing happens at night.
@@ -425,6 +427,7 @@ namespace WebArtWork.CoffeeShop
 				Step(night, listener);
 				ticks--;
 			}
+			return all - ticks;
 		}
 
 		/// <summary>The first minute of a day, or the first one after the game was loaded.</summary>

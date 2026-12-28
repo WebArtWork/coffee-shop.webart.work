@@ -124,7 +124,7 @@ namespace WebArtWork.CoffeeShop
 				_kit.Text(card, Say.It("Gave {0} and gets {1}% of the profit of each month.", UiKit.Money(state.PartnerMoney), Math.Round(Business.PartnerShare * 100)), 18, 38, width - 36, 30, 20, Palette.Ink, TextAnchor.MiddleLeft, false, false);
 				var pay = _kit.Button(card, "", 18, 74, width - 36, 42, UiKit.Look.Primary, () => _game.BuyOut(), 20);
 				pay.name = "Pay the partner out";
-				var can = here && state.Cash >= price;
+				var can = here && state.OpeningPaid && state.Cash >= price;
 				UiKit.SetState(pay, can, can ? UiKit.Look.Primary : UiKit.Look.Quiet, Say.It("Pay the partner out  {0}", UiKit.Money(price)));
 				return;
 			}
@@ -135,7 +135,7 @@ namespace WebArtWork.CoffeeShop
 				_kit.Text(card, Say.It("Loan, {0}% a year", Math.Round(state.Loan.Rate * 100)), 18, 6, 400, 32, 21, Palette.Brand, TextAnchor.MiddleLeft, true, false);
 				_kit.Text(card, Say.It("{0} a month, {1} to pay back.", UiKit.Money(state.Loan.Payment), UiKit.Money(first.DebtToBank)), 18, 38, width - 36, 30, 20, Palette.Ink, TextAnchor.MiddleLeft, false, false);
 				var pay = _kit.Button(card, "Pay everything back", 18, 74, width - 36, 42, UiKit.Look.Primary, () => _game.RepayLoan(), 20);
-				var can = here && state.Cash >= first.DebtToBank;
+				var can = here && state.OpeningPaid && state.Cash >= first.DebtToBank;
 				UiKit.SetState(pay, can, can ? UiKit.Look.Primary : UiKit.Look.Quiet, "Pay everything back");
 				return;
 			}

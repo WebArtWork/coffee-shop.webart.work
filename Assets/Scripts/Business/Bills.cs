@@ -167,7 +167,7 @@ namespace WebArtWork.CoffeeShop
 			// More sales than the group allows: the next one begins at once.
 			if (s.TaxGroup == 2 && s.YearSales > Taxes2026.Group2Limit * NearLimit) ChooseTaxGroup(3);
 			for (var i = 0; i < s.Bills.Count; i++)
-				if (s.Bills[i].Due <= Day && Settle(s.Bills[i])) i--;
+				if (s.Bills[i].Due <= Day && Settle(s.Bills[i], listener)) i--;
 			BeLate(listener);
 		}
 
@@ -179,21 +179,21 @@ namespace WebArtWork.CoffeeShop
 			if (amount > 0) State.Bills.Add(new Bill { Kind = kind, Amount = amount, Due = Day + due - 1 });
 		}
 
-		bool Settle(Bill bill)
+		bool Settle(Bill bill, IBusinessListener listener)
 		{
 			if (State.Cash < bill.Amount) return false;
 			State.Cash -= bill.Amount;
 			State.Bills.Remove(bill);
-			if (bill.Kind == BillIds.Loan) LoanPaid(bill);
+			if (bill.Kind == BillIds.Loan) LoanPaid(bill, listener);
 			RecordBill(bill.Kind == BillIds.Tax || bill.Kind == BillIds.Social ? ActivityIds.TaxPaid : ActivityIds.BillPaid, bill.Kind, -bill.Amount, false);
 			return true;
 		}
 
 		/// <summary>The player pays now what is due later.</summary>
-		public bool PayBill(string kind)
+		public bool PayBill(string kind, IBusinessListener listener = null)
 		{
 			var bill = State.Bills.Find(b => b.Kind == kind);
-			return bill != null && Settle(bill);
+			return bill != null && Settle(bill, listener);
 		}
 
 		/// <summary>The bill that has to be paid first; null when there is none.</summary>
