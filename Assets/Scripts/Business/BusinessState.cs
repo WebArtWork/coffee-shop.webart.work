@@ -93,6 +93,8 @@ namespace WebArtWork.CoffeeShop
 		public double Equipment;
 		/// <summary>Interest of a loan, and what the partner gets.</summary>
 		public double Finance;
+		/// <summary>Logo, signs, printed cups and campaigns.</summary>
+		public double Brand;
 		/// <summary>The part of the sales that was paid by card, and what the bank kept of it.</summary>
 		public double CardSales;
 		public double CardFees;
@@ -100,7 +102,7 @@ namespace WebArtWork.CoffeeShop
 		public double Losses;
 		public long Failures;
 
-		public double Costs => Ingredients + Waste + Wages + Rent + Software + Taxes + SocialTax + Utilities + Fines + Equipment + Finance + CardFees + Losses;
+		public double Costs => Ingredients + Waste + Wages + Rent + Software + Taxes + SocialTax + Utilities + Fines + Equipment + Finance + Brand + CardFees + Losses;
 		public double Profit => Sales - Costs;
 
 		/// <summary>What was sold and how much in each open hour. Only for the last days; null for the rest and for the total.</summary>
@@ -130,6 +132,7 @@ namespace WebArtWork.CoffeeShop
 		public bool ShouldSerializeSold() => Sold != null;
 		public bool ShouldSerializeByHour() => ByHour != null;
 		public bool ShouldSerializeFinance() => Finance != 0;
+		public bool ShouldSerializeBrand() => Brand != 0;
 
 		/// <summary>A finished day keeps two digits: seventeen of them only fill the save.</summary>
 		public void Round()
@@ -146,6 +149,7 @@ namespace WebArtWork.CoffeeShop
 			Fines = Math.Round(Fines, 2);
 			Equipment = Math.Round(Equipment, 2);
 			Finance = Math.Round(Finance, 2);
+			Brand = Math.Round(Brand, 2);
 			CardSales = Math.Round(CardSales, 2);
 			CardFees = Math.Round(CardFees, 2);
 			Losses = Math.Round(Losses, 2);
@@ -176,6 +180,7 @@ namespace WebArtWork.CoffeeShop
 			Fines = Fines - before.Fines,
 			Equipment = Equipment - before.Equipment,
 			Finance = Finance - before.Finance,
+			Brand = Brand - before.Brand,
 			CardSales = CardSales - before.CardSales,
 			CardFees = CardFees - before.CardFees,
 			Losses = Losses - before.Losses,
@@ -197,6 +202,19 @@ namespace WebArtWork.CoffeeShop
 		public List<RoomInterior> Rooms = new List<RoomInterior>();
 		/// <summary>The plan of Waiter Cloud, an id of PlanIds; null before one is chosen.</summary>
 		public string ProgramPlan;
+		/// <summary>The plan that begins after the paid month; null when it stays. The first day that is not paid.</summary>
+		public string NextPlan;
+		public long ProgramUntil;
+		/// <summary>Workers in the shop, and a new version of the VRoom room that nobody has built yet.</summary>
+		public Works Works;
+		public RoomInterior ChangedRoom;
+		/// <summary>0 to 1: how many people around know the shop. Below zero in a save from before there was popularity.</summary>
+		public double Popularity = -1;
+		public Brand Brand = new Brand();
+		/// <summary>The part of the profit that belongs to investors; 0 with their money is the usual part of a partner.</summary>
+		public double PartnerPart;
+		/// <summary>Own money of the owner that is not in the shop.</summary>
+		public double Pocket = 50000;
 		/// <summary>The parts that the plan opens. In a save from before the plans, the programs that were bought.</summary>
 		public List<string> Software = new List<string>();
 		public List<Employee> Team = new List<Employee>();
@@ -257,6 +275,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Costs of this month that will be a bill, and the bills that wait for money or for their day.</summary>
 		public double RentOwed;
 		public double PowerOwed;
+		/// <summary>Below zero: paid for days that are still to come.</summary>
 		public double SoftwareOwed;
 		public double TaxOwed;
 		public double SocialOwed;

@@ -228,7 +228,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var business = NewShop(300000, Catalog.Roles.Select(r => r.Id).ToArray());
 			business.Advance(Business.DayTicks * 45 + 333);
 			var json = JObject.Parse(JsonConvert.SerializeObject(business.State));
-			foreach (var name in new[] { "TaxGroup", "YearSales", "LastYearSales", "UntaxedSales", "Bills", "BillsDay", "BilledMonth", "WagesLate", "RentOwed", "PowerOwed", "SoftwareOwed", "TaxOwed", "SocialOwed" }) Assert.IsTrue(json.Remove(name), name);
+			foreach (var name in new[] { "TaxGroup", "YearSales", "LastYearSales", "UntaxedSales", "Bills", "BillsDay", "BilledMonth", "WagesLate", "RentOwed", "PowerOwed", "SoftwareOwed", "ProgramUntil", "TaxOwed", "SocialOwed" }) Assert.IsTrue(json.Remove(name), name);
 			var old = new Business(json.ToObject<BusinessState>());
 			old.Advance(1);
 			Assert.AreEqual(0, old.State.Bills.Count, "The past is paid");

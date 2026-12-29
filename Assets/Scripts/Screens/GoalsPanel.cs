@@ -120,8 +120,8 @@ namespace WebArtWork.CoffeeShop
 			if (state.PartnerMoney > 0)
 			{
 				var price = state.PartnerMoney * Business.PartnerPrice;
-				_kit.Text(card, "Your partner", 18, 6, width - 36, 32, 21, Palette.Brand, TextAnchor.MiddleLeft, true, false);
-				_kit.Text(card, Say.It("Gave {0} and gets {1}% of the profit of each month.", UiKit.Money(state.PartnerMoney), Math.Round(Business.PartnerShare * 100)), 18, 38, width - 36, 30, 20, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+				_kit.Text(card, "Your partners", 18, 6, width - 36, 32, 21, Palette.Brand, TextAnchor.MiddleLeft, true, false);
+				_kit.Text(card, Say.It("They gave {0} and get {1}% of the profit of each month.", UiKit.Money(state.PartnerMoney), Math.Round(first.PartOfOthers * 100)), 18, 38, width - 36, 30, 20, Palette.Ink, TextAnchor.MiddleLeft, false, false);
 				var pay = _kit.Button(card, "", 18, 74, width - 36, 42, UiKit.Look.Primary, () => _game.BuyOut(), 20);
 				pay.name = "Pay the partner out";
 				var can = here && state.OpeningPaid && state.Cash >= price;

@@ -7,6 +7,7 @@ namespace WebArtWork.CoffeeShop
 	public static class SocialTexts
 	{
 		public const string Opened = "We are open! Come and say hello.";
+		public const string Closing = "We close for a few days: our room gets a new look. See you soon!";
 		public const string NewLook = "We look different now. Come and see!";
 
 		public static readonly IReadOnlyList<(string Who, string Right, string Wrong1, string Wrong2, string Why)> Posts = new[]
@@ -62,6 +63,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			yield return Opened;
 			yield return NewLook;
+			yield return Closing;
 			yield return Unknown[0];
 			foreach (var post in Posts)
 				foreach (var text in new[] { post.Who, post.Right, post.Wrong1, post.Wrong2, post.Why }) yield return text;

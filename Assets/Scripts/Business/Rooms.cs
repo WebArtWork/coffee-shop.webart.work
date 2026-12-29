@@ -10,13 +10,17 @@ namespace WebArtWork.CoffeeShop
 
 		/// <summary>What the project had when it was read.</summary>
 		public long Revision;
+		/// <summary>The furniture that was paid for: a bigger version costs the difference.</summary>
+		public double Paid;
 		public int Decor;
 		public bool HasTill, HasMachine, HasStock, HasWorktop;
 		/// <summary>Desks that somebody can work at.</summary>
 		public int Desks;
 
 		public static string IdOf(string project) => Prefix + project;
-		public static string ProjectOf(string interiorId) => interiorId != null && interiorId.StartsWith(Prefix, StringComparison.Ordinal) ? interiorId.Substring(Prefix.Length) : null;
+		/// <summary>In the scene, not in the save: a newer version of the room the shop is in.</summary>
+		public const string NewMark = "#new";
+		public static string ProjectOf(string interiorId) => interiorId != null && interiorId.StartsWith(Prefix, StringComparison.Ordinal) ? interiorId.Substring(Prefix.Length).Replace(NewMark, "") : null;
 
 		/// <summary>Works out price, appeal and comfort from what is in the room, on the scale of the interiors of the game.</summary>
 		public void Rate(double area)
@@ -47,13 +51,28 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>There is a till to pay at and a machine to make coffee with. The shop may open without them, but it earns nothing.</summary>
 		public bool CanSell => !(CurrentInterior is RoomInterior room) || (room.HasTill && room.HasMachine);
 
-		/// <summary>Remembers a room that was read from VRoom, new or changed. What is neither bought nor new is forgotten.</summary>
-		public void PutRoom(RoomInterior room)
+		/// <summary>
+		/// Remembers a room that was read from VRoom. What is neither bought nor new is forgotten. A <paramref name="changed"/> room the shop
+		/// is in stays as it is: the new version waits in <see cref="BusinessState.ChangedRoom"/> until workers build it.
+		/// </summary>
+		public void PutRoom(RoomInterior room, bool changed = false)
 		{
 			var at = State.Rooms.FindIndex(known => known.Id == room.Id);
+			if (at >= 0) room.Paid = State.Rooms[at].Paid;
+			if (changed && at >= 0 && State.Rooms[at].Revision != room.Revision)
+			{
+				// Nobody changes the plans while the workers build.
+				if (State.Works?.InteriorId == room.Id) return;
+				if (State.InteriorId == room.Id && State.Total.Served > 0)
+				{
+					State.ChangedRoom = room;
+					return;
+				}
+			}
+			if (State.ChangedRoom?.Id == room.Id && changed) State.ChangedRoom = null;
 			if (at >= 0) State.Rooms[at] = room;
 			else State.Rooms.Add(room);
-			State.Rooms.RemoveAll(known => known != room && known.Id != State.InteriorId && !State.OwnedInteriors.Contains(known.Id));
+			State.Rooms.RemoveAll(known => known != room && known.Id != State.InteriorId && known.Id != State.Works?.InteriorId && !State.OwnedInteriors.Contains(known.Id));
 			if (State.InteriorId != room.Id) return;
 			State.SeatsBusy = Math.Min(State.SeatsBusy, Seats);
 			_ratesReady = false;

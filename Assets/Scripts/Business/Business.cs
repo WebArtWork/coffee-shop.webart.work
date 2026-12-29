@@ -92,6 +92,7 @@ namespace WebArtWork.CoffeeShop
 			SetUpMenu();
 			SetUpLocation();
 			SetUpEquipment();
+			SetUpBrand();
 			// A save from before there was a plan.
 			if (Employed > Taxes2026.Group2People) state.TaxGroup = 3;
 			if (state.PlannedWeek < 0 && state.Team.Count > 0) PlanWeek();
@@ -125,7 +126,7 @@ namespace WebArtWork.CoffeeShop
 			return false;
 		}
 		public Interior CurrentInterior => InteriorOf(State.InteriorId);
-		public bool CanOpen => CurrentInterior != null && HasSoftware(SoftwareIds.Pos) && (State.OpeningPaid || Spendable >= 0);
+		public bool CanOpen => CurrentInterior != null && ProgramPlan != null && (State.OpeningPaid || Spendable >= 0);
 
 		public int Count(string roleId)
 		{
@@ -198,7 +199,7 @@ namespace WebArtWork.CoffeeShop
 			customers *= MenuDemand(location);
 			if (!now) customers *= HappyDay(location);
 			customers *= 1 + 0.35 * (now ? Skill(RoleIds.Marketing, true) : Planned(RoleIds.Marketing));
-			customers *= FollowersFactor;
+			customers *= FollowersFactor * PopularityFactor;
 			if (HasSoftware(SoftwareIds.Loyalty)) customers *= 1 + 0.03 * location.Talk;
 			customers *= ServiceDemand(now, location);
 			if (State.AdMinutes > 0) customers *= AdsFactor;
@@ -217,9 +218,6 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
-		public Plan ProgramPlan => Catalog.Plan(State.ProgramPlan);
-		public double SoftwarePerDay => (ProgramPlan?.MonthFee ?? 0) / (double)MonthDays;
-
 		public double FixedCostsPerDay => _location.Rent + Catalog.DayPower + _morePower + EquipmentPerDay + WagesPerDay + SoftwarePerDay;
 
 		const string KeepForOpening = "Keep the money for the opening";
@@ -228,69 +226,6 @@ namespace WebArtWork.CoffeeShop
 		public const string OutOfMoney = "The shop ran out of money on day {0} and closed. Cut the costs and open again: working alone always pays the rent.";
 
 		// ---- The player's decisions. Each returns null when done, or why it cannot be done. ----
-
-		public string WhyNotBuyInterior(string id)
-		{
-			var interior = InteriorOf(id);
-			if (interior == null) return "Unknown interior";
-			if (State.InteriorId == id) return "In use";
-			if (State.OwnedInteriors.Contains(id)) return null;
-			if (Spendable < interior.Price) return OpeningCosts > 0 ? KeepForOpening : "Not enough money";
-			return null;
-		}
-
-		/// <summary>Buys the interior if it is new, and moves the shop into it.</summary>
-		public string UseInterior(string id)
-		{
-			var problem = WhyNotBuyInterior(id);
-			if (problem != null) return problem;
-			if (!State.OwnedInteriors.Contains(id))
-			{
-				State.Cash -= InteriorOf(id).Price;
-				State.OwnedInteriors.Add(id);
-			}
-			var isNew = State.InteriorId != null && State.InteriorId != id;
-			State.InteriorId = id;
-			if (isNew && State.Total.Served > 0) News(SocialTexts.NewLook, "Table");
-			State.SeatsBusy = Math.Min(State.SeatsBusy, Seats);
-			_ratesReady = false;
-			return null;
-		}
-
-		/// <summary>A save from before Waiter Cloud has single programs. It gets the smallest plan that has all of them.</summary>
-		void SetUpPlan()
-		{
-			if (State.ProgramPlan == null && State.Software.Count > 0)
-				State.ProgramPlan = State.Software.Contains(SoftwareIds.Stock) || State.Software.Contains(SoftwareIds.Accounting) ? PlanIds.Pro : PlanIds.Start;
-			if (ProgramPlan != null) UseParts(ProgramPlan);
-		}
-
-		void UseParts(Plan plan)
-		{
-			State.Software.Clear();
-			State.Software.AddRange(plan.Parts);
-			// From now on it is written down.
-			foreach (var id in plan.Parts) State.Unexplained.Remove(id);
-		}
-
-		public string WhyNotChoosePlan(string id)
-		{
-			var plan = Catalog.Plan(id);
-			if (plan == null) return "Unknown plan";
-			if (State.ProgramPlan == id) return "Your plan";
-			return plan.HasTill ? null : "No till";
-		}
-
-		/// <summary>Takes a plan of Waiter Cloud, or changes it. Nothing is paid now: the fee comes with the bills of the month.</summary>
-		public string ChoosePlan(string id)
-		{
-			var problem = WhyNotChoosePlan(id);
-			if (problem != null) return problem;
-			State.ProgramPlan = id;
-			UseParts(ProgramPlan);
-			_ratesReady = false;
-			return null;
-		}
 
 		/// <summary>Three people who would take the job. The same day always shows the same ones; somebody new comes for each one who was hired.</summary>
 		public List<Employee> Candidates(string roleId)
@@ -488,6 +423,7 @@ namespace WebArtWork.CoffeeShop
 			var s = State;
 
 			if ((tick == 0 || !_dayReady) && s.StaffDay != Day) StaffMorning(listener);
+			if (tick == 0 || !_dayReady) WorksMorning(listener);
 			if (!_ratesReady || tick % HourTicks == 0 || tick >= _nextChange) WorkOutRates(tick / HourTicks);
 			else if (!_arrivalsReady) WorkOutArrivals(tick / HourTicks);
 
@@ -513,6 +449,8 @@ namespace WebArtWork.CoffeeShop
 				if (_failureDay != Day) PlanFailures(tick);
 				_dayReady = true;
 			}
+			// The morning may have changed the plan: this hour already belongs to the new one.
+			if (!_ratesReady) WorkOutRates(tick / HourTicks);
 			if (s.Tick >= _nextDelivery) Deliveries(listener);
 			if (tick == PostTick) PostOfTheDay(listener);
 			if (tick >= _nextFailure) FailuresOfTheDay(tick, listener);
@@ -790,6 +728,7 @@ namespace WebArtWork.CoffeeShop
 			ThrowAway();
 			Counting = false;
 			WorkOutSupply(OpenHours);
+			BrandEvening();
 
 			var day = s.Today;
 			day.Day = s.Tick / DayTicks + 1;

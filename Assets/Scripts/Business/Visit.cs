@@ -64,7 +64,7 @@ namespace WebArtWork.CoffeeShop
 		public int BeforeVisitor => Visit == null ? -1 : State.Line.FindIndex(w => w.Number == Visit.Number);
 
 		string WhyNotVisit(string roleId) =>
-			CurrentInterior == null ? "Choose an interior first" : roleId == RoleIds.Client && !State.Open ? "Open the shop first" : null;
+			CurrentInterior == null ? "Choose an interior first" : roleId == RoleIds.Client && !State.Open ? "Open the shop first" : roleId == RoleIds.Client && Renovating ? "The workers are still building" : null;
 
 		/// <summary>The visit is not over yet.</summary>
 		bool VisitGoesOn => Visit != null && Visit.State < VisitState.Served;

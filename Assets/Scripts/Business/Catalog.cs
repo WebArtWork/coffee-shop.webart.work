@@ -219,7 +219,7 @@ namespace WebArtWork.CoffeeShop
 
 		public static readonly IReadOnlyList<Plan> Plans = new[]
 		{
-			new Plan { Id = PlanIds.Free, Name = "Free", MonthFee = 0, Adds = "QR menu, website, online orders and the menu", Parts = new[] { SoftwareIds.OnlineOrders } },
+			new Plan { Id = PlanIds.Free, Name = "Free", MonthFee = 0, Adds = "QR menu, website and online orders. No till: receipts are written by hand", Parts = new[] { SoftwareIds.OnlineOrders } },
 			new Plan { Id = PlanIds.Start, Name = "Start", MonthFee = 690, Adds = "Adds the till, shifts, receipts, dashboard and loyalty", Parts = new[] { SoftwareIds.OnlineOrders, SoftwareIds.Pos, SoftwareIds.Shifts, SoftwareIds.Loyalty } },
 			new Plan { Id = PlanIds.Pro, Name = "Pro", MonthFee = 1290, Adds = "Adds stock, money and reports with tax records", Parts = new[] { SoftwareIds.OnlineOrders, SoftwareIds.Pos, SoftwareIds.Shifts, SoftwareIds.Loyalty, SoftwareIds.Stock, SoftwareIds.Accounting } },
 		};

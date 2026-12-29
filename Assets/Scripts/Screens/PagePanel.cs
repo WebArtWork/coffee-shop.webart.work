@@ -59,9 +59,9 @@ namespace WebArtWork.CoffeeShop
 			var page = state.Page;
 			var content = new SocialContent
 			{
-				Name = Say.It("Our coffee shop"),
+				Name = BrandView.NameOf(Business),
 				About = Say.It("Coffee, cakes and good company"),
-				Badge = Say.It("CS"),
+				Badge = BrandView.LettersOf(Business),
 				Stats = new[]
 				{
 					(UiKit.Whole(page.Published), Say.It("posts")),

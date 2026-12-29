@@ -89,6 +89,28 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual("c", RoomInterior.ProjectOf("vroom:c"));
 		}
 
+		/// <summary>The plan changed in VRoom: the shop stays in the old room until workers have built the new one.</summary>
+		[Test]
+		public void NewVersionOfTheRoom_IsBuiltByWorkers()
+		{
+			var business = NewShop(Room());
+			business.State.Cash = 300000;
+			business.Advance(Business.DayTicks);
+			var (seats, better) = (business.Seats, Room(true, 16));
+			better.Revision = business.CurrentRoom.Revision + 1;
+			business.PutRoom(better, true);
+			Assert.AreEqual(seats, business.Seats);
+			var offer = business.OfferOf(better.Id);
+			Assert.Greater(offer.Price, 0);
+			Assert.Greater(offer.Days, 0);
+			Assert.IsNull(business.Renovate(better.Id, true));
+			Assert.AreEqual(seats, business.Seats);
+			business.Advance(Business.DayTicks * offer.Days + 1);
+			Assert.AreEqual(16, business.Seats);
+			Assert.IsNull(business.State.ChangedRoom);
+			Assert.AreEqual("In use", business.WhyNotRenovate(better.Id));
+		}
+
 		[Test]
 		public void Price_FollowsWhatIsInTheRoom()
 		{

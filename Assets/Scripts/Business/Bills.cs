@@ -34,7 +34,7 @@ namespace WebArtWork.CoffeeShop
 	}
 
 	/// <summary>
-	/// Costs of a month are paid in the next one: rent, electricity, programs, taxes. They count as a cost on the day they
+	/// Costs of a month are paid in the next one: rent, electricity, taxes. They count as a cost on the day they
 	/// belong to, so profit and cash are different things. A month has 30 days and a year 12 months. The laws are those of
 	/// Ukraine for 2026, in <see cref="Taxes2026"/>. Random numbers 230 to 239 belong to this file.
 	/// </summary>
@@ -153,7 +153,6 @@ namespace WebArtWork.CoffeeShop
 			else if (month > s.BilledMonth)
 			{
 				s.BilledMonth = month;
-				Send(BillIds.Software, ref s.SoftwareOwed, 3);
 				Send(BillIds.Rent, ref s.RentOwed, 5);
 				Send(BillIds.Power, ref s.PowerOwed, 10);
 				Send(BillIds.Equipment, ref s.EquipmentOwed, 12);
@@ -164,6 +163,7 @@ namespace WebArtWork.CoffeeShop
 				if (month % (YearDays / MonthDays) == 0) NewYear();
 				_ratesReady = false;
 			}
+			PlanMorning(listener);
 			// More sales than the group allows: the next one begins at once.
 			if (s.TaxGroup == 2 && s.YearSales > Taxes2026.Group2Limit * NearLimit) ChooseTaxGroup(3);
 			for (var i = 0; i < s.Bills.Count; i++)
@@ -338,7 +338,8 @@ namespace WebArtWork.CoffeeShop
 			{
 				if (owed >= 1 && next + due - 1 <= Day + MonthDays) list.Add(new Payment { Kind = kind, Day = next + due - 1, Amount = -owed * whole, Guess = true });
 			}
-			Expect(BillIds.Software, s.SoftwareOwed, 3);
+			var renewed = PlanAfter ?? ProgramPlan;
+			if (ProgramPlan != null && ProgramPlan.MonthFee > 0 && renewed.MonthFee > 0) list.Add(new Payment { Kind = BillIds.Software, Day = s.ProgramUntil, Amount = -renewed.MonthFee, Late = PlanIsLate, Guess = true });
 			Expect(BillIds.Rent, s.RentOwed, 5);
 			Expect(BillIds.Power, s.PowerOwed, 10);
 			Expect(BillIds.Equipment, s.EquipmentOwed, 12);

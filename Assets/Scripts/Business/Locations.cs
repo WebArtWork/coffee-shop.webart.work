@@ -203,6 +203,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (locationId == State.LocationId) return "In use";
 			if (CurrentInterior == null) return "Choose an interior first";
+			if (Renovating) return "The workers are still building";
 			if (Moving) return "Moving now";
 			var location = LocationOf(locationId);
 			if (PowerUsed > location.Power) return "Your machines need more electric power";
@@ -224,12 +225,7 @@ namespace WebArtWork.CoffeeShop
 				State.ReadyDay = Day + _location.Days;
 				State.Rating = 3 + (State.Rating - 3) * 0.5;
 			}
-			if (State.Open) Lose(State.Queue);
-			State.HourLost = 0;
-			State.Queue = 0;
-			State.Line.Clear();
-			State.SeatsBusy = 0;
-			State.ArrivalPart = 0;
+			EmptyTheRoom();
 			LeaveRegularsBehind();
 			ComeRivals();
 			WorkOutStay();

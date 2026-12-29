@@ -163,6 +163,9 @@ namespace WebArtWork.CoffeeShop
 				Branch = true, HasSister = true, OpeningPaid = true, LocationId = locationId, ReadyDay = first.Day + SecondShopDays, Tick = s.Tick, CalculatedToMs = s.CalculatedToMs,
 				Seed = s.Seed, PowerCuts = s.PowerCuts, InteriorId = s.InteriorId, OwnedInteriors = { s.InteriorId }, Rooms = s.Rooms.FindAll(room => room.Id == s.InteriorId), ProgramPlan = PlanIds.Start, TaxGroup = 3, Cash = s.Cash, Invested = PriceOf(locationId),
 				Source = s.Source, Level = s.Level,
+				// The name is known already, the street is not.
+				Popularity = Math.Max(Business.NewShopPopularity, s.Popularity * 0.5),
+				Brand = new Brand { Name = s.Brand.Name, Colour = s.Brand.Colour, Owned = s.Brand.Owned.FindAll(id => id == BrandIds.Logo) },
 			});
 			s.HasSister = true;
 			_shops.Add(new Business(State.Shops[1]));

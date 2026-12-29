@@ -172,7 +172,10 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.IsTrue(room.HasTill && room.HasMachine && room.HasStock && room.HasWorktop);
 			Assert.AreEqual(7, room.Revision);
 			Shot("small-screen", screens.Lens);
-			yield return Press("Use " + RoomInterior.IdOf(Small));
+			Assert.AreEqual(room.Id, _game.Preview, "First only a look");
+			Assert.IsNull(_game.Business.State.InteriorId);
+			yield return Press("Order the work");
+			Assert.IsNull(_game.Preview);
 			screens.Open(GameScreens.Place.None);
 			_game.ChoosePlan(PlanIds.Start);
 			foreach (var role in new[] { RoleIds.Barista, RoleIds.Cashier, RoleIds.Cleaner }) _game.Hire(_game.Business.Candidates(role)[0]);

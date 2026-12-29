@@ -95,7 +95,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			// The first Update finds the gap since the last save and reports it.
 			Refresh();
-			Crowd.Rebuild(Business.State);
+			ShowCrowd();
 			Crowd.Knows = number => Business.RegularOf(number);
 			if (!Application.isEditor) Updater.Check();
 		}
@@ -111,7 +111,7 @@ namespace WebArtWork.CoffeeShop
 				var report = AwayReport.Calculate(Company, now);
 				if (report != null) report.Won = !won && Company.Shops[0].Won;
 				Refresh();
-				Crowd.Rebuild(Business.State);
+				ShowCrowd();
 				Save();
 				if (report != null) CameBack?.Invoke(report);
 			}
@@ -122,6 +122,11 @@ namespace WebArtWork.CoffeeShop
 
 			// Somebody started or ended a pause.
 			if (_idleVersion != Business.IdleVersion) ShowTeam();
+			if (_half != Business.WorksDone >= 0.5)
+			{
+				Refresh();
+				ShowCrowd();
+			}
 			var outside = Business.Outside;
 			DayLight.Clouds = outside.Weather == WebArtWork.CoffeeShop.Weather.Sun ? 0f : outside.Weather == WebArtWork.CoffeeShop.Weather.Clouds ? 0.5f : 1f;
 			DayLight.Lamps = !Business.NoPowerNow ? 1f : Business.Backup.Id == BackupIds.Generator ? 0.8f : Business.Backup.Id == BackupIds.None ? 0f : 0.35f;
@@ -160,7 +165,16 @@ namespace WebArtWork.CoffeeShop
 
 		// ---- The player's decisions ----
 
-		public void UseInterior(string id) => Decide(Business.UseInterior(id), ShopSound.Buy, true);
+		/// <summary>For tests and the photo tour: an interior without a look at it and without days of work.</summary>
+		public void UseInterior(string id)
+		{
+			Play.End();
+			Preview = null;
+			var problem = Business.UseInterior(id);
+			if (problem == null) Business.FinishWorks();
+			Decide(problem, ShopSound.Buy, true);
+		}
+
 		public void CountPeople(string locationId) => Decide(Business.CountPeople(locationId), ShopSound.Buy, false);
 
 		public void BuyEquipment(string modelId) => Decide(Business.BuyEquipment(modelId), ShopSound.Buy, false);
@@ -184,6 +198,7 @@ namespace WebArtWork.CoffeeShop
 
 		public void Move(string locationId)
 		{
+			Preview = null;
 			Play.End();
 			Decide(Company.WhyNotMove(locationId) ?? Business.Move(locationId), ShopSound.Buy, true);
 		}
@@ -220,10 +235,18 @@ namespace WebArtWork.CoffeeShop
 		public void TakeLoan(double amount) => Decide(Business.TakeLoan(amount), ShopSound.Coin, false);
 		public void RepayLoan() => Decide(Business.RepayLoan(this), ShopSound.Coin, false);
 		public void BuyOut() => Decide(Business.BuyOut(this), ShopSound.Coin, false);
+		public void TakeInvestor(string who) => Decide(Business.TakeInvestor(who), ShopSound.Coin, false);
+		public void PutIn(double amount) => Decide(Business.PutIn(amount), ShopSound.Coin, false);
+		public void TakeOut(double amount) => Decide(Business.TakeOut(amount), ShopSound.Coin, false);
+		public void BuyBrand(string id) => Decide(Business.BuyBrand(id), ShopSound.Buy, false);
+		public void StartCampaign(string id) => Decide(Business.StartCampaign(id), ShopSound.Buy, false);
+		/// <summary>The name or the colour is another one.</summary>
+		public void BrandChanged() => Decide(null, ShopSound.Click, false);
 		public void OpenSecond(string locationId) => Decide(Company.OpenSecond(locationId, this), ShopSound.Buy, false);
 
 		public void GoToOther()
 		{
+			Preview = null;
 			Play.End();
 			Decide(Company.GoToOther() ? null : "Only one shop", ShopSound.DoorBell, true);
 		}
@@ -290,6 +313,7 @@ namespace WebArtWork.CoffeeShop
 
 		public void CloseShop()
 		{
+			Preview = null;
 			Play.End();
 			Business.CloseShop();
 			Decide(null, ShopSound.Click, true);
@@ -299,6 +323,7 @@ namespace WebArtWork.CoffeeShop
 		public void StartShift(string roleId)
 		{
 			Play.End();
+			EndPreview();
 			var problem = Rooms.IsHere(Business.State.InteriorId) ? Business.StartShift(roleId) : "The interior is still loading";
 			Decide(problem, ShopSound.DoorBell, false);
 			if (problem == null) Play.Begin(roleId, Layout);
@@ -320,6 +345,7 @@ namespace WebArtWork.CoffeeShop
 
 		public void StartOver()
 		{
+			Preview = null;
 			Play.End();
 			Company = new Company(new BusinessState { CalculatedToMs = Now(), Seed = NewSeed() });
 			Decide(null, ShopSound.Click, true);
@@ -331,23 +357,94 @@ namespace WebArtWork.CoffeeShop
 			Sounds.Play(problem == null ? sound : ShopSound.No);
 			if (problem != null) return;
 			Refresh();
-			if (rebuildCrowd) Crowd.Rebuild(Business.State);
+			if (rebuildCrowd) ShowCrowd();
 			Save();
 		}
 
 		/// <summary>A room from VRoom was read: the rules learn what is in it, and the scene shows it when the shop is in it.</summary>
-		public void RoomArrived(RoomInterior room, ShopLayout layout)
+		public void RoomArrived(RoomInterior room, ShopLayout layout, bool newest)
 		{
+			foreach (var shop in Company.Shops)
+				if (shop == Business || shop.State.Rooms.Exists(known => known.Id == room.Id)) shop.PutRoom(room, newest);
+			// The shop stays in the old version until workers have built the new one.
+			var state = Business.State;
+			var waits = state.ChangedRoom?.Id == room.Id || state.Works?.Room != null && state.Works.InteriorId == room.Id;
+			if (newest && waits)
+			{
+				layout.InteriorId += RoomInterior.NewMark;
+				ReplaceLayout(layout.InteriorId, layout);
+				if (state.ChangedRoom != null) Preview = room.Id;
+				Refresh();
+				Save();
+				return;
+			}
 			// The player works between the old walls.
 			if (Layout != null && Layout.InteriorId == room.Id) Play.End();
-			foreach (var shop in Company.Shops)
-				if (shop == Business || shop.State.Rooms.Exists(known => known.Id == room.Id)) shop.PutRoom(room);
 			ReplaceLayout(room.Id, layout);
-			var isHere = Business.State.InteriorId == room.Id;
+			var isHere = state.InteriorId == room.Id;
+			// Who opens a room wants to see it.
+			if (!isHere && state.Works == null && newest) Preview = room.Id;
 			Refresh();
-			if (isHere) Crowd.Rebuild(Business.State);
+			if (isHere) ShowCrowd();
 			Save();
 		}
+
+		// ---- Looking at an interior before it is built ----
+
+		/// <summary>The interior the player looks at; null while the shop is shown as it is.</summary>
+		public string Preview { get; private set; }
+
+		public void StartPreview(string id)
+		{
+			if (Business.InteriorToBuild(id) == null) return;
+			Play.End();
+			Preview = id;
+			Sounds.Play(ShopSound.Click);
+			Refresh();
+			ShowCrowd();
+		}
+
+		public event Action PreviewLeft;
+
+		/// <summary><paramref name="back"/>: to the panel with the interiors.</summary>
+		public void EndPreview(bool back = false)
+		{
+			if (Preview == null) return;
+			Preview = null;
+			Refresh();
+			ShowCrowd();
+			if (back) PreviewLeft?.Invoke();
+		}
+
+		public void Renovate(bool tell)
+		{
+			var id = Preview;
+			var problem = Business.Renovate(id, tell);
+			if (problem == null) Preview = null;
+			Decide(problem, ShopSound.Buy, true);
+		}
+
+		/// <summary>Nobody sits in a room that is only looked at, or in one full of ladders.</summary>
+		void ShowCrowd()
+		{
+			if (Preview != null || Business.Renovating) Crowd.Clear();
+			else Crowd.Rebuild(Business.State);
+		}
+
+		/// <summary>What stands in the scene now: the look, or the new room when half of the work is done.</summary>
+		string Shown
+		{
+			get
+			{
+				var state = Business.State;
+				var works = state.Works;
+				var id = Preview ?? (works != null && _half ? works.InteriorId : state.InteriorId) ?? "";
+				var newer = id == state.InteriorId && (Preview != null ? state.ChangedRoom != null : works?.Room != null && _half);
+				return newer ? id + RoomInterior.NewMark : id;
+			}
+		}
+
+		bool _half;
 
 		/// <summary>Null takes the old one away.</summary>
 		public void ReplaceLayout(string id, ShopLayout layout)
@@ -362,9 +459,18 @@ namespace WebArtWork.CoffeeShop
 
 		void Refresh()
 		{
-			var id = Business.State.InteriorId ?? "";
+			var state = Business.State;
+			_half = Business.WorksDone >= 0.5;
+			var newer = state.InteriorId + RoomInterior.NewMark;
+			if (state.ChangedRoom == null && state.Works?.Room == null && Array.Find(Layouts, layout => layout.InteriorId == newer) is ShopLayout built)
+			{
+				// The workers are ready: the new version is the room now.
+				ReplaceLayout(state.InteriorId, null);
+				built.InteriorId = state.InteriorId;
+			}
+			var id = Shown;
 			// Until a room from VRoom is there, the empty shop stands in for it.
-			if (!Rooms.IsHere(id)) id = "";
+			if (!Rooms.IsHere(id)) id = id != state.InteriorId && state.InteriorId != null && Rooms.IsHere(state.InteriorId) ? state.InteriorId : "";
 			ShopLayout current = null;
 			foreach (var layout in Layouts)
 			{
@@ -406,18 +512,26 @@ namespace WebArtWork.CoffeeShop
 		void ShowTeam()
 		{
 			_idleVersion = Business.IdleVersion;
-			Staff.Refresh(Business, Layout);
+			Staff.Refresh(Business, Layout, Preview == null && !Business.Renovating);
 		}
 
 		// ---- What the business reports while we watch ----
 
 		void IBusinessListener.CustomerJoined()
 		{
+			if (Preview != null) return;
 			var line = Business.State.Line;
 			Crowd.Join(line.Count > 0 ? Business.RegularOf(line[line.Count - 1].Number) : null);
 		}
-		void IBusinessListener.CustomerLost() => Crowd.TurnAway();
-		void IBusinessListener.CustomerServed(Sale sale) => Crowd.Serve(sale);
+		void IBusinessListener.CustomerLost()
+		{
+			if (Preview == null) Crowd.TurnAway();
+		}
+
+		void IBusinessListener.CustomerServed(Sale sale)
+		{
+			if (Preview == null) Crowd.Serve(sale);
+		}
 
 		void IBusinessListener.CustomerLeft(bool mine, Review review)
 		{
@@ -428,7 +542,7 @@ namespace WebArtWork.CoffeeShop
 				Sounds.Play(ShopSound.No);
 				return;
 			}
-			Crowd.GiveUp(mine);
+			if (Preview == null) Crowd.GiveUp(mine);
 			if (mine) Sounds.Play(ShopSound.No);
 		}
 
@@ -438,16 +552,28 @@ namespace WebArtWork.CoffeeShop
 		void IBusinessListener.Failed(Activity activity, bool recorded)
 		{
 			// Who does not pay runs away with the order: the crowd shows it at the counter.
-			if (activity.Kind == ActivityIds.TillTheft) Crowd.Thief(Plan.BesideTill, activity);
+			if (Preview != null) { }
+			else if (activity.Kind == ActivityIds.TillTheft) Crowd.Thief(Plan.BesideTill, activity);
 			else if (activity.Kind == ActivityIds.DessertTheft) Crowd.Thief(Plan.Display, activity);
 			FailureHappened?.Invoke(activity, recorded);
 		}
 
-		void IBusinessListener.Delivered(Delivery delivery) => Crowd.Deliver(delivery);
+		void IBusinessListener.Delivered(Delivery delivery)
+		{
+			if (Preview == null) Crowd.Deliver(delivery);
+		}
 
 		void IBusinessListener.Happened(Activity activity)
 		{
 			OutsideHappened?.Invoke(activity);
+			if (activity.Kind == ActivityIds.WorksDone)
+			{
+				Refresh();
+				ShowCrowd();
+				Sounds.Play(ShopSound.DoorBell);
+				Save();
+				return;
+			}
 			Changed?.Invoke();
 		}
 

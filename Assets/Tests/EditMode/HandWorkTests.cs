@@ -159,6 +159,7 @@ namespace WebArtWork.CoffeeShop.Tests
 					var business = NewShop(RoleIds.Barista, RoleIds.Cashier);
 					business.State.Cash = 100000;
 					business.State.Rating = 3.5;
+					business.State.Popularity = 0.6;
 					business.State.Cleanliness = 0.6;
 					business.State.Tick = Business.DayTicks * from;
 					if (works) business.StartShift(role.Id);

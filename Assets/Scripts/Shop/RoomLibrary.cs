@@ -55,12 +55,12 @@ namespace WebArtWork.CoffeeShop
 		{
 			var project = RoomInterior.ProjectOf(interiorId);
 			if (project == null || Find(interiorId) != null) return true;
-			if (Loading != project && _failed != project) Load(project, false);
+			if (Loading != project && _failed != interiorId) Load(project, false, interiorId.EndsWith(RoomInterior.NewMark, StringComparison.Ordinal));
 			return false;
 		}
 
 		/// <summary>Reads a project by its id or by a link that has it. <paramref name="fresh"/> asks VRoom even when there is a copy.</summary>
-		public async void Load(string text, bool fresh)
+		public async void Load(string text, bool fresh, bool changed = false)
 		{
 			var id = VRoomProject.FindId(text);
 			var turn = ++_turn;
@@ -70,7 +70,7 @@ namespace WebArtWork.CoffeeShop
 			Changed?.Invoke();
 			if (id == null) return;
 			string problem;
-			try { problem = await Read(id, fresh, turn); }
+			try { problem = await Read(id, fresh, changed || fresh, turn); }
 			catch (Exception error)
 			{
 				Debug.LogException(error);
@@ -79,13 +79,13 @@ namespace WebArtWork.CoffeeShop
 			if (this == null || turn != _turn) return;
 			Loading = null;
 			Problem = problem;
-			if (problem != null) _failed = id;
+			if (problem != null) _failed = RoomInterior.IdOf(id) + (changed ? RoomInterior.NewMark : "");
 			Changed?.Invoke();
 		}
 
-		async Task<string> Read(string id, bool fresh, int turn)
+		async Task<string> Read(string id, bool fresh, bool newest, int turn)
 		{
-			var (project, problem) = await _client.Project(id, fresh);
+			var (project, problem) = await _client.Project(id, fresh, newest ? null : _game.Business.State.Rooms.Find(room => room.Id == RoomInterior.IdOf(id))?.Revision);
 			if (this == null || turn != _turn) return null;
 			switch (problem)
 			{
@@ -125,7 +125,7 @@ namespace WebArtWork.CoffeeShop
 			var facts = RoomLayout.Fill(shop, room, Find(InteriorIds.Cozy));
 			shop.gameObject.SetActive(false);
 			ForgetOthers(shop.InteriorId);
-			_game.RoomArrived(facts, shop);
+			_game.RoomArrived(facts, shop, newest);
 			return null;
 		}
 
@@ -133,7 +133,7 @@ namespace WebArtWork.CoffeeShop
 		void ForgetOthers(string id)
 		{
 			foreach (var layout in _game.Layouts)
-				if (layout.VRoom != null && layout.InteriorId != id && layout != _game.Layout) _game.ReplaceLayout(layout.InteriorId, null);
+				if (layout.VRoom != null && layout.InteriorId != id && layout.InteriorId != id + RoomInterior.NewMark && layout != _game.Layout && layout.InteriorId != _game.Business.State.InteriorId && layout.InteriorId != _game.Business.State.Works?.InteriorId) _game.ReplaceLayout(layout.InteriorId, null);
 		}
 
 		// ---- What is around the shop ----

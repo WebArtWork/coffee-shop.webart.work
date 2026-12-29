@@ -24,6 +24,7 @@ namespace WebArtWork.CoffeeShop
 		readonly Dictionary<string, PersonView> _people = new Dictionary<string, PersonView>();
 		readonly List<Tag> _tags = new List<Tag>();
 		readonly HashSet<string> _seen = new HashSet<string>();
+		Color _apron = Palette.Brand;
 		PersonView _cleaner;
 		int _cleanerStop;
 		float _cleanerNext;
@@ -42,8 +43,15 @@ namespace WebArtWork.CoffeeShop
 
 		ShopPlan _plan = StandardPlan.Shared;
 
-		public void Refresh(Business business, ShopLayout layout)
+		/// <summary><paramref name="here"/> is false while nobody works in the room that is shown: a look at an interior, or a renovation.</summary>
+		public void Refresh(Business business, ShopLayout layout, bool here = true)
 		{
+			var apron = business.HasBrand(BrandIds.Uniform) ? BrandView.ColourOf(business) : Palette.Brand;
+			if (_apron != apron)
+			{
+				_apron = apron;
+				foreach (var pair in _people) if (pair.Key != "owner") pair.Value.Wear(Basis, apron);
+			}
 			_tags.Clear();
 			_seen.Clear();
 			_open = business.State.Open;
@@ -61,10 +69,10 @@ namespace WebArtWork.CoffeeShop
 			foreach (var employee in business.State.Team)
 			{
 				// The others have a free shift or are ill.
-				if (!business.IsHere(employee) || employee.Contract == Contract.Outsourced) continue;
+				if (!here || !business.IsHere(employee) || employee.Contract == Contract.Outsourced) continue;
 				next.TryGetValue(employee.RoleId, out var index);
 				next[employee.RoleId] = index + 1;
-				var view = Person(employee.Id, Look(employee), Palette.Brand);
+				var view = Person(employee.Id, Look(employee), _apron);
 				var idle = business.IsIdle(employee);
 				Put(view, employee.RoleId, index);
 				if (idle) view.Working = false;
@@ -79,7 +87,7 @@ namespace WebArtWork.CoffeeShop
 				_tags.Add(new Tag(view.transform, idle ? Say.It("{0}: on the phone", Say.It(employee.Name)) : Say.It(Catalog.Role(employee.RoleId).Name), idle));
 			}
 
-			if (business.CanOpen && business.ShiftRole == null)
+			if (here && business.CanOpen && business.ShiftRole == null)
 			{
 				var owner = Person("owner", 2, Palette.Terracotta);
 				var noCashier = business.Here(RoleIds.Cashier) == 0;

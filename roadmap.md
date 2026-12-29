@@ -458,11 +458,11 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 | Plan | A month | Parts of the game |
 | --- | --- | --- |
-| Free | 0 | Online orders. No till, so the shop cannot open with it |
+| Free | 0 | Online orders. No till: the shop works, but slowly and without records |
 | Start | 690 | Till, shifts, loyalty |
 | Pro | 1,290 | Stock, accounting |
 
-- There is no price for buying any more, only the fee in the bills of the month. Each shop pays its own plan.
+- There is no price for buying any more, only the fee of the month, paid ahead. Each shop pays its own plan.
 - An old save with stock control or accounting gets Pro, every other one with a till gets Start.
 - Online orders and loyalty are now in every open shop, so they bring 4% and 3% more guests instead of 15% and 10%. The usual sales of a small team are 12,600 hryvnias a day, a little over the 12,500 of before.
 - The planning of the week is not on the site yet. The game puts it into Start, next to the shifts of the till.
@@ -488,7 +488,30 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 **Traps:** the player in the queue is a person without a body (`PersonView.Unseen`), so other people keep their places. `Spot.Queue` and `Spot.Pickup` are made by `RolePlay` and exist in no room.
 
-**Open:** pressing real buttons on the till and the order screen instead of near them, and which program comes second. The website of the game still describes the programs of version 0.1.0: change it with the next release.
+**Open:** pressing real buttons on the till and the order screen instead of near them. The website of the game still describes the programs of version 0.1.0: change it with the next release.
+
+---
+
+## Like a real owner
+
+**Decisions of the owner (2026-12-29):**
+
+1. A plan is paid for a month. A dearer one works at once until the end of the month, a cheaper or the free one begins after it.
+2. Looking at an interior and building it are two phases, also for a change of a VRoom room. A change costs money and closes the shop while workers build, and the page can tell about it.
+3. A brand makes the shop popular. Until then fewer people come and money is spent. Below zero the shop needs investors, who get a part of it, or own money of the owner, who keeps it.
+4. VRoom is the first tab of the interior. A second maker of interiors comes later. Interior, place and equipment stay.
+5. The page is on the phone or tablet of every role, not in the bar.
+6. IT Kamianets (https://itkamianets.com) is the second program. Employees, businesses and jobs are planned there, and it is not available yet.
+
+**Done:** all six. `Subscription`, `Renovation`, `Brand` and `Investors` in `Business/`; `WorksCard`, `BrandPanel` and `InvestorsPanel` in `Screens/`; `WorksView` and `BrandView` in `Shop/`.
+
+- Days of work: 2 and one for every 8 seats, one day less for furniture that is owned, never more than 6. Workers cost 1,800 a day, bringing old furniture back 10% of its price. All are game numbers.
+- Guests: 80% of the usual in a shop nobody knows, 122% in one that everybody knows. An old save starts as a shop that is known as usual.
+- Two people hired on the first day pay off in two months instead of one, because few guests come at first.
+
+**Traps:** a day begins with the first minute, so works and plans change there and not at the end of the day before. The room of VRoom that is in use is loaded in the version of the save; without its copy on the device the newest one comes.
+
+**Open:** what IT Kamianets will do in the game, and the second maker of interiors.
 
 ---
 

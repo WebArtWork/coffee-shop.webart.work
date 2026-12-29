@@ -98,8 +98,15 @@ The plan is made by itself every Monday, a colleague steps in for the ill, raise
 - **Place.** Five places with their own rent, hours, guests and competitors: a housing estate, an office district, a shopping centre, an old town and a kiosk at the station.
 - **Machines.** Used and new machines, with wear, service and breakdowns. A machine that is cleaned every evening lives twice as long.
 - **Outside.** The game begins on 1 March 2027. There are seasons, holidays, festivals, days without water and power cuts, which can be turned off in the menu. A gas burner, a battery or a generator helps.
-- **Regular guests.** Up to 40 people with invented names, a favourite drink and trust. Good service makes them bring friends, bad service sends them to a competitor. `Page`, then `Guests`.
+- **Regular guests.** Up to 40 people with invented names, a favourite drink and trust. Good service makes them bring friends, bad service sends them to a competitor. The page on a phone or tablet, then `Guests`.
 - **Start, goals and a second shop.** Own savings, a loan or a partner, and an easy, normal or hard start. A plan against the fact, five goals, and a second shop with the same account. `Reports`, then `Goals`.
+
+## Interior, brand and money
+
+- **Interior.** First look at it, with the price and the days it takes. Then order the work: two workers build for 2 to 6 days, the doors are closed, rent and wages go on, and the page can tell about it. VRoom comes first: a room you drew yourself.
+- **Brand.** Few people know a new shop. A rating, a page, a name with a logo, a sign, uniforms, printed cups and campaigns make it known, and more guests come. `Brand` at the bottom.
+- **Program.** A plan of Waiter Cloud is paid a month ahead. A better one works at once for the difference, a cheaper one begins after the paid month. The free plan has no till.
+- **When money runs out.** Put in your own money and keep the whole shop, or take an investor, who gets a part of the profit. `Reports`, then `Investors`.
 
 ## Taxes and bills
 
@@ -113,7 +120,7 @@ The owner is a sole trader. All rates are those of Ukraine in 2026, in one file:
 | A tax that is late | 20%, and 0.1% a day ([source](https://fakty.com.ua/ua/ukraine/ekonomika/20260721-podatky-dlya-fop-2026-komu-ta-skilky-platyty/amp/)) |
 | A report that is late | 340 hryvnia ([source](https://cv.tax.gov.ua/data/material/000/899/1039649/Buklet_shtraf_FOP.pdf)) |
 
-Rent, electricity, programs and taxes of a month are paid in the next one, by themselves when there is money. So a shop can earn well and still be short of cash. `Reports`, then `Bills` shows the next 30 days and the lowest point. Rent that is not paid for 30 days closes the shop.
+Rent, electricity and taxes of a month are paid in the next one, by themselves when there is money. So a shop can earn well and still be short of cash. `Reports`, then `Bills` shows the next 30 days and the lowest point. Rent that is not paid for 30 days closes the shop.
 
 A manager, pastry cook, purchasing manager, accountant, marketing specialist or cleaner can work full time, half time, or for a company from outside. The price of electricity, of work from outside and of a sale without a receipt for the tax office are game numbers.
 

@@ -91,7 +91,7 @@ namespace WebArtWork.CoffeeShop
 		// ---- The start ----
 
 		/// <summary>Nothing was bought yet.</summary>
-		public bool CanChooseStart => !State.Branch && State.Total.Served == 0 && State.OwnedInteriors.Count == 0 && State.Software.Count == 0 && State.Team.Count == 0;
+		public bool CanChooseStart => !State.Branch && State.Total.Served == 0 && State.OwnedInteriors.Count == 0 && State.Software.Count == 0 && State.Team.Count == 0 && State.Brand.Owned.Count == 0;
 
 		public string ChooseStart(string source, string level)
 		{
@@ -252,7 +252,7 @@ namespace WebArtWork.CoffeeShop
 			var price = State.PartnerMoney * PartnerPrice;
 			if (State.Cash < price) return "Not enough money";
 			State.Cash -= price;
-			State.PartnerMoney = 0;
+			State.PartnerMoney = State.PartnerPart = 0;
 			CheckDebts(listener);
 			return null;
 		}
@@ -265,7 +265,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = s.Days.Count - count; i < s.Days.Count; i++) profit += s.Days[i].Profit + s.Days[i].Finance;
 			if (s.PartnerMoney > 0 && profit > 0)
 			{
-				var share = Math.Round(profit * PartnerShare, 2);
+				var share = Math.Round(profit * PartOfOthers, 2);
 				Book(ref s.Today.Finance, ref s.Total.Finance, share);
 				s.Bills.Add(new Bill { Kind = BillIds.Partner, Amount = share, Due = Day + 7 });
 			}

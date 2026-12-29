@@ -95,19 +95,28 @@ namespace ITKamianets.Engine.VRoom
 			}
 		}
 
-		/// <summary>One project. The copy on the device is used unless <paramref name="fresh"/>.</summary>
-		public async Task<(VRoomProject Project, VRoomProblem Problem)> Project(string id, bool fresh)
+		static string Version(string id, long revision) => Path.Combine("projects", id + "@" + revision + ".json");
+
+		/// <summary>
+		/// One project. The copy on the device is used unless <paramref name="fresh"/>. When a newer version comes, the older one is kept
+		/// too: ask for its <paramref name="revision"/> to get the room as it was. Without that copy the newest one comes.
+		/// </summary>
+		public async Task<(VRoomProject Project, VRoomProblem Problem)> Project(string id, bool fresh, long? revision = null)
 		{
 			id = VRoomProject.FindId(id);
 			if (id == null) return (null, VRoomProblem.NotFound);
 			var name = Path.Combine("projects", id + ".json");
-			if (!fresh && Copy(name) is byte[] copy && Parse(copy) is VRoomProject known) return (known, VRoomProblem.None);
+			var copy = Copy(name);
+			var known = copy == null ? null : Parse(copy);
+			if (!fresh && revision != null && known?.Revision != revision && Copy(Version(id, revision.Value)) is byte[] older && Parse(older) is VRoomProject before) return (before, VRoomProblem.None);
+			if (!fresh && known != null) return (known, VRoomProblem.None);
 			var answer = await _ask(Documents + "/vroom_projects/" + id, null);
 			switch (answer.Code)
 			{
 				case 200:
 					var project = Parse(answer.Data);
 					if (project == null) return (null, VRoomProblem.Unreadable);
+					if (known != null && known.Revision != project.Revision) Keep(Version(id, known.Revision), copy);
 					Keep(name, answer.Data);
 					return (project, VRoomProblem.None);
 				case 401:

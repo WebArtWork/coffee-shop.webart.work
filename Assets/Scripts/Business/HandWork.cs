@@ -102,6 +102,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (Catalog.IsVisitor(roleId)) return WhyNotVisit(roleId);
 			if (Catalog.Role(roleId) == null) return "Unknown role";
+			if (Renovating) return "The workers are still building";
 			if (roleId == RoleIds.Waiter && CurrentInterior != null && Seats == 0) return "There are no tables here";
 			return WhatIsMissingFor(roleId) ?? (State.Open ? null : "Open the shop first");
 		}
