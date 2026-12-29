@@ -218,7 +218,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return null;
 			Physics.SyncTransforms();
 			var spots = _game.Layout.Spots.Concat(play.Stains).Concat(play.Guests).ToArray();
-			foreach (Spot id in Enum.GetValues(typeof(Spot))) if (id != Spot.Queue && id != Spot.Pickup) Assert.IsTrue(spots.Any(spot => spot.Id == id), id.ToString());
+			foreach (Spot id in Enum.GetValues(typeof(Spot))) if (id != Spot.Queue && id != Spot.Pickup && id != Spot.Shelf && id != Spot.Exit && id != Spot.Phone) Assert.IsTrue(spots.Any(spot => spot.Id == id), id.ToString());
 			Assert.AreEqual(CleanerJob.Tables, spots.Count(spot => spot.Id == Spot.Table));
 
 			var bad = new HashSet<string>();

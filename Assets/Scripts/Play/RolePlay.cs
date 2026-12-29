@@ -95,8 +95,14 @@ namespace WebArtWork.CoffeeShop
 			{
 				client.Joined += Game.Crowd.JoinPlayer;
 				client.IsHanded = () => !Game.Crowd.PlayerWaits;
-				client.Over += visit => _summary.Visit = visit;
+				client.Over += visit =>
+				{
+					_summary.Visit = visit;
+					Game.Crowd.FreeKept();
+				};
+				client.FreeTable = () => Game.Crowd.KeepTable(TablePlaces());
 			}
+			if (Job is WaiterJob waiter) waiter.BusyTable = BusyTable;
 			Job.StepDone += OnStepDone;
 			Job.Finished += OnFinished;
 			Arrange(layout.Plan);
@@ -105,6 +111,7 @@ namespace WebArtWork.CoffeeShop
 			_spots.AddRange(Stains);
 			_spots.AddRange(Guests);
 			if (roleId == RoleIds.Client) AddGuestPlaces();
+			if (roleId == RoleIds.Client || roleId == RoleIds.Waiter) AddShelf(layout.Plan);
 
 			_overheadView = Lens.fieldOfView;
 			_overheadNear = Lens.nearClipPlane;
@@ -158,6 +165,106 @@ namespace WebArtWork.CoffeeShop
 			MoveGuestPlaces();
 		}
 
+		WorkSpot _shelf, _exit;
+
+		void AddShelf(ShopPlan plan)
+		{
+			if (_shelf == null)
+			{
+				_shelf = Make(Spot.Shelf);
+				_exit = Make(Spot.Exit);
+			}
+			_shelf.Stand = plan.Pickup.Stand;
+			_shelf.transform.position = plan.Pickup.At + Vector3.up * 0.12f;
+			var door = plan.LookIn();
+			_exit.Stand = door[1];
+			_exit.transform.position = door[0] + Vector3.up * 1.2f;
+			_exit.Reach = 1.6f;
+			_spots.Add(_shelf);
+			_spots.Add(_exit);
+		}
+
+		// ---- Tables and the people at them ----
+
+		List<Vector3> TablePlaces()
+		{
+			var places = new List<Vector3>();
+			for (var i = 0; TablePlace(i) is Vector3 place; i++) places.Add(place);
+			return places;
+		}
+
+		/// <summary>The table with this number; null when there is none.</summary>
+		public Vector3? TablePlace(int index)
+		{
+			foreach (var spot in Game.Layout.Spots)
+				if (spot.Id == Spot.Table && spot.Index == index) return spot.transform.position;
+			return null;
+		}
+
+		int BusyTable()
+		{
+			var tables = TablePlaces();
+			var first = tables.Count == 0 ? 0 : UnityEngine.Random.Range(0, tables.Count);
+			for (var i = 0; i < tables.Count; i++)
+				if (Game.Crowd.GuestAt(tables[(first + i) % tables.Count]) != null) return (first + i) % tables.Count;
+			return -1;
+		}
+
+		/// <summary>Over the head of whoever talks to the player now; null when nobody does.</summary>
+		public Vector3? Speaker { get; private set; }
+
+		/// <summary>Finds who talks, and puts somebody at the table when the crowd has nobody for it.</summary>
+		void FindSpeaker()
+		{
+			Speaker = null;
+			var step = Job.Step;
+			var business = Game.Business;
+			var up = Vector3.up * 1.85f;
+			if (Job is CashierJob) Speaker = (Game.Crowd.HeldPlace ?? Game.Layout.Plan.Till) + up;
+			else if (Job is WaiterJob && step != null)
+			{
+				var index = -1;
+				foreach (var other in Job.Steps)
+					if (other.Spot == Spot.Table) index = other.Index;
+				if (!(TablePlace(index) is Vector3 table)) return;
+				// They answer to the back of the waiter too, but only at the table.
+				if (Game.Crowd.GuestAt(table) is Vector3 guest) Speaker = guest + Vector3.up * 1.45f;
+				else Speaker = StandIn(table, false) + up;
+			}
+			else if (Job is ClientJob client && step != null)
+			{
+				if (client.Way == VisitWay.Queue)
+				{
+					foreach (var spot in Game.Layout.Spots)
+						if (spot.Id == Spot.Till) Speaker = spot.Stand + up;
+					return;
+				}
+				var visit = business.Visit;
+				var wanted = visit != null && (visit.WaiterAt > 0 && business.State.Tick < visit.WaiterAt + 6 || visit.State == VisitState.Carried || (visit.WaiterAt > 0 && visit.State == VisitState.Seated));
+				Game.Staff.WaiterCall = null;
+				if (!wanted || !(TablePlace(client.Table) is Vector3 mine)) return;
+				var beside = Beside(mine);
+				Game.Staff.WaiterCall = beside;
+				if (Game.Staff.WaiterPlace is Vector3 waiter) Speaker = waiter + up;
+				else if (!business.WaiterComes) Speaker = StandIn(mine, true) + up;
+			}
+		}
+
+		Vector3 Beside(Vector3 table)
+		{
+			var stand = table;
+			foreach (var spot in Game.Layout.Spots)
+				if (spot.Id == Spot.Table && spot.transform.position == table) stand = spot.Stand;
+			return Game.Layout.Plan.Near(stand, stand.x >= Motor.transform.position.x ? 1f : -1f, false);
+		}
+
+		Vector3 StandIn(Vector3 table, bool staff)
+		{
+			var at = Beside(table);
+			ShowPerson(at, staff);
+			return at;
+		}
+
 		WorkSpot Make(Spot id)
 		{
 			var spot = new GameObject("Spot" + id).AddComponent<WorkSpot>();
@@ -200,6 +307,9 @@ namespace WebArtWork.CoffeeShop
 			Game.Business.EndShift();
 			Game.Business.EndVisit();
 			Game.Crowd.ReleasePlayer();
+			Game.Crowd.FreeKept();
+			Game.Staff.WaiterCall = null;
+			Speaker = null;
 			Game.Crowd.ReleaseHeld();
 
 			View.enabled = false;
@@ -230,7 +340,13 @@ namespace WebArtWork.CoffeeShop
 				Job.Press(Job.Step.Spot);
 				return;
 			}
-			if (Focus == null || Job.Step == null) return;
+			if (Job.Step == null) return;
+			if (Job.Step.Anywhere)
+			{
+				Job.Press(Job.Step.Spot);
+				return;
+			}
+			if (Focus == null) return;
 			var step = Job.Step;
 			if (step.Kind == StepKind.Photo && Job is MarketingJob marketing) marketing.Draft.View = PhotoBooth.ViewOf(Lens);
 			Job.Press(Focus.Id, step.Kind == StepKind.Photo ? PhotoAim(Focus) : 1);
@@ -253,6 +369,15 @@ namespace WebArtWork.CoffeeShop
 			var to = point - (Motor.transform.position + Vector3.up * Motor.Settings.StandingEyeHeight);
 			var turn = Quaternion.LookRotation(to).eulerAngles;
 			View.SetLook(turn.y, Mathf.DeltaAngle(0f, turn.x));
+		}
+
+		/// <summary>Turns to somebody who speaks, so that their face is over the middle of the screen: under it are the buttons.</summary>
+		public void Face(Vector3 overHead)
+		{
+			var eye = Motor.transform.position + Vector3.up * Motor.Settings.StandingEyeHeight;
+			var flat = new Vector2(overHead.x - eye.x, overHead.z - eye.z).magnitude;
+			var lift = Mathf.Atan2(overHead.y - eye.y, flat) - 20f * Mathf.Deg2Rad;
+			LookAt(new Vector3(overHead.x, eye.y + flat * Mathf.Tan(Mathf.Max(lift, -1.2f)), overHead.z));
 		}
 
 		/// <summary>The places of the step to do now (several only for a recipe).</summary>
@@ -390,7 +515,10 @@ namespace WebArtWork.CoffeeShop
 			WorkSpot place = null;
 			foreach (var guest in Guests)
 				if (Waits(Spot.Guest, guest.Index)) place = guest;
-			ShowVisitor(place);
+			_shownPerson = false;
+			if (place != null) ShowPerson(place.transform.position, false);
+			FindSpeaker();
+			if (!_shownPerson && _visitor != null) Switch(_visitor.gameObject, false);
 			if (Job is PurchasingJob stock) Game.Layout.ShowStock(stock.Beans, stock.Milk, stock.Cups);
 
 			// Nobody is walked through with open eyes.
@@ -410,20 +538,18 @@ namespace WebArtWork.CoffeeShop
 			return false;
 		}
 
-		void ShowVisitor(WorkSpot place)
+		bool _shownPerson;
+
+		/// <summary>Somebody who stands here only for this task, and looks at the player.</summary>
+		void ShowPerson(Vector3 at, bool staff)
 		{
-			if (place == null)
-			{
-				if (_visitor != null) Switch(_visitor.gameObject, false);
-				return;
-			}
+			_shownPerson = true;
 			if (_visitor == null) _visitor = Instantiate(Game.Crowd.PersonPrefab, transform);
-			var at = place.transform.position;
 			at.y = 0f;
 			if (!_visitor.gameObject.activeSelf || Flat(_visitor.transform.position - at) > 0.1f)
 			{
 				_visitor.gameObject.SetActive(true);
-				_visitor.Dress(Game.Crowd.Basis, _visitorLook += 5, false, Palette.Brand);
+				_visitor.Dress(Game.Crowd.Basis, _visitorLook += 5, staff, Palette.Brand);
 				_visitor.Place(at, 180f);
 			}
 			var to = Motor.transform.position - at;

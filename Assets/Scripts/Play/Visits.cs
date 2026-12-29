@@ -22,22 +22,23 @@ namespace WebArtWork.CoffeeShop
 		}
 	}
 
-	/// <summary>The player as a guest: chooses from the menu, waits like everybody, drinks and says what it was like.</summary>
+	/// <summary>The player as a guest: orders in the queue, from the phone or at a table, drinks and says what it was like.</summary>
 	public sealed class ClientJob : RoleJob
 	{
+		static readonly int[] Times = { 0, 10, 20, 30 };
+
 		readonly List<Drink> _menu = new List<Drink>();
-		JobStep _join;
-		string _drink;
-		bool _over;
+		readonly List<VisitWay> _ways = new List<VisitWay>();
+		readonly List<Snack> _snacks = new List<Snack>();
+		JobStep _wayStep, _join, _sit, _howStep, _drinkStep, _snackStep, _timeStep, _whereStep, _order;
+		Drink _drink;
+		Snack _snack;
+		int _answer, _minutes;
+		bool _over, _toGo;
 
 		public ClientJob(Business business, int seed) : base(business, seed)
 		{
-			StepDone += step =>
-			{
-				if (step != _join) return;
-				if (Business.StartVisit(_drink)) Joined?.Invoke();
-				else _over = true;
-			};
+			StepDone += OnDone;
 		}
 
 		/// <summary>The player stands in the queue now.</summary>
@@ -47,6 +48,12 @@ namespace WebArtWork.CoffeeShop
 		public Visit LastVisit { get; private set; }
 		/// <summary>A visit is over, a good or a bad one.</summary>
 		public event Action<Visit> Over;
+		/// <summary>Finds a free table and keeps it; without a scene it is always the first.</summary>
+		public Func<int> FreeTable;
+		/// <summary>The number of the player's table.</summary>
+		public int Table { get; private set; }
+		/// <summary>The way this visit goes; it can be chosen before the visit begins.</summary>
+		public VisitWay Way { get; private set; }
 
 		protected override bool WasShown => true;
 		protected override bool Lost => _over;
@@ -69,12 +76,17 @@ namespace WebArtWork.CoffeeShop
 		protected override void Plan()
 		{
 			_over = false;
+			_wayStep = _join = _sit = _howStep = _drinkStep = _snackStep = _timeStep = _whereStep = _order = null;
 			if (!Business.DoorsAreOpen)
 			{
 				Waiting = Say.It(Business.IsNight ? "Night. The first guests come at 08:00." : "The doors are closed now. Guests have to wait outside.");
 				return;
 			}
-			if (Business.QueueIsFull)
+			_ways.Clear();
+			if (!Business.QueueIsFull) _ways.Add(VisitWay.Queue);
+			if (Business.Offers(ServiceOption.PhoneOrders)) _ways.Add(VisitWay.Phone);
+			if (Business.HasFreeSeat && (Business.Offers(ServiceOption.TableOrders) || Business.Offers(ServiceOption.CallWaiter))) _ways.Add(VisitWay.Table);
+			if (_ways.Count == 0)
 			{
 				Waiting = Say.It("The queue is too long. Other guests turn around at the door now, and so do you.");
 				return;
@@ -82,15 +94,157 @@ namespace WebArtWork.CoffeeShop
 			Note = Say.It("You are a guest today");
 			_menu.Clear();
 			_menu.AddRange(Catalog.Drinks.Where(d => Business.OnMenu(d.Id).On));
-			Choose(Spot.Sign, Say.It("Choose from the menu"), Say.It("Menu"), Say.It("Scan the QR code and choose what you would like."), _menu.Select(d => Say.It("{0}, {1}", Say.It(d.Name), UiKit.Money(Business.OnMenu(d.Id).Price))).ToArray()).Tip = Say.It("This is the real menu with the prices of today.");
-			_join = Add(StepKind.Do, Spot.Queue, Say.It("Stand in the queue"));
-			_join.Tip = Say.It("At the end of the queue, like everybody else.");
-			Watch(Spot.Queue, Say.It("Wait for your turn"), () => Business.Visit?.State == VisitState.Served && (IsHanded == null || IsHanded())).Tip = Say.It("Look around: this is what your guests see while they wait.");
-			Add(StepKind.Do, Spot.Pickup, Say.It("Take your drink")).Tip = Say.It("It is ready at the counter.");
-			Add(StepKind.Wait, Business.Location.Room > 0 ? Spot.Table : Spot.Pickup, Say.It("Drink it"), Timings.Drink, Item.Coffee, ShopSound.Click).Tip = Say.It("Find a table. Is it clean? Is it cosy?");
+			_wayStep = Choose(Spot.Phone, Say.It("Choose how to order"), Say.It("Order"), Say.It("How would you like to order?"), _ways.Select(WayName).ToArray());
+			_wayStep.Tip = Say.It("The owner decides which ways there are: in the settings of the service.");
 		}
 
-		protected override void OnAnswer(int option, bool right) => _drink = _menu[option].Id;
+		static string WayName(VisitWay way) => Say.It(way == VisitWay.Queue ? "In the queue, at the till" : way == VisitWay.Phone ? "From my phone, without the queue" : "At a table, I sit down first");
+
+		void OnDone(JobStep step)
+		{
+			if (step == null) return;
+			if (step == _wayStep) Go(_ways[_answer]);
+			else if (step == _join)
+			{
+				if (Business.StartVisit()) Joined?.Invoke();
+				else _over = true;
+			}
+			else if (step == _sit) _over = !Business.SitDown();
+			else if (step == _howStep || (step == _drinkStep && _drinkStep.Kind == StepKind.Watch)) AtTheTable(step == _howStep && _answer == 0);
+			else if (step == _drinkStep) _drink = _menu[_answer];
+			else if (step == _snackStep) _snack = _snacks[_answer];
+			else if (step == _timeStep) _minutes = Times[_answer];
+			else if (step == _whereStep) _toGo = _answer == 1;
+			if (step == _order && !_over) Send();
+			foreach (var other in Steps)
+				if (other.Spot == Spot.Table) other.Index = Table;
+		}
+
+		void Go(VisitWay way)
+		{
+			Way = way;
+			_snack = Snack.None;
+			_minutes = 0;
+			Table = Business.Seats > 0 ? FreeTable?.Invoke() ?? 0 : 0;
+			// Without a choice there is only one of the two.
+			_toGo = Business.Seats == 0;
+			switch (way)
+			{
+				case VisitWay.Queue:
+					_join = Add(StepKind.Do, Spot.Queue, Say.It("Stand in the queue"));
+					_join.Tip = Say.It("At the end of the queue, like everybody else.");
+					Watch(Spot.Queue, Say.It("Wait for your turn"), () => Business.Visit?.Asked == true).Tip = Say.It("Look around: this is what your guests see while they wait.");
+					Order(Spot.Queue, true, false);
+					_order = Add(StepKind.Wait, Spot.Queue, Say.It("Pay by card"), Timings.Card, Item.Phone, ShopSound.Good);
+					_order.Tip = Say.It("Hold your phone to the card reader.");
+					break;
+				case VisitWay.Phone:
+					Order(Spot.Phone, false, true);
+					_order = Add(StepKind.Do, Spot.Phone, Say.It("Pay in the phone and send the order"), Item.Phone, ShopSound.Good);
+					_order.Tip = Say.It("The bar sees it at once. You do not need to stand in the queue.");
+					break;
+				default:
+					_sit = Add(StepKind.Do, Spot.Table, Say.It("Sit down at a table"));
+					_sit.Tip = Say.It("The card with the QR code stands on every table.");
+					var (code, call) = (Business.Offers(ServiceOption.TableOrders), Business.Offers(ServiceOption.CallWaiter));
+					if (code && call)
+					{
+						_howStep = Choose(Spot.Table, Say.It("Order at the table"), Say.It("Your table"), Say.It("How do you order here?"), Say.It("Scan the QR code"), Say.It("Call the waiter"));
+						_howStep.Opens = true;
+						_howStep.Tip = Say.It("Scan the QR code, or call the waiter with the phone.");
+					}
+					else
+					{
+						_howStep = Choose(Spot.Table, Say.It("Order at the table"), Say.It("Your table"), Say.It("How do you order here?"), Say.It(code ? "Scan the QR code" : "Call the waiter"));
+						_howStep.Opens = true;
+						_howStep.Tip = Say.It("The owner decides which ways there are: in the settings of the service.");
+					}
+					break;
+			}
+		}
+
+		void AtTheTable(bool code)
+		{
+			var speaks = _howStep == null;
+			if (!speaks && !(code && Business.Offers(ServiceOption.TableOrders)))
+			{
+				_howStep = null;
+				Business.CallWaiter();
+				_drinkStep = Watch(Spot.Table, Say.It("Wait for the waiter"), () => !Business.WaiterComes);
+				_drinkStep.Tip = Say.It("With a waiter in the shop it takes a minute. Without one somebody has to leave the till.");
+				return;
+			}
+			_howStep = null;
+			Order(speaks ? Spot.Table : Spot.Phone, speaks, false);
+			_order = Add(StepKind.Do, Spot.Phone, Say.It("Pay in the phone and send the order"), Item.Phone, ShopSound.Good);
+			_order.Tip = Say.It("The bar sees it at once. You do not need to stand in the queue.");
+		}
+
+		/// <summary>The questions of an order. Somebody asks them, or the page of the shop on the phone does.</summary>
+		void Order(Spot spot, bool spoken, bool time)
+		{
+			var hello = Say.It("Hello! What would you like?");
+			_drinkStep = Choose(spot, Say.It(spoken ? "Say what you would like" : "Choose from the menu"), Say.It("Menu"), spoken ? hello : Say.It("Choose what you would like."), _menu.Select(d => Say.It("{0}, {1}", Say.It(d.Name), UiKit.Money(Business.OnMenu(d.Id).Price))).ToArray());
+			Asked(_drinkStep, spoken ? hello : null, "This is the real menu with the prices of today.");
+			_snacks.Clear();
+			_snacks.Add(Snack.None);
+			if (Business.HasSnack(Snack.Dessert)) _snacks.Add(Snack.Dessert);
+			if (Business.HasSnack(Snack.Sandwich)) _snacks.Add(Snack.Sandwich);
+			_snackStep = null;
+			// The team asks only when the owner wants it; the phone shows it always.
+			if (_snacks.Count > 1 && (!spoken || Business.IsOn(ServiceOption.Suggest)))
+			{
+				var more = Say.It("Would you like something with it?");
+				_snackStep = Choose(spot, Say.It("Something with it?"), Say.It("Something with it?"), more, _snacks.Select(s => Say.It(s == Snack.None ? "No, thank you." : s == Snack.Dessert ? "A dessert" : "A sandwich")).ToArray());
+				Asked(_snackStep, spoken ? more : null, "Say no if you do not want it. Good service asks once.");
+			}
+			_timeStep = null;
+			if (time && Business.Offers(ServiceOption.OrderForTime))
+			{
+				_timeStep = Choose(spot, Say.It("Choose the time"), Say.It("When?"), Say.It("When would you like to take it?"), Times.Select(m => m == 0 ? Say.It("As soon as possible") : Say.It("In {0} minutes", m)).ToArray());
+				Asked(_timeStep, null, "It is made just before that time, so it is still hot.");
+			}
+			_whereStep = null;
+			if (Way == VisitWay.Table || !Business.SellsToGo || Business.Seats == 0) return;
+			var where = Say.It("Here or to go?");
+			var keeps = Way == VisitWay.Phone && Business.Offers(ServiceOption.Reservations) && Business.HasFreeSeat;
+			_whereStep = Choose(spot, Say.It("Here or to go?"), Say.It("Here or to go?"), where, Say.It(keeps ? "Here, keep a table for me" : "Here, at a table"), Say.It("To go, in one package"));
+			Asked(_whereStep, spoken ? where : null, "To go it is packed. Here it comes in a real cup.");
+		}
+
+		static void Asked(JobStep step, string says, string tip)
+		{
+			step.Opens = true;
+			step.Says = says;
+			step.Tip = Say.It(tip);
+		}
+
+		void Send()
+		{
+			if (!(Way == VisitWay.Queue ? Business.OrderAtCounter(_drink.Id, _snack, _toGo) : Business.OrderByPhone(_drink.Id, _snack, _toGo, _minutes)))
+			{
+				_over = true;
+				return;
+			}
+			Func<bool> ready = () => Business.Visit?.State == VisitState.Served && (Way != VisitWay.Queue || IsHanded == null || IsHanded());
+			if (Way == VisitWay.Table) Watch(Spot.Table, Say.It("Wait at your table"), ready).Tip = Say.It("Your order comes to the table. The phone can call the waiter.");
+			else
+			{
+				var from = Way == VisitWay.Queue ? Spot.Pickup : Spot.Shelf;
+				Watch(from, Way == VisitWay.Queue ? Say.It("Wait for your drink") : Say.It("Your order is ready at {0}", Clock(Business.Visit.ReadyAt)), ready).Tip = Say.It("The phone says when it is ready.");
+				Add(StepKind.Do, from, Say.It(Way == VisitWay.Queue ? "Take your drink" : "Take your order from the shelf")).Tip = Say.It(Way == VisitWay.Queue ? "It is ready at the counter." : "The shelf for orders is at the bar. Nobody has to wait there.");
+			}
+			if (_toGo) Add(StepKind.Do, Spot.Exit, Say.It("Leave with your order"), Item.Coffee).Tip = Say.It("It is packed. Have a nice day!");
+			else Add(StepKind.Wait, Spot.Table, Say.It("Drink it"), Timings.Drink, Item.Coffee, ShopSound.Click).Tip = Say.It("Find a table. Is it clean? Is it cosy?");
+		}
+
+		/// <summary>The time on the wall at a minute of the business.</summary>
+		static string Clock(long tick)
+		{
+			return UiKit.Clock(Business.OpeningHour + tick % Business.DayTicks / (double)Business.HourTicks);
+		}
+
+		protected override void OnAnswer(int option, bool right) => _answer = option;
 
 		protected override bool Finish(double quality, Skill skill, bool shown)
 		{

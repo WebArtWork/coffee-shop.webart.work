@@ -1,0 +1,178 @@
+using System.Collections.Generic;
+using ITKamianets.Engine.Devices;
+using ITKamianets.Engine.Work;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace WebArtWork.CoffeeShop
+{
+	/// <summary>
+	/// The till page of Waiter Cloud: a button for everything on the menu, and the receipt that grows with it. The same page is on
+	/// the tablet at the till, where it only shows, and large on the screen, where the player presses it. A waiter has it on the phone.
+	/// </summary>
+	public sealed class TillPad
+	{
+		readonly UiKit _kit;
+		readonly CoffeeShopGame _game;
+
+		Business Business => _game.Business;
+		RoleJob Job => _game.Play.Job;
+
+		public TillPad(UiKit kit, CoffeeShopGame game)
+		{
+			_kit = kit;
+			_game = game;
+		}
+
+		/// <summary>What the page depends on: draw it again when this changes.</summary>
+		public int Version => Job == null ? 0 : Job.At * 100 + Job.Entered.Count + (Business.MyOrder != null ? 50 : 0);
+
+		public static string NameOf(string id)
+		{
+			switch (id)
+			{
+				case TillKeys.PlantMilk: return Say.It("Plant milk");
+				case TillKeys.Dessert: return Say.It("Dessert");
+				case TillKeys.Sandwich: return Say.It("Sandwich");
+				case TillKeys.Here: return Say.It("Here");
+				case TillKeys.ToGo: return Say.It("To go");
+				default: return GoodsTexts.Item(id);
+			}
+		}
+
+		double PriceOf(string id)
+		{
+			switch (id)
+			{
+				case TillKeys.PlantMilk:
+				case TillKeys.Here:
+				case TillKeys.ToGo: return 0;
+				case TillKeys.Dessert: return Business.SnackPriceNow(Snack.Dessert);
+				case TillKeys.Sandwich: return Business.SnackPriceNow(Snack.Sandwich);
+				default: return Business.DrinkPriceNow(id);
+			}
+		}
+
+		void Press(string id)
+		{
+			// One of the two, never both.
+			var other = id == TillKeys.Here ? TillKeys.ToGo : id == TillKeys.ToGo ? TillKeys.Here : null;
+			if (other != null)
+				foreach (var had in new List<string>(Job.Entered))
+					if (had == other || had == id) Job.TakeBack(had);
+			Job.Enter(id);
+		}
+
+		/// <summary>Fills a page of any size. <paramref name="waiter"/> is the narrow one of a phone.</summary>
+		public void Draw(RectTransform page, float width, float height, bool waiter, bool pressed)
+		{
+			var bar = waiter ? 58f : height * 0.105f;
+			var letters = Mathf.RoundToInt(bar * 0.46f);
+			var header = _kit.Card("Header", page, 0, 0, width, bar, Palette.Ink, 0.4f);
+			_kit.Picture(header, "Logo", "waiter-cloud", 12, 7, bar - 14);
+			_kit.Text(header, waiter ? "Order at the table" : "Till", bar + 8, 0, width * 0.6f, bar, letters, Palette.Cream, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(header, UiKit.Clock(Business.ClockHours), width * 0.6f, 0, width * 0.4f - 18, bar, letters, Palette.Amber, TextAnchor.MiddleRight, true, false);
+
+			var entering = Job?.Step?.Kind == StepKind.Enter;
+			var strip = pressed ? 0f : height * 0.11f;
+			var side = waiter ? 0f : width * 0.33f;
+			var list = waiter ? 224f : 0f;
+			var gap = width * 0.008f + 2f;
+			var left = gap * 1.5f;
+			var top = bar + gap;
+			var room = new Vector2(width - side - left * 2f, height - bar - strip - list - gap * 2f);
+
+			// ---- The menu ----
+			var drinks = new List<string>();
+			foreach (var drink in Catalog.Drinks)
+				if (Business.OnMenu(drink.Id).On) drinks.Add(drink.Id);
+			var extras = new List<string> { TillKeys.PlantMilk };
+			if (Business.OnMenu(CoffeeShop.Business.DessertLine).On) extras.Add(TillKeys.Dessert);
+			if (Business.OnMenu(CoffeeShop.Business.SandwichLine).On) extras.Add(TillKeys.Sandwich);
+			if (!waiter && Business.SellsToGo && Business.Seats > 0)
+			{
+				extras.Add(TillKeys.Here);
+				extras.Add(TillKeys.ToGo);
+			}
+			var columns = waiter ? 2 : drinks.Count > 9 ? 4 : 3;
+			var rows = Mathf.CeilToInt(drinks.Count / (float)columns);
+			var high = (room.y - gap) / (rows + 0.9f) - gap;
+			var wide = (room.x + gap) / columns - gap;
+			for (var i = 0; i < drinks.Count; i++) Key(page, drinks[i], left + i % columns * (wide + gap), top + i / columns * (high + gap), wide, high, false, entering, pressed);
+			wide = (room.x + gap) / extras.Count - gap;
+			for (var i = 0; i < extras.Count; i++) Key(page, extras[i], left + i * (wide + gap), top + rows * (high + gap), wide, high * 0.9f, true, entering, pressed);
+
+			// ---- The receipt ----
+			var paper = waiter ? _kit.Card("Receipt", page, left, height - strip - list, width - left * 2f, list - gap, Color.white, 0.4f) : _kit.Card("Receipt", page, width - side, top, side - left, height - top - strip - gap, Color.white, 0.4f);
+			var size = paper.sizeDelta;
+			var lines = Lines(entering, out var total);
+			var line = waiter ? 30f : Mathf.Min(size.y * 0.105f, 52f);
+			var small = Mathf.RoundToInt(line * 0.56f);
+			_kit.Text(paper, "Order", 14, 6, size.x - 28, line, small + 2, Palette.Muted, TextAnchor.MiddleLeft, true, false);
+			for (var i = 0; i < lines.Count && i < 5; i++)
+			{
+				var id = lines[i];
+				var y = 6 + line * (i + 1);
+				if (pressed) _kit.Button(paper, "X", 8, y + 3, line - 6, line - 6, UiKit.Look.Quiet, () => Job.TakeBack(id), small).name = "Remove " + id;
+				_kit.Text(paper, NameOf(id), pressed ? line + 10 : 14, y, size.x * 0.6f, line, small, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+				if (PriceOf(id) > 0) _kit.Text(paper, UiKit.Money(PriceOf(id)), size.x * 0.6f, y, size.x * 0.4f - 14, line, small, Palette.Ink, TextAnchor.MiddleRight, false, false);
+			}
+			var foot = pressed ? waiter ? 60f : 82f : 0f;
+			if (waiter)
+			{
+				_kit.Text(paper, UiKit.Money(total), size.x - 160, size.y - foot - 2, 146, foot - 4, 32, Palette.Brand, TextAnchor.MiddleRight, true, false);
+				if (pressed) _kit.Button(paper, "To the bar", 8, size.y - foot - 2, size.x - 180, foot - 6, UiKit.Look.Primary, () => Job.ConfirmEntered(), 26).name = "Confirm order";
+			}
+			else
+			{
+				_kit.Text(paper, "Total", 14, size.y - foot - line * 1.5f, size.x * 0.5f, line * 1.3f, small + 4, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+				_kit.Text(paper, UiKit.Money(total), size.x * 0.4f, size.y - foot - line * 1.5f, size.x * 0.6f - 14, line * 1.3f, small + 10, Palette.Brand, TextAnchor.MiddleRight, true, false);
+				if (pressed) _kit.Button(paper, "Take the order", 10, size.y - foot, size.x - 20, foot - 10, UiKit.Look.Primary, () => Job.ConfirmEntered(), 28).name = "Confirm order";
+			}
+			if (strip <= 0f) return;
+			// What to do now, for whoever still learns.
+			var now = _kit.Card("Now", page, 0, height - strip, width, strip, Palette.Oat, 0.3f);
+			var text = Job == null ? "" : Job.Step == null ? Job.Waiting : Job.Help == Help.Alone && !_game.Play.Guided ? "" : Job.Step.Text;
+			_kit.Text(now, text, 18, 0, width - 36, strip, Mathf.RoundToInt(strip * 0.5f), Palette.Ink, TextAnchor.MiddleLeft, true, false);
+		}
+
+		void Key(RectTransform page, string id, float x, float y, float width, float height, bool extra, bool entering, bool pressed)
+		{
+			var on = entering && Contains(id);
+			var price = PriceOf(id);
+			var name = price > 0 ? NameOf(id) + "\n" + UiKit.Money(price) : NameOf(id);
+			var look = on ? UiKit.Look.Primary : extra ? UiKit.Look.Accent : UiKit.Look.Quiet;
+			var button = _kit.Button(page, name, x, y, width, height, look, () => Press(id), Mathf.RoundToInt(Mathf.Min(height * 0.31f, 27f)));
+			button.name = "Key " + id;
+			if (!pressed) button.GetComponent<Image>().raycastTarget = false;
+		}
+
+		bool Contains(string id)
+		{
+			foreach (var had in Job.Entered)
+				if (had == id) return true;
+			return false;
+		}
+
+		/// <summary>What is entered now; afterwards what the guest really gets, with whatever they took on advice.</summary>
+		List<string> Lines(bool entering, out double total)
+		{
+			var lines = new List<string>();
+			total = 0;
+			var order = Job is CashierJob ? Business.MyOrder : Business.TableOrder;
+			if (Job == null || Job.Steps.Count == 0) return lines;
+			if (entering || order == null) lines.AddRange(Job.Entered);
+			else if (Job.At > 0 && Job.Steps[0].Kind == StepKind.Enter || Job is WaiterJob && Job.At > 1)
+			{
+				lines.Add(order.Drink.Id);
+				if (order.PlantMilk) lines.Add(TillKeys.PlantMilk);
+				if (order.Dessert) lines.Add(TillKeys.Dessert);
+				if (order.Sandwich) lines.Add(TillKeys.Sandwich);
+				total = order.Amount;
+				return lines;
+			}
+			foreach (var id in lines) total += PriceOf(id);
+			return lines;
+		}
+	}
+}

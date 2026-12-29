@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections;
 using System.IO;
@@ -1001,14 +1002,16 @@ namespace WebArtWork.CoffeeShop.Tests
 
 		/// <summary>The player comes in, orders, waits for the team, drinks and reads the own review.</summary>
 		[UnityTest]
-		public IEnumerator Client_VisitsTheOwnShop([Values(Language.English, Language.Ukrainian)] Language language)
+		public IEnumerator Client_VisitsTheOwnShop([Values(Language.English, Language.Ukrainian)] Language language, [Values] VisitWay way)
 		{
+			AutoWorker.Taste = (int)way;
 			Say.Fixed = language;
 			yield return Load();
 			yield return StartBusiness();
 			_game.Business.State.Cash = 1_000_000;
 			_game.Hire(_game.Business.Candidates(RoleIds.Barista)[0]);
 			_game.Hire(_game.Business.Candidates(RoleIds.Cashier)[0]);
+			_game.ChoosePlan(PlanIds.Pro);
 			for (var i = 0; i < 60; i++) _game.Business.Advance(1);
 			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
 			_game.StartShift(RoleIds.Client);
@@ -1027,7 +1030,9 @@ namespace WebArtWork.CoffeeShop.Tests
 				yield return null;
 				if (language == Language.Ukrainian) AssertUkrainian("Client, " + play.Job.Step?.Text);
 			}
-			Assert.AreEqual(1, play.Job.Done, "Stuck at " + play.Job.Step?.Text + " " + play.Job.Waiting);
+			AutoWorker.Taste = 0;
+			Assert.AreEqual(1, play.Job.Done, "Stuck at " + play.Job.Step?.Text + " " + play.Job.Waiting + ", queue " + _game.Business.State.Queue + ", last visit " + ((ClientJob)play.Job).LastVisit?.State + " " + _game.Business.ClockHours + ", focus " + play.Focus + ", next " + play.NextSpot());
+			Assert.AreEqual(way, ((ClientJob)play.Job).LastVisit.Way);
 			end = Time.realtimeSinceStartup + 10f;
 			while (screens.Current != GameScreens.Place.Visit && Time.realtimeSinceStartup < end) yield return null;
 			Assert.AreEqual(GameScreens.Place.Visit, screens.Current, "The review opens by itself");
@@ -1039,6 +1044,67 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return null;
 			if (language == Language.Ukrainian) AssertUkrainian("End of the visit");
 			yield return Press(FindEnd());
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>The words of the guest are over their head, and the order is pressed on the real buttons of the till.</summary>
+		[UnityTest]
+		public IEnumerator Till_IsPressedByHand()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.MarkShown(RoleIds.Cashier);
+			_game.StartShift(RoleIds.Cashier);
+			var play = _game.Play;
+			var end = Time.realtimeSinceStartup + 60f;
+			while (!play.Job.Asking && Time.realtimeSinceStartup < end)
+			{
+				if (play.Job.Step == null) _now += 1000;
+				AutoWorker.Work(play);
+				yield return null;
+			}
+			yield return null;
+			yield return null;
+			var step = play.Job.Step;
+			Assert.AreEqual(StepKind.Enter, step.Kind);
+			var bubble = GameObject.Find("Bubble");
+			Assert.IsNotNull(bubble, "The guest speaks");
+			Assert.IsTrue(bubble.GetComponentsInChildren<Text>().Any(t => t.text == step.Says));
+			foreach (var id in step.Wanted) yield return Press("Key " + id);
+			yield return Press("Remove " + step.Wanted[0]);
+			Assert.AreEqual(step.Wanted.Length - 1, play.Job.Entered.Count);
+			yield return Press("Key " + step.Wanted[0]);
+			yield return Press("Confirm order");
+			Assert.AreNotSame(step, play.Job.Step);
+			while (play.Job.Done == 0 && Time.realtimeSinceStartup < end)
+			{
+				AutoWorker.Work(play);
+				yield return null;
+			}
+			Assert.Greater(play.Job.AverageQuality, 0.9);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>The owner switches a way to order off, and the guest does not get it any more.</summary>
+		[UnityTest]
+		public IEnumerator Service_IsSetByTheOwner([Values(Language.English, Language.Ukrainian)] Language language)
+		{
+			Say.Fixed = language;
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.State.Cash = 1_000_000;
+			_game.ChoosePlan(PlanIds.Pro);
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			screens.OpenDevice(RoleIds.Owner);
+			yield return null;
+			yield return Press("App Service");
+			if (language == Language.Ukrainian) AssertUkrainian("Service");
+			Assert.IsTrue(_game.Business.Offers(ServiceOption.PhoneOrders));
+			yield return Press("Service " + ServiceOption.PhoneOrders);
+			Assert.IsFalse(_game.Business.Offers(ServiceOption.PhoneOrders));
+			if (language == Language.Ukrainian) AssertUkrainian("Service without the phone");
+			yield return Press("Service " + ServiceOption.PhoneOrders);
+			Assert.IsTrue(_game.Business.Offers(ServiceOption.PhoneOrders));
 			LogAssert.NoUnexpectedReceived();
 		}
 

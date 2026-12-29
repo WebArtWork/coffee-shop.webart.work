@@ -52,7 +52,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < Catalog.Roles.Count; i++)
 			{
 				var role = Catalog.Roles[i];
-				var button = _kit.Button(panel, Say.It(role.Name) + "\n" + Say.It("{0} of {1}", Business.Count(role.Id), Business.TeamLimit(role)), Left, 164 + i * 76, 178, 70, role.Id == _role ? UiKit.Look.Primary : UiKit.Look.Quiet, () =>
+				var button = _kit.Button(panel, Say.It(role.Name) + "\n" + Say.It("{0} of {1}", Business.Count(role.Id), Business.TeamLimit(role)), Left, 164 + i * 69, 178, 64, role.Id == _role ? UiKit.Look.Primary : UiKit.Look.Quiet, () =>
 				{
 					_role = role.Id;
 					rebuild();

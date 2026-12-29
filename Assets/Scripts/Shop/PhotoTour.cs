@@ -10,7 +10,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-outside] [-guests] [-goals] [-devices] [-from number]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-outside] [-guests] [-goals] [-devices] [-service] [-from number]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -154,6 +154,95 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>Waiter Cloud on every device: screens in the shop, the watch, the tablets, and a visit as a guest.</summary>
+		/// <summary>The ways to order: the settings of the owner, the till, a guest in each way and a waiter.</summary>
+		IEnumerator Service()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 400000;
+			_game.ChoosePlan(PlanIds.Pro);
+			_game.UseInterior(InteriorIds.Cozy);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			for (var i = 0; i < 200; i++) business.Advance(1);
+			_screens.OpenDevice(RoleIds.Owner, GameScreens.Place.Service);
+			yield return Shot("s0-owner-service");
+			_screens.Open(GameScreens.Place.Work);
+			yield return Shot("s0-work");
+			_screens.Open(GameScreens.Place.Team);
+			yield return Shot("s0-team");
+			_screens.Open(GameScreens.Place.None);
+			var play = _game.Play;
+			foreach (var role in new[] { RoleIds.Cashier, RoleIds.Waiter })
+			{
+				business.MarkShown(role);
+				_game.StartShift(role);
+				yield return Walk("s1-" + role, 2);
+				CloseMessage();
+			}
+			foreach (VisitWay way in Enum.GetValues(typeof(VisitWay)))
+				for (var toGo = 0; toGo < (way == VisitWay.Phone ? 2 : 1); toGo++)
+				{
+					AutoWorker.Taste = way == VisitWay.Phone && toGo == 0 ? 1 : (int)way;
+					_game.StartShift(RoleIds.Client);
+					yield return Walk("s2-" + way + toGo, 1);
+					AutoWorker.Taste = 0;
+					_screens.Open(GameScreens.Place.None);
+					CloseMessage();
+				}
+
+			// A picture when a step begins, one when a question is open and one of the phone while waiting.
+			IEnumerator Walk(string name, int tasks)
+			{
+				var number = 0;
+				object last = null;
+				var asked = false;
+				var end = Time.realtimeSinceStartup + 120f;
+				while (play.Playing && play.Job.Done < tasks && Time.realtimeSinceStartup < end)
+				{
+					var step = play.Job.Step;
+					if (step == null)
+					{
+						yield return null;
+						continue;
+					}
+					if (step != last)
+					{
+						last = step;
+						asked = false;
+						if (play.NextSpot() != null) play.GoTo(play.NextSpot());
+						yield return Shot(name + "-" + number++.ToString("00"), 0.7f);
+						if (step.Kind == StepKind.Watch)
+						{
+							_screens.OpenDevice(play.RoleId);
+							yield return Shot(name + "-" + number++.ToString("00") + "-phone", 0.4f);
+							_screens.Open(GameScreens.Place.None);
+						}
+					}
+					if (play.Job.Asking && !asked)
+					{
+						asked = true;
+						yield return Shot(name + "-" + number++.ToString("00") + "-ask", 0.5f);
+						if (step.Kind == StepKind.Enter)
+						{
+							while (play.Job.Entered.Count < step.Wanted.Length)
+							{
+								AutoWorker.Work(play);
+								yield return null;
+							}
+							yield return Shot(name + "-" + number++.ToString("00") + "-entered", 0.4f);
+						}
+					}
+					AutoWorker.Work(play);
+					yield return null;
+				}
+				yield return Shot(name + "-end", 1.6f);
+				if (play.Playing) _game.EndShift();
+				yield return null;
+			}
+		}
+
 		IEnumerator Devices()
 		{
 			CloseMessage();
@@ -760,6 +849,11 @@ namespace WebArtWork.CoffeeShop
 			yield return null;
 			_game = FindAnyObjectByType<CoffeeShopGame>();
 			_screens = FindAnyObjectByType<GameScreens>();
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-service") >= 0)
+			{
+				yield return Service();
+				yield break;
+			}
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-devices") >= 0)
 			{
 				yield return Devices();

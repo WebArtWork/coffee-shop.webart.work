@@ -206,6 +206,8 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>A drink with a dessert or a sandwich is cheaper; everything is cheaper in the quiet hours.</summary>
 		public bool Combo;
 		public bool HappyHour;
+		/// <summary>What the owner switched off, as bits of <see cref="ServiceOption"/>: 0 is everything on, also for old saves.</summary>
+		public int ServiceOff;
 
 		/// <summary>Where the shop is; a save from before there were places is in the housing estate. The doors open on the day after a move.</summary>
 		public string LocationId = LocationIds.Estate;

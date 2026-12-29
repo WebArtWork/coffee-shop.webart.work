@@ -17,7 +17,7 @@ namespace WebArtWork.CoffeeShop
 		public OverheadCamera Overhead;
 		public Camera Lens;
 
-		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu, Page, Alerts, Visit }
+		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu, Page, Alerts, Visit, Service }
 
 		/// <summary>What the bar at the bottom opens. The shop, the reports and the alerts are on the tablets of the manager and the owner.</summary>
 		static readonly Place[] Places = { Place.Work, Place.Team, Place.Software, Place.Interior, Place.Page, Place.Menu };
@@ -33,7 +33,7 @@ namespace WebArtWork.CoffeeShop
 			switch (roleId)
 			{
 				case RoleIds.Manager: return new[] { Place.Shop, Place.Alerts, Place.Page };
-				case RoleIds.Owner: return new[] { Place.Reports, Place.Alerts, Place.Page };
+				case RoleIds.Owner: return new[] { Place.Reports, Place.Alerts, Place.Service, Place.Page };
 				case RoleIds.Client: return new[] { Place.Visit, Place.Page };
 				default: return new[] { Place.Page };
 			}
@@ -54,6 +54,7 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		UiKit _kit;
+		ServiceSigns _signs;
 		readonly Dictionary<Place, Button> _nav = new Dictionary<Place, Button>();
 		RectTransform _safe;
 		RectTransform _panel;
@@ -100,6 +101,7 @@ namespace WebArtWork.CoffeeShop
 			_panels = new Panels(_kit, Game, _page) { DeviceAsked = role => OpenDevice(role) };
 			BuildTop();
 			BuildPlaces(pad);
+			_signs = new ServiceSigns(_kit, Game);
 			_play = new PlayScreen(_kit, Game, Lens, canvas.transform, _safe);
 			_play.DeviceAsked += () => OpenDevice(Game.Play.RoleId);
 			Game.Play.Started += () =>
@@ -247,7 +249,7 @@ namespace WebArtWork.CoffeeShop
 			Current = place;
 			Game.Play.OnDevice = false;
 			// These have no other place than a device.
-			Holder = place == Place.Shop ? RoleIds.Manager : place == Place.Reports || place == Place.Alerts ? RoleIds.Owner : place == Place.Visit ? RoleIds.Client : null;
+			Holder = place == Place.Shop ? RoleIds.Manager : place == Place.Reports || place == Place.Alerts || place == Place.Service ? RoleIds.Owner : place == Place.Visit ? RoleIds.Client : null;
 			Rebuild();
 		}
 
@@ -511,6 +513,7 @@ namespace WebArtWork.CoffeeShop
 			}
 			Overhead.enabled = _message == null && !Playing;
 			_play.Update();
+			_signs.Update();
 			if (Playing && Holder == null && _message == null && input.Player.ToggleView.WasPressedThisFrame()) OpenDevice(Game.Play.RoleId);
 			// The review comes when the cup is empty.
 			if (_showVisitAt > 0f && Time.unscaledTime >= _showVisitAt && Game.Play.CanTakeDevice)

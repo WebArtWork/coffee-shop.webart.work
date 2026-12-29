@@ -111,7 +111,8 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Group2_HasTenPeople()
 		{
 			var business = NewShop(500000);
-			foreach (var role in Catalog.Roles) Crew.Hire(business, role.Id);
+			foreach (var role in Catalog.Roles)
+				if (role.Id != RoleIds.Waiter) Crew.Hire(business, role.Id);
 			Assert.AreEqual(Taxes2026.Group2People, business.Employed);
 			Assert.AreEqual("Tax group 2 allows 10 people", business.WhyNotHire(RoleIds.Barista));
 			// A company from outside is not an employee.

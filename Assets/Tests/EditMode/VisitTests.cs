@@ -66,26 +66,29 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[Test]
-		public void Client_GoesThroughTheWholeVisit()
+		public void Client_GoesThroughEveryWay([Values] VisitWay way, [Values(0, 1)] int taste)
 		{
-			var business = NewShop(RoleIds.Barista, RoleIds.Cashier);
+			var business = NewShop(RoleIds.Barista, RoleIds.Barista, RoleIds.Cashier);
 			var job = (ClientJob)Jobs.Create(RoleIds.Client, business, 5);
-			job.Update(0.1);
-			Assert.IsTrue(job.Steps.All(step => !string.IsNullOrEmpty(step.Tip)));
-			job.Press(Spot.Sign);
-			job.Answer(0);
-			job.Press(Spot.Queue);
-			for (var i = 0; i < 100 && job.At == 2; i++)
+			var steps = new System.Collections.Generic.List<string>();
+			job.StepDone += step => steps.Add(step.Spot + "/" + step.Kind);
+			for (var i = 0; i < 4000 && job.Done == 0; i++)
 			{
-				business.Advance(1);
-				job.Update(1);
+				job.Update(0.5);
+				if (i % 4 == 0) business.Advance(1);
+				if (job.Step == null) continue;
+				Assert.IsNotEmpty(job.Step.Tip, job.Step.Text);
+				if (job.Asking) job.Answer(steps.Count == 0 ? (int)way : System.Math.Min(taste, job.Step.Question.Options.Length - 1));
+				else if (!job.Running) job.Press(job.Step.Spot);
 			}
-			job.Press(Spot.Pickup);
-			job.Press(Spot.Table);
-			for (var i = 0; i < 40 && job.Done == 0; i++) job.Update(1);
-			Assert.AreEqual(1, job.Done);
-			Assert.IsNotNull(job.LastVisit);
+			Assert.AreEqual(1, job.Done, string.Join(" ", steps));
+			Assert.AreEqual(way, job.LastVisit.Way);
+			Assert.AreEqual(VisitState.Served, job.LastVisit.State);
+			Assert.AreEqual(taste == 1 && way != VisitWay.Table, job.LastVisit.TakeAway);
+			Assert.AreEqual(taste == 1 ? Snack.Dessert : Snack.None, job.LastVisit.Snack);
 			Assert.IsNull(business.Visit);
+			// The menu comes only at the till, or on the phone.
+			Assert.AreEqual(way == VisitWay.Queue ? "Queue/Do" : way == VisitWay.Phone ? "Phone/Choose" : "Table/Do", steps[1]);
 		}
 	}
 }

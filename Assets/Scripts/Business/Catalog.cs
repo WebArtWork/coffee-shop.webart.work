@@ -18,6 +18,8 @@ namespace WebArtWork.CoffeeShop
 		public const string Accountant = "accountant";
 		public const string Marketing = "marketing-specialist";
 		public const string Cleaner = "cleaner";
+		/// <summary>The only role that does not come from EduDB.</summary>
+		public const string Waiter = "waiter";
 	}
 
 	/// <summary>Stable ids of the parts of the software. They go into the save and into activities: never rename them.</summary>
@@ -206,6 +208,8 @@ namespace WebArtWork.CoffeeShop
 			new Role { Id = RoleIds.Accountant, Name = "Accountant", Limit = 1, DayWage = 700, Outside = 50, Duty = "Keeps the records, pays taxes and salaries, and files reports on time.", Effect = "Almost no fines, and reports are never late.", Subjects = "Maths, Business, Informatics" },
 			new Role { Id = RoleIds.Marketing, Name = "Marketing specialist", Limit = 1, DayWage = 1100, Outside = 600, Duty = "Runs social networks and advertising, and finds out what brings customers.", Effect = "About 35% more people walk in.", Subjects = "Business, Ukrainian language, Informatics" },
 			new Role { Id = RoleIds.Cleaner, Name = "Cleaner", Limit = 1, DayWage = 600, Outside = 350, Duty = "Keeps the rooms clean and uses cleaning products safely.", Effect = "Keeps the shop clean when it gets busy.", Subjects = "Chemistry, Biology" },
+			// EduDB does not list this one: the owner of the game asked for it on 2026-12-29.
+			new Role { Id = RoleIds.Waiter, Name = "Waiter", Limit = 1, DayWage = 700, Duty = "Takes orders at the tables, brings them and clears the tables.", Effect = "Guests at the tables order dessert more often, and tables get clean sooner.", Subjects = "Ukrainian language, English language, Maths" },
 		};
 
 		/// <summary>The one program of the game: Waiter Cloud by Web Art Work. Name, words and prices are those of https://waiter.cloud (read on 2026-12-29).</summary>
@@ -332,7 +336,7 @@ namespace WebArtWork.CoffeeShop
 
 		public static Role Role(string id) => Find(RolesById, id);
 
-		/// <summary>What the player can be besides the eight jobs: the owner, who has the reports, and a guest.</summary>
+		/// <summary>What the player can be besides the jobs: the owner, who has the reports, and a guest.</summary>
 		public static readonly IReadOnlyList<Role> Visitors = new[] { new Role { Id = RoleIds.Owner, Name = "Owner" }, new Role { Id = RoleIds.Client, Name = "Client" } };
 		public static bool IsVisitor(string id) => id == RoleIds.Owner || id == RoleIds.Client;
 		/// <summary>Whoever the player is now, a job or not.</summary>

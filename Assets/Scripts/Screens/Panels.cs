@@ -33,6 +33,7 @@ namespace WebArtWork.CoffeeShop
 		readonly PlacePanel _place;
 		readonly EquipmentPanel _equipment;
 		readonly RoomPanel _rooms;
+		readonly ServicePanel _service;
 		/// <summary>The open tab of the interior: interior, VRoom, place, equipment.</summary>
 		int _interior;
 		/// <summary>The second tab of the software: what comes later.</summary>
@@ -55,6 +56,7 @@ namespace WebArtWork.CoffeeShop
 			_place = new PlacePanel(kit, game);
 			_equipment = new EquipmentPanel(kit, game);
 			_rooms = new RoomPanel(kit, game);
+			_service = new ServicePanel(kit, game);
 		}
 
 		public Action Fill(GameScreens.Place place, RectTransform panel, Action rebuild)
@@ -70,7 +72,8 @@ namespace WebArtWork.CoffeeShop
 				case GameScreens.Place.Interior: return Interior(panel, rebuild);
 				case GameScreens.Place.Reports: return Reports(panel, rebuild);
 				case GameScreens.Place.Alerts: return Alerts(panel, rebuild);
-				case GameScreens.Place.Visit: return Visited(panel);
+				case GameScreens.Place.Visit: return Business.Visit != null ? Order(panel) : Visited(panel);
+				case GameScreens.Place.Service: return _service.Fill(panel, rebuild);
 				default: return Menu(panel, rebuild);
 			}
 		}
@@ -92,7 +95,7 @@ namespace WebArtWork.CoffeeShop
 			var live = new List<Action>();
 			var y = 108f;
 			foreach (var role in Catalog.Visitors) Person(panel, role, ref y, live);
-			y += 6f;
+			y += 5f;
 			foreach (var role in Catalog.Roles) Person(panel, role, ref y, live);
 			return () =>
 			{
@@ -103,22 +106,22 @@ namespace WebArtWork.CoffeeShop
 		void Person(RectTransform panel, Role role, ref float y, List<Action> live)
 		{
 			var visitor = Catalog.IsVisitor(role.Id);
-			var card = _kit.Card("Work", panel, Left, y, Inner, 62, Palette.Oat);
-			y += 67f;
+			var card = _kit.Card("Work", panel, Left, y, Inner, 57, Palette.Oat);
+			y += 61f;
 			var tablet = RoleDevices.HasAlerts(role.Id);
 			var room = Inner - 20f - (tablet ? 290f : 148f);
-			_kit.Text(card, role.Name, 20, 3, visitor ? room : 300, 30, 24, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(card, role.Name, 20, 2, visitor ? room : 300, 28, 24, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			if (!visitor)
 			{
 				var learned = Business.LearnedPart(role.Id);
-				_kit.Text(card, learned >= 1 ? Say.It("You work alone") : learned > 0 || Business.WasShown(role.Id) ? Say.It("Learned {0}%", Math.Floor(learned * 100)) : Say.It("New for you"), room - 190, 3, 200, 30, 20, learned >= 1 ? Palette.Good : Palette.Muted, TextAnchor.MiddleRight, true, false);
+				_kit.Text(card, learned >= 1 ? Say.It("You work alone") : learned > 0 || Business.WasShown(role.Id) ? Say.It("Learned {0}%", Math.Floor(learned * 100)) : Say.It("New for you"), room - 190, 2, 200, 28, 20, learned >= 1 ? Palette.Good : Palette.Muted, TextAnchor.MiddleRight, true, false);
 			}
-			_kit.Text(card, Jobs.About(role.Id), 20, 32, room, 27, 19, Palette.Muted, TextAnchor.MiddleLeft, false, false);
-			var button = _kit.Button(card, "Play", Inner - 132, 8, 122, 46, UiKit.Look.Primary, () => _game.StartShift(role.Id), 24);
+			_kit.Text(card, Jobs.About(role.Id), 20, 29, room, 25, 19, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			var button = _kit.Button(card, "Play", Inner - 132, 6, 122, 45, UiKit.Look.Primary, () => _game.StartShift(role.Id), 24);
 			button.name = "Play " + role.Id;
 			live.Add(() => UiKit.SetState(button, Business.WhyNotWork(role.Id) == null, UiKit.Look.Primary, Business.WhyNotWork(role.Id) == null ? visitor ? "Go in" : "Play" : "Closed"));
 			if (!tablet) return;
-			var open = _kit.Button(card, "Tablet", Inner - 276, 8, 136, 46, UiKit.Look.Accent, () => DeviceAsked?.Invoke(role.Id), 22);
+			var open = _kit.Button(card, "Tablet", Inner - 276, 6, 136, 45, UiKit.Look.Accent, () => DeviceAsked?.Invoke(role.Id), 22);
 			open.name = "Tablet " + role.Id;
 			live.Add(() => UiKit.SetState(open, true, NeedsLook(Business, role.Id) ? UiKit.Look.Danger : UiKit.Look.Accent, NeedsLook(Business, role.Id) ? "Tablet (!)" : "Tablet"));
 		}
@@ -156,6 +159,42 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The last visit of the player; the phone of a guest shows it.</summary>
 		public Visit LastVisit;
 
+		/// <summary>While the guest still waits: what is ordered, when it is ready, and the button for the waiter.</summary>
+		Action Order(RectTransform panel)
+		{
+			var visit = Business.Visit;
+			var wide = panel.sizeDelta.x - Left * 2f;
+			Title(panel, "Your order", "It is made at the bar. You see here when it is ready.");
+			var rows = new List<(string Name, Func<string> Value)>
+			{
+				("You ordered", () => VisitTexts.What(visit)),
+				("How", () => VisitTexts.How(visit)),
+				("Now", () => VisitTexts.Now(Business)),
+			};
+			if (visit.Way != VisitWay.Queue && visit.Drink != null) rows.Add(("Ready at", () => UiKit.Clock(Business.OpeningHour + visit.ReadyAt % Business.DayTicks / (double)Business.HourTicks)));
+			if (visit.Reserved && _game.Play.Job is ClientJob client) rows.Add(("Your table", () => Say.It("Table {0}", client.Table + 1)));
+			var live = new List<Action>();
+			for (var i = 0; i < rows.Count; i++)
+			{
+				var row = rows[i];
+				var y = 130 + i * 74;
+				_kit.Text(panel, row.Name, Left, y, wide, 28, 21, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+				var value = _kit.Text(panel, "", Left, y + 26, wide, 40, 27, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+				live.Add(() => UiBuilder.SetText(value, row.Value()));
+			}
+			var sits = visit.Reserved && (visit.Way == VisitWay.Table || visit.State == VisitState.Served);
+			if (sits && Business.Offers(ServiceOption.CallWaiter))
+			{
+				var call = _kit.Button(panel, "Call the waiter", Left, 150 + rows.Count * 74, wide, 84, UiKit.Look.Primary, () => Business.CallWaiter(), 30);
+				live.Add(() => UiKit.SetState(call, !Business.WaiterComes, UiKit.Look.Primary, Business.WaiterComes ? "The waiter is coming" : "Call the waiter"));
+			}
+			else if (visit.Way != VisitWay.Queue && Business.Offers(ServiceOption.CallWaiter)) _kit.Text(panel, "At a table you can call the waiter here.", Left, 150 + rows.Count * 74, wide, 60, 22, Palette.Muted, TextAnchor.UpperLeft);
+			return () =>
+			{
+				foreach (var action in live) action();
+			};
+		}
+
 		Action Visited(RectTransform panel)
 		{
 			var visit = LastVisit;
@@ -172,8 +211,8 @@ namespace WebArtWork.CoffeeShop
 			_kit.Text(panel, Remembers(visit.Reason), Left + wide * 0.56f, 216, wide * 0.44f, 44, 26, visit.Stars >= 4 ? Palette.Good : Palette.Danger, TextAnchor.MiddleRight, true, false);
 			var rows = new List<(string Name, string Value, double Good)>
 			{
-				("You ordered", Say.It(visit.Drink.Name), 1),
-				("Time in the queue", Say.It("{0} min", visit.Waited), 1 - visit.Waited / (double)Math.Max(1, visit.Patience)),
+				("You ordered", VisitTexts.What(visit), 1),
+				(visit.Way == VisitWay.Queue ? "Time in the queue" : "Too late by", Say.It("{0} min", visit.Waited), 1 - visit.Waited / (double)Math.Max(1, visit.Patience)),
 			};
 			if (served)
 			{

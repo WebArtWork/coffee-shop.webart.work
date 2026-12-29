@@ -83,7 +83,7 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>Stands with a phone instead of working.</summary>
-		public bool IsIdle(Employee employee) => _idle.Contains(employee);
+		public bool IsIdle(Employee employee) => _idle.Count > 0 && _idle.Contains(employee);
 		public IReadOnlyList<Employee> Idle => _idle;
 
 		/// <summary>Who does nothing at this minute, and when that changes next.</summary>
@@ -155,8 +155,12 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The next guest is served. The player's own guest is always the first in the line.</summary>
 		Waiter TakeFromLine(bool mine)
 		{
+			return TakeAt(!mine && MyOrder != null ? 1 : 0);
+		}
+
+		Waiter TakeAt(int at)
+		{
 			var s = State;
-			var at = !mine && MyOrder != null ? 1 : 0;
 			var waiter = s.Line[at];
 			s.Line.RemoveAt(at);
 			s.Queue--;

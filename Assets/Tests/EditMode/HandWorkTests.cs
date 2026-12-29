@@ -30,6 +30,12 @@ namespace WebArtWork.CoffeeShop.Tests
 				if (job.Asking)
 				{
 					if (step.Kind == StepKind.Ask) job.Answer(well ? step.Question.Right : (step.Question.Right + 1) % step.Question.Options.Length);
+					else if (step.Kind == StepKind.Enter)
+					{
+						foreach (var id in step.Wanted) job.Enter(id);
+						if (!well) job.TakeBack(step.Wanted[0]);
+						job.ConfirmEntered();
+					}
 					else
 					{
 						job.Pay(well ? step.Change : step.Change + 1);
@@ -266,7 +272,7 @@ namespace WebArtWork.CoffeeShop.Tests
 
 		static WorkResult Finish(Business business, double quality, Skill skill)
 		{
-			for (var i = 0; i < 5000 && business.MyOrder == null && (skill.RoleId == RoleIds.Barista || skill.RoleId == RoleIds.Cashier); i++)
+			for (var i = 0; i < 5000 && business.MyOrder == null && business.TableOrder == null && (skill.RoleId == RoleIds.Barista || skill.RoleId == RoleIds.Cashier || skill.RoleId == RoleIds.Waiter); i++)
 			{
 				business.WantsOrder = true;
 				business.Advance(1);

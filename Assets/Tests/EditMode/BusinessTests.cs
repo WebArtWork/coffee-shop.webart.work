@@ -29,10 +29,10 @@ namespace WebArtWork.CoffeeShop.Tests
 		static string Json(Business business) => JsonConvert.SerializeObject(business.State);
 
 		[Test]
-		public void Roles_AreTheOnesOfEduDb()
+		public void Roles_AreTheOnesOfEduDbAndTheWaiter()
 		{
 			CollectionAssert.AreEqual(
-				new[] { "Barista", "Cashier", "Manager", "Pastry cook", "Purchasing manager", "Accountant", "Marketing specialist", "Cleaner" },
+				new[] { "Barista", "Cashier", "Manager", "Pastry cook", "Purchasing manager", "Accountant", "Marketing specialist", "Cleaner", "Waiter" },
 				System.Linq.Enumerable.Select(Catalog.Roles, r => r.Name));
 		}
 

@@ -54,7 +54,7 @@ namespace WebArtWork.CoffeeShop
 	{
 		public const int OpeningHour = 8;
 		public const int OpenHours = 12;
-		const int HourTicks = 60;
+		public const int HourTicks = 60;
 		public const int OpenTicks = OpenHours * HourTicks;
 		/// <summary>The night is short: 12 hours pass in 30 ticks.</summary>
 		public const int NightTicks = 30;
@@ -116,7 +116,14 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
-		public bool HasSoftware(string id) => State.Software.Contains(id);
+		public bool HasSoftware(string id)
+		{
+			// Asked many times in every hour of a long time away: quicker than Contains.
+			var parts = State.Software;
+			for (var i = 0; i < parts.Count; i++)
+				if (parts[i] == id) return true;
+			return false;
+		}
 		public Interior CurrentInterior => InteriorOf(State.InteriorId);
 		public bool CanOpen => CurrentInterior != null && HasSoftware(SoftwareIds.Pos) && (State.OpeningPaid || Spendable >= 0);
 
@@ -193,7 +200,7 @@ namespace WebArtWork.CoffeeShop
 			customers *= 1 + 0.35 * (now ? Skill(RoleIds.Marketing, true) : Planned(RoleIds.Marketing));
 			customers *= FollowersFactor;
 			if (HasSoftware(SoftwareIds.Loyalty)) customers *= 1 + 0.03 * location.Talk;
-			if (HasSoftware(SoftwareIds.OnlineOrders)) customers *= 1.04;
+			customers *= ServiceDemand(now, location);
 			if (State.AdMinutes > 0) customers *= AdsFactor;
 			return customers;
 		}
@@ -438,7 +445,7 @@ namespace WebArtWork.CoffeeShop
 		int QuietMinutes(int tick, long most)
 		{
 			var s = State;
-			if (s.Queue > 0 || !_dayReady || !_ratesReady || !_arrivalsReady || ShiftRole != null || WantsOrder || (s.AdMinutes | s.SupplyMinutes | s.BookMinutes) != 0) return 0;
+			if (s.Queue > 0 || !_dayReady || !_ratesReady || !_arrivalsReady || ShiftRole != null || WantsOrder || VisitGoesOn || (s.AdMinutes | s.SupplyMinutes | s.BookMinutes) != 0) return 0;
 			var inHour = tick % HourTicks;
 			// The first and the last minute of an hour have their own work.
 			if (inHour == 0) return 0;
@@ -528,17 +535,30 @@ namespace WebArtWork.CoffeeShop
 
 			// Work does not pile up while nobody waits: at most one order can be ready in advance.
 			s.ServicePart = TeamServes ? s.ServicePart + _servicePerTick : Math.Min(1, s.ServicePart + _servicePerTick);
+			// An order from the phone does not stand in the queue.
+			if (VisitGoesOn) VisitorsOrder(listener);
 			while (s.ServicePart >= 1 && TeamServes)
 			{
+				var at = NextInLine();
+				if (at < 0)
+				{
+					s.ServicePart = 1;
+					break;
+				}
 				s.ServicePart -= 1;
-				var waiter = TakeFromLine(false);
+				var waiter = TakeAt(at);
 				_guest = RegularOf(waiter.Number);
 				var visitor = IsVisitor(waiter);
 				_wanted = visitor ? Array.IndexOf(AllDrinks, Visit.Drink) : -1;
 				var order = NextOrder(_teamOrder, out var missing);
 				_wanted = -1;
 				if (order == null) LeaveWithout(waiter, missing, listener);
-				else if (visitor) ServeVisitor(order, waiter, listener);
+				else if (visitor)
+				{
+					PayAsVisitor(order, listener);
+					// Time to think at the till is not waiting.
+					VisitorHasIt(Math.Min(1, ((Visit.Asked ? Visit.AskedAt : s.Tick) - Visit.Since) / (double)Visit.Patience));
+				}
 				else ServeByTeam(order, waiter, listener);
 				_guest = null;
 			}
@@ -625,10 +645,11 @@ namespace WebArtWork.CoffeeShop
 			WorkOutArrivals(hour);
 			_servicePerTick = CapacityNow() / HourTicks;
 			var (wages, social) = (0.0, 0.0);
+			var half = HalfShift;
 			foreach (var employee in s.Team)
 				if (employee.Here)
 				{
-					var wage = WageOf(employee);
+					var wage = WageOf(employee, half);
 					wages += wage;
 					if (employee.Contract != Contract.Outsourced) social += wage;
 				}
@@ -639,6 +660,7 @@ namespace WebArtWork.CoffeeShop
 			var cook = Here(RoleIds.PastryCook) > 0 ? Skill(RoleIds.PastryCook, true) : Best(RoleIds.PastryCook);
 			_dessertFactor = (cook > 0 ? (1 + 0.8 * cook) * _ovenTaste : 1) * _displayTaste;
 			_cook = Best(RoleIds.PastryCook) > 0;
+			WorkOutService();
 			_seats = Seats + (TerraceIsOpen ? _location.Terrace : 0);
 			_stayNow = _stayTicks * WeatherStay;
 			WorkOutFailures();
@@ -676,14 +698,15 @@ namespace WebArtWork.CoffeeShop
 			}
 			order.Kind = KindOf(s.CustomerNumber);
 			var stays = order.Kind != GuestKind.Hurry && s.SeatsBusy < _seats;
-			var chance = (stays ? 0.30 : 0.12) * _dessertFactor * (s.FreshDesserts > 0 ? FreshDessertsFactor : 1) * _dessertTaste * DessertHours[hour];
-			var dessert = _wanted < 0 && Chance.Unit(Chance.Mix(luck + 2)) < chance;
+			if (_wanted >= 0) stays = !Visit.TakeAway && !Visit.Reserved && s.SeatsBusy < _seats;
+			var chance = (stays ? 0.30 * _waiterFactor : 0.12) * _suggested * _dessertFactor * (s.FreshDesserts > 0 ? FreshDessertsFactor : 1) * _dessertTaste * DessertHours[hour];
+			var dessert = _wanted >= 0 ? Visit.Snack == Snack.Dessert : Chance.Unit(Chance.Mix(luck + 2)) < chance;
 			if (dessert && (lacks = LacksDesserts()) >= 0)
 			{
 				SoldOut(lacks);
 				dessert = false;
 			}
-			var sandwich = !dessert && _wanted < 0 && _sandwichTaste > 0 && Chance.Of(s.CustomerNumber, 240) < SandwichShare * _sandwichTaste * SandwichHours[hour];
+			var sandwich = _wanted >= 0 ? Visit.Snack == Snack.Sandwich : !dessert && _sandwichTaste > 0 && Chance.Of(s.CustomerNumber, 240) < SandwichShare * _sandwichTaste * SandwichHours[hour];
 			if (sandwich && !_shelves[Sandwiches].Has(1 + Reserved(Sandwiches)))
 			{
 				SoldOut(Sandwiches);
@@ -728,7 +751,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var s = State;
 			// The owner wipes the tables too, but cannot keep up with a full shop.
-			s.Cleanliness = Clamp(s.Cleanliness - s.HourServed * 0.004 + 0.02 + _washing + 0.10 * Skill(RoleIds.Cleaner, true), 0.2, 1);
+			s.Cleanliness = Clamp(s.Cleanliness - s.HourServed * 0.004 + 0.02 + _washing + 0.10 * Skill(RoleIds.Cleaner, true) + 0.03 * Skill(RoleIds.Waiter, true), 0.2, 1);
 
 			if (s.HourServed + s.HourLost > 0)
 			{
@@ -747,6 +770,8 @@ namespace WebArtWork.CoffeeShop
 		void EndDay(IBusinessListener listener)
 		{
 			var s = State;
+			VisitorGoesHome();
+			TableOrder = null;
 			// Whoever still waits at closing time goes home without coffee.
 			foreach (var waiter in s.Line)
 			{

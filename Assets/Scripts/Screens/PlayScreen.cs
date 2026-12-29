@@ -21,6 +21,12 @@ namespace WebArtWork.CoffeeShop
 		readonly List<(RectTransform Card, Text Name)> _markers = new List<(RectTransform, Text)>();
 
 		readonly RoleDevices _devices;
+		readonly TillPad _pad;
+		int _padVersion;
+		RectTransform _bubble;
+		Text _bubbleName, _bubbleText, _whisper;
+		object _saysStep;
+		float _saysUntil;
 		RectTransform _question, _needleBar, _needle, _green;
 		Text _prompt, _word, _paid;
 		RectTransform _promptCard, _speechCard;
@@ -48,7 +54,8 @@ namespace WebArtWork.CoffeeShop
 			_root = Layer("PlayScreen", canvas);
 			_root.SetSiblingIndex(safe.GetSiblingIndex());
 			_safe = Layer("PlaySafe", safe);
-			_devices = new RoleDevices(kit, game, lens, _safe);
+			_pad = new TillPad(kit, game);
+			_devices = new RoleDevices(kit, game, lens, _safe, _pad);
 
 			_flash = UiBuilder.Box("Flash", _root, Vector2.zero, Vector2.one, Color.clear).GetComponent<Image>();
 			_flash.raycastTarget = false;
@@ -62,6 +69,22 @@ namespace WebArtWork.CoffeeShop
 			_prompt = _kit.Text(_promptCard, "", 16, 0, 608, 64, 28, Palette.Cream, TextAnchor.MiddleCenter, true, false);
 			_word = Outlined(_kit.Text(_root, "", 0, 0, 900, 90, 34, Palette.Cream, TextAnchor.MiddleCenter, true));
 			Centre(_word.rectTransform, 0f, 150f, 900f, 90f);
+
+			// What a guest or a colleague behind the counter says, over their head.
+			_bubble = _kit.Card("Bubble", _root, 0, 0, 640, 128, Color.white, 1.2f);
+			_bubble.anchorMin = _bubble.anchorMax = Vector2.one * 0.5f;
+			_bubble.pivot = new Vector2(0.5f, 0f);
+			_bubble.GetComponent<Image>().raycastTarget = false;
+			var tail = UiBuilder.Box("Tail", _bubble, Vector2.right * 0.5f, Vector2.right * 0.5f, Color.white);
+			tail.GetComponent<Image>().raycastTarget = false;
+			var tip = (RectTransform)tail.transform;
+			tip.pivot = Vector2.one * 0.5f;
+			tip.anchoredPosition = new Vector2(0f, 2f);
+			tip.sizeDelta = Vector2.one * 26f;
+			tip.localRotation = Quaternion.Euler(0f, 0f, 45f);
+			tip.SetAsFirstSibling();
+			_bubbleName = _kit.Text(_bubble, "", 26, 8, 588, 30, 21, Palette.Brand, TextAnchor.MiddleLeft, true, false);
+			_bubbleText = _kit.Text(_bubble, "", 26, 38, 588, 80, 28, Palette.Ink, TextAnchor.MiddleLeft, true);
 
 			// What the colleague says, below everything that can be pressed.
 			_speechCard = _kit.Card("Speech", _root, 0, 0, 980, 116, Palette.Cream);
@@ -221,6 +244,21 @@ namespace WebArtWork.CoffeeShop
 		void OpenQuestion(JobStep step)
 		{
 			var question = step.Question;
+			if (step.Says != null && Play.Speaker is Vector3 face)
+			{
+				// Eye to eye: the words stand over the head, the answers under it.
+				Play.Face(face);
+				if (step.Kind == StepKind.Enter) OpenPad();
+				else Answers(question);
+				SelectForGamepad();
+				return;
+			}
+			if (step.Kind == StepKind.Enter)
+			{
+				OpenPad();
+				SelectForGamepad();
+				return;
+			}
 			if (step.Kind == StepKind.Change)
 			{
 				var card = Dialog(question.Title, question.Text, 560);
@@ -248,6 +286,77 @@ namespace WebArtWork.CoffeeShop
 				}
 			}
 			SelectForGamepad();
+		}
+
+		RectTransform Low(string name, RectTransform card, float width, float height)
+		{
+			card.name = name;
+			card.anchorMin = card.anchorMax = card.pivot = new Vector2(0.5f, 0f);
+			card.anchoredPosition = new Vector2(0f, 22f);
+			card.sizeDelta = new Vector2(width, height);
+			return card;
+		}
+
+		/// <summary>The till in the hands of the cashier, or the phone of the waiter: every button is a real one.</summary>
+		void OpenPad()
+		{
+			CloseQuestion();
+			_padVersion = _pad.Version;
+			var waiter = Play.RoleId == RoleIds.Waiter;
+			var size = waiter ? new Vector2(560f, 650f) : new Vector2(1180f, 520f);
+			var edge = waiter ? 14f : 22f;
+			_question = Low("Question", Handheld.Shell(_kit, "Pad", _safe, size.x, size.y, waiter ? 2.4f : 1.6f, 4f), size.x, size.y);
+			var page = _kit.Card("PadPage", _question, edge, edge, size.x - edge * 2f, size.y - edge * 2f, Palette.Cream, waiter ? 1.4f : 0.8f);
+			_pad.Draw(page, size.x - edge * 2f, size.y - edge * 2f, waiter, true);
+		}
+
+		/// <summary>What the player can answer to somebody who speaks: only the answers, the question is in the bubble.</summary>
+		void Answers(WorkQuestion question)
+		{
+			CloseQuestion();
+			var columns = question.Options.Length > 5 ? 2 : 1;
+			var rows = (question.Options.Length + columns - 1) / columns;
+			var wide = (852f - (columns - 1) * 14f) / columns;
+			var step = rows > 5 ? 66f : 80f;
+			var hint = Play.Mentor.Line != null ? 62f : 0f;
+			_question = Low("Question", _kit.Card("Question", _safe, 0, 0, 900, 100, Palette.Cream), 900f, rows * step + 40f + hint);
+			// The colleague whispers it here: their own card would be behind this one.
+			_whisper = hint > 0f ? _kit.Text(_question, "", 28, rows * step + 22f, 844, 60, 23, Palette.Brand, TextAnchor.MiddleLeft) : null;
+			for (var i = 0; i < question.Options.Length; i++)
+			{
+				var option = i;
+				_kit.Button(_question, question.Options[i], 24 + i % columns * (wide + 14f), 24 + i / columns * step, wide, step - 10f, UiKit.Look.Quiet, () => Job.Answer(option), 27).name = "Answer " + i;
+			}
+		}
+
+		string SpeakerName()
+		{
+			if (Job is CashierJob) return Say.It(_game.Business.MyOrder?.Regular?.Name ?? "Guest");
+			if (Job is WaiterJob) return Say.It(_game.Business.TableOrder?.Regular?.Name ?? "Guest");
+			return Say.It(Job is ClientJob client && client.Way == VisitWay.Table ? "Waiter" : "Cashier");
+		}
+
+		void ShowBubble()
+		{
+			var step = Job.Step;
+			if (_saysStep != step)
+			{
+				_saysStep = step;
+				// Somebody at a table calls until the waiter is there.
+				_saysUntil = Time.time + (step?.Kind == StepKind.Wait ? 60f : 6f);
+			}
+			var on = step?.Says != null && !Play.Paused && !Play.OnDevice && Play.Speaker != null && (Job.Asking || Job.Running || Time.time < _saysUntil);
+			_bubble.gameObject.SetActive(on);
+			if (!on) return;
+			UiBuilder.SetText(_bubbleName, SpeakerName());
+			UiBuilder.SetText(_bubbleText, step.Says);
+			var at = OnScreen(Play.Speaker.Value);
+			var half = _root.rect.size / 2f;
+			at.x = Mathf.Clamp(at.x, -half.x + 340f, 320f);
+			// Under the day and the rating, and always over the answers, also when somebody small sits at a table.
+			var least = _question != null ? _question.sizeDelta.y + 44f - half.y : -half.y + 60f;
+			at.y = Mathf.Clamp(at.y, least, Mathf.Max(least, half.y - 350f));
+			_bubble.anchoredPosition = at;
 		}
 
 		void OpenPause()
@@ -309,6 +418,7 @@ namespace WebArtWork.CoffeeShop
 			if (job.Showing) return job.Running ? null : Say.It("Let me try");
 			if (job.Running) return job.Step.Kind == StepKind.Wait ? null : Say.It("Stop in the green part");
 			var focus = Play.Focus;
+			if (job.Step != null && job.Step.Anywhere) return job.Step.Text;
 			if (focus == null || job.Step == null || job.Step.Kind == StepKind.Watch) return null;
 			var step = job.Step;
 			if (step.Kind != StepKind.Recipe) return step.Kind == StepKind.Hold ? Say.It("Hold: {0}", step.Text) : step.Text;
@@ -352,10 +462,15 @@ namespace WebArtWork.CoffeeShop
 				if (Play.Paused) OpenPause();
 				else if (asked != null) OpenQuestion((JobStep)asked);
 			}
+			if (asked?.Kind == StepKind.Enter && !Play.Paused && _padVersion != _pad.Version) OpenPad();
+			ShowBubble();
 			if (_paid != null) UiBuilder.SetText(_paid, Say.It("In your hand: {0}", UiKit.Money(job.Paid)));
 
 			var line = Play.Paused ? null : Play.Mentor.Line;
-			_speechCard.gameObject.SetActive(line != null);
+			// Never behind the answers.
+			var low = _question != null && Job.Step?.Says != null;
+			if (low && _whisper != null) UiBuilder.SetText(_whisper, line == null ? "" : Say.It(Play.Mentor.Name) + ": " + line);
+			_speechCard.gameObject.SetActive(line != null && !low);
 			if (line != null)
 			{
 				UiBuilder.SetText(_speaker, Play.Mentor.Name);

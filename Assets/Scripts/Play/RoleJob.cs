@@ -13,6 +13,8 @@ namespace WebArtWork.CoffeeShop
 		Cleaning, ShiftBoard, Guest, Stain, Table, Sign,
 		/// <summary>The two places of a guest move with the queue: <see cref="RolePlay"/> makes them, no room has them.</summary>
 		Queue, Pickup,
+		/// <summary>Also made by <see cref="RolePlay"/>: the shelf for orders from the phone, the door, and the phone itself, which is everywhere.</summary>
+		Shelf, Exit, Phone,
 	}
 
 	/// <summary>What the player holds.</summary>
@@ -24,6 +26,11 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>In the hand while this step waits to be done.</summary>
 		public Item Hand;
 		public ShopSound Sound = ShopSound.Click;
+		/// <summary>What the other person says now; it stands above their head.</summary>
+		public string Says;
+		/// <summary>A question that comes by itself, because somebody asks it or the phone is in the hand already.</summary>
+		public bool Opens;
+		public bool Anywhere => Spot == Spot.Phone;
 	}
 
 	/// <summary>The work of one role in this shop. How steps run is in 3d-unity-work; what a finished task brings is decided by <see cref="Business"/>.</summary>
@@ -48,6 +55,7 @@ namespace WebArtWork.CoffeeShop
 		public override void Update(double seconds)
 		{
 			base.Update(seconds);
+			if (Step != null && Step.Opens && !Asking && !Showing) Press(Step.Spot);
 			// Nobody is angry at the player while a colleague shows the work or the guest is still on the way.
 			Business.GuestIsCalm = Showing || Step == null;
 		}

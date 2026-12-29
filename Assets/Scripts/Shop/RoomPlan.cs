@@ -124,6 +124,7 @@ namespace WebArtWork.CoffeeShop
 			// ---- The side of the guests ----
 			var displays = All(RoomTags.Display);
 			Display = Up((displays.Count > 0 ? InFront(displays[0], 1f) : null) ?? Free(guest, 0.6f, InHall));
+			Pickup = PickupAt(guest);
 			var manager = Take(Free(guest - _toStaff * 0.6f, 1.3f, InHall));
 			Manager = new Stand(Up(manager), Look(manager, _counter));
 			var owner = Take(Free(_inside, 1.1f, InHall));
@@ -182,6 +183,22 @@ namespace WebArtWork.CoffeeShop
 				map.BlockBox(thing.Floor, new Vector2(thing.Size.x, thing.Size.z), thing.Piece.Angle, RoomTags.Of(thing.Model) == RoomTags.Seat ? 0.08f : Person);
 			}
 			return map;
+		}
+
+		/// <summary>On the piece of the counter that is far enough from the till; without one, next to the till.</summary>
+		SpotPlace PickupAt(Vector2 guest)
+		{
+			VRoomThing best = null;
+			var nearest = float.MaxValue;
+			foreach (var counter in All(RoomTags.Counter))
+			{
+				if (!(InFront(counter, 1f) is Vector2 stand) || !InHall(stand)) continue;
+				var far = (stand - guest).magnitude;
+				if (far < 0.9f || far >= nearest) continue;
+				(best, nearest) = (counter, far);
+			}
+			if (best == null) return new SpotPlace(Up(guest + _toStaff * 0.55f + new Vector2(_toStaff.y, -_toStaff.x) * 0.45f, 1.08f), BesideTill);
+			return new SpotPlace(Up(best.Floor + best.Front * Mathf.Max(0f, best.Size.z / 2f - 0.18f), best.Top + 0.01f), Up(InFront(best, 1f).Value));
 		}
 
 		// ---- Finding places ----

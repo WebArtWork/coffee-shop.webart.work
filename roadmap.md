@@ -475,6 +475,17 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 - The client is served by the team, waits with real patience and can leave with nothing. The review uses the same weights as the reviews of other guests, without the luck.
 - New package `3d-unity-devices`, and `3d-unity-work` 0.2.0 with the steps `Choose` and `Watch`.
 
+**Decision of the owner (2026-12-29), ways to order:** a guest in the queue chooses when they speak with the cashier, not before. A guest can also order from the phone (now or for a time, taken from a shelf at the bar without the queue) or at a table (QR code or waiter), here or to go. The owner switches each way on or off. The words of a guest stand over their head, the till is a real page with buttons, and the team suggests something more. A waiter was missing and is a role now.
+
+**Done, ways to order:**
+
+- Three ways for the client, seven switches of the owner (`Service` on the tablet), the shelf at the bar, QR cards, kept tables, one package to go, a button that calls the waiter.
+- The till of the cashier and the phone of the waiter have the same page (`TillPad`). A wrong order costs quality, a suggestion that suits is taken more often.
+- The waiter: one at a time, 700 a day. Guests at tables take a dessert more often and tables get clean sooner. EduDB has no waiter for a coffee shop, so duty and subjects are our own.
+- `3d-unity-work` has the step `Enter`: the player enters things from a list, and all of them must be right.
+
+**Not done:** guests of the crowd still all stand in the queue. The ways to order change how many come, but only the player walks to the shelf or orders at a table.
+
 **Traps:** the player in the queue is a person without a body (`PersonView.Unseen`), so other people keep their places. `Spot.Queue` and `Spot.Pickup` are made by `RolePlay` and exist in no room.
 
 **Open:** pressing real buttons on the till and the order screen instead of near them, and which program comes second. The website of the game still describes the programs of version 0.1.0: change it with the next release.

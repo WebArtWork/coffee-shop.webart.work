@@ -33,6 +33,8 @@ namespace WebArtWork.CoffeeShop
 		public Vector3 StreetLeft = ShopPlaces.StreetLeft, StreetRight = ShopPlaces.StreetRight;
 		public Stand[] Cashiers, Baristas, Desks;
 		public Stand PastryCook, Manager, OwnerFree;
+		/// <summary>The shelf for orders from the phone, on the counter, and where a guest stands to take one.</summary>
+		public SpotPlace Pickup;
 		public Vector3[] CleanerStops;
 		/// <summary>Where a colleague waits who only watches.</summary>
 		public Vector3 Rest;
@@ -96,6 +98,8 @@ namespace WebArtWork.CoffeeShop
 			PastryCook = new Stand(ShopPlaces.PastryCook, 180f);
 			Manager = new Stand(ShopPlaces.Manager, 235f);
 			OwnerFree = new Stand(ShopPlaces.OwnerFree, 60f);
+			// Between the cups and the desserts, where the counter is free and the queue does not stand.
+			Pickup = new SpotPlace(new Vector3(4.05f, 1.07f, 2.44f), new Vector3(4.05f, 0f, 1.6f));
 			// Behind the counter, next to the way out, where nobody works.
 			Rest = new Vector3(-1.3f, 0f, 3.6f);
 			CleanerStops = new[]

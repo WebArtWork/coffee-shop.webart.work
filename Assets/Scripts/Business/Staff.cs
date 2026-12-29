@@ -37,7 +37,14 @@ namespace WebArtWork.CoffeeShop
 		int SlotNow => (int)((Day - 1) % 7) * 2 + (TickOfDay < HalfTicks ? 0 : 1);
 		long Week => (Day - 1) / 7;
 
-		public static bool WorksInHalves(string roleId) => Catalog.Role(roleId)?.FirstDay == true;
+		static readonly string[] InHalves = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(Catalog.Roles, r => r.FirstDay), r => r.Id));
+
+		public static bool WorksInHalves(string roleId)
+		{
+			foreach (var id in InHalves)
+				if (id == roleId) return true;
+			return false;
+		}
 
 		/// <summary>In the shop at this moment by the plan.</summary>
 		public bool IsHere(Employee employee) => employee.Here;
@@ -128,16 +135,23 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>Hours of this week by the plan.</summary>
-		public double HoursOf(Employee employee) => WorksInHalves(employee.RoleId) ? Bits(employee.Week) * (HasSoftware(SoftwareIds.Shifts) ? PlannedHalfHours : HalfHours) : employee.Contract == Contract.Outsourced ? 0 : DaysIn(employee.Week) * (employee.Contract == Contract.HalfTime ? DayHours / 2 : DayHours);
+		public double HoursOf(Employee employee) => HoursOf(employee, HalfShift);
+
+		/// <summary>Hours of one half of a day; the program plans them without a gap.</summary>
+		double HalfShift => HasSoftware(SoftwareIds.Shifts) ? PlannedHalfHours : HalfHours;
+
+		static double HoursOf(Employee employee, double half) => WorksInHalves(employee.RoleId) ? Bits(employee.Week) * half : employee.Contract == Contract.Outsourced ? 0 : DaysIn(employee.Week) * (employee.Contract == Contract.HalfTime ? DayHours / 2 : DayHours);
 
 		public double OvertimeOf(Employee employee) => Math.Max(0, HoursOf(employee) - NormalHours);
 
 		/// <summary>What this person costs in a full open day, with the overtime of the week spread over it.</summary>
-		double WageOf(Employee employee)
+		double WageOf(Employee employee) => WageOf(employee, HalfShift);
+
+		static double WageOf(Employee employee, double half)
 		{
 			if (employee.Contract == Contract.Outsourced) return Catalog.Role(employee.RoleId).Outside;
 			var wage = employee.Contract == Contract.HalfTime ? employee.DayWage / 2.0 : employee.DayWage;
-			var hours = HoursOf(employee);
+			var hours = HoursOf(employee, half);
 			return hours <= NormalHours ? wage : wage * (1 + (hours - NormalHours) / hours);
 		}
 

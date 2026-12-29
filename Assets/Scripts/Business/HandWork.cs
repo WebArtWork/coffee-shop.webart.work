@@ -18,6 +18,8 @@ namespace WebArtWork.CoffeeShop
 		public GuestKind Kind;
 		/// <summary>Null when it is nobody the shop knows.</summary>
 		public Regular Regular;
+		/// <summary>What this guest would like to hear about, once they have not asked for it themselves; None when they would not.</summary>
+		public Snack Suits;
 		/// <summary>The price without a loyalty card.</summary>
 		public int FullPrice;
 		/// <summary>Pays by card, not in cash.</summary>
@@ -100,6 +102,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (Catalog.IsVisitor(roleId)) return WhyNotVisit(roleId);
 			if (Catalog.Role(roleId) == null) return "Unknown role";
+			if (roleId == RoleIds.Waiter && CurrentInterior != null && Seats == 0) return "There are no tables here";
 			return WhatIsMissingFor(roleId) ?? (State.Open ? null : "Open the shop first");
 		}
 
@@ -122,6 +125,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			ShiftRole = null;
 			MyOrder = null;
+			TableOrder = null;
 			WantsOrder = Counting = false;
 			GuestIsCalm = false;
 			Draft = null;
@@ -144,6 +148,11 @@ namespace WebArtWork.CoffeeShop
 
 		void TakeOrder(IBusinessListener listener)
 		{
+			if (ShiftRole == RoleIds.Waiter)
+			{
+				TakeTable();
+				return;
+			}
 			if (!WantsOrder || MyOrder != null || State.Queue == 0 || (ShiftRole != RoleIds.Barista && ShiftRole != RoleIds.Cashier)) return;
 			_guest = RegularOf(State.Line[0].Number);
 			MyOrder = NextOrder(out var missing);
@@ -153,6 +162,7 @@ namespace WebArtWork.CoffeeShop
 				LeaveWithout(TakeFromLine(false), missing, listener);
 				return;
 			}
+			WhatSuits(MyOrder);
 			_myPatienceAtStart = (int)(LearnedPart(ShiftRole) < 0.34 ? ServedPatience * BeginnerTime : ServedPatience);
 			_myPatience = _myPatienceAtStart;
 		}
@@ -241,6 +251,16 @@ namespace WebArtWork.CoffeeShop
 					s.Cleanliness = Math.Min(1, before + 0.08 * quality);
 					result.Clean = s.Cleanliness - before;
 					break;
+				case RoleIds.Waiter:
+					if (TableOrder == null) return null;
+					result.Sale = SellAtTable();
+					result.Tip = quality < 0.6 ? 0 : Math.Round(result.Sale.Value.Amount * 0.3 * quality);
+					s.Cash += result.Tip;
+					s.Today.Sales += result.Tip;
+					s.Total.Sales += result.Tip;
+					LastReceipt.Tip = result.Tip;
+					Rate(0.006 * (quality - 0.5));
+					break;
 			}
 			if (skill != null) Learn(skill, result);
 			_ratesReady = false;
@@ -270,6 +290,11 @@ namespace WebArtWork.CoffeeShop
 				result.Sale = Complete(order, false, OwnerId);
 				if (State.Regulars.Contains(order.Regular)) Visited(order.Regular, order, 0.2, 0.9, false, null, null);
 				_ratesReady = false;
+			}
+			if (ShiftRole == RoleIds.Waiter)
+			{
+				if (TableOrder == null) return null;
+				result.Sale = SellAtTable();
 			}
 			MarkShown(ShiftRole);
 			return result;

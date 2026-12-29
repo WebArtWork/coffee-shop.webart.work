@@ -323,7 +323,7 @@ namespace WebArtWork.CoffeeShop
 					else _perGuest[part.Goods] += amount;
 				}
 			// About two of three guests sit down, and those take a dessert more often.
-			var desserts = DessertShare * (1 + 0.8 * Best(RoleIds.PastryCook)) * _dessertTaste;
+			var desserts = DessertShare * (1 + 0.8 * Best(RoleIds.PastryCook)) * _dessertTaste * ServiceDesserts;
 			// Also before the first ones have come.
 			_perGuest[Sandwiches] += SandwichShare * SnackTaste(SandwichOnMenu, Catalog.SandwichPrice);
 			if (Best(RoleIds.PastryCook) == 0) _perGuest[ReadyDesserts] += desserts;

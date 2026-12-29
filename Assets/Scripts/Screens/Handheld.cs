@@ -91,6 +91,14 @@ namespace WebArtWork.CoffeeShop
 				case GameScreens.Place.Visit:
 					UiKit.Star(icon, 10, 10, 44, Palette.Amber);
 					break;
+				case GameScreens.Place.Service:
+					// Three switches.
+					for (var i = 0; i < 3; i++)
+					{
+						Bar(14, 15 + i * 13, 36, 7, Palette.Cream, 0.3f);
+						Bar(i == 1 ? 16 : 38, 13 + i * 13, 10, 11, Palette.Amber, 0.4f);
+					}
+					break;
 				case GameScreens.Place.None:
 					Bar(16, 29, 32, 6, Palette.Cream);
 					break;

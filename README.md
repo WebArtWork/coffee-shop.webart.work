@@ -13,9 +13,9 @@ Single player, for Windows and Android. Built with Unity 6000.7 on the [IT Kamia
 1. Choose an interior: Cozy Corner, City Loft or Green Garden, or open your own room from VRoom by its project id (`Interior`, then `VRoom`).
 2. Choose a plan of [Waiter Cloud](https://waiter.cloud), the software of Web Art Work: Start (690 hryvnias a month) has the till, and nobody can pay without it.
 3. Open the door. You work alone at first: at the till and at the coffee machine.
-4. Hire people when the queue gets long. The roles, their duties and the subjects they learn come from EduDB: barista, cashier, manager, pastry cook, purchasing manager, accountant, marketing specialist and cleaner.
+4. Hire people when the queue gets long. The roles, their duties and the subjects they learn come from EduDB: barista, cashier, manager, pastry cook, purchasing manager, accountant, marketing specialist and cleaner. We added the waiter, because many coffee shops have one and EduDB does not list it yet.
 5. Take the plan Pro (1,290 a month) when the shop grows: it adds stock, money and reports with tax records.
-6. Work in the shop yourself: press Work, choose any of the eight roles and do its job in first person. Or go in as the owner, or as a client.
+6. Work in the shop yourself: press Work, choose any of the nine roles and do its job in first person. Or go in as the owner, or as a client.
 7. Close the game. The shop goes on without you, with the same rules as when you watch.
 
 **Guests do not wait for ever.** Each one has their own patience. If you stand still in a shift, or somebody of the team sits in the phone, guests leave, and bad reviews name the person they are about. Talk to that person, or let them go. Good service brings good reviews.
@@ -38,7 +38,7 @@ A new player is not alone. The person you hired for the role (or a trainer) show
 
 Every role can take out the phone or the tablet (its button, or V) and look at the page of the shop. Only the owner sees the reports. From above, open the two tablets with `Tablet` next to Manager and Owner in `Work`.
 
-**Come as a client** to test your own shop: choose from the menu behind the QR code, stand in the real queue, get the drink your team makes and find a table. Then your phone shows an honest review: the waiting, the coffee, how clean it is and the room. It is only for you and does not change the rating.
+**Come as a client** to test your own shop, in one of three ways: stand in the queue and tell the cashier what you want, order from the phone for a time and take it from the shelf at the bar, or sit down, scan the QR code or call the waiter. Drink it at your table or take it with you in one package. Then your phone shows an honest review: the waiting, the coffee, how clean it is and the room. It is only for you and does not change the rating.
 
 | Role | What you do | What it brings |
 | --- | --- | --- |
@@ -116,6 +116,17 @@ The owner is a sole trader. All rates are those of Ukraine in 2026, in one file:
 Rent, electricity, programs and taxes of a month are paid in the next one, by themselves when there is money. So a shop can earn well and still be short of cash. `Reports`, then `Bills` shows the next 30 days and the lowest point. Rent that is not paid for 30 days closes the shop.
 
 A manager, pastry cook, purchasing manager, accountant, marketing specialist or cleaner can work full time, half time, or for a company from outside. The price of electricity, of work from outside and of a sale without a receipt for the tax office are game numbers.
+
+## Ways to order
+
+The owner switches each of them on or off, under Service on the tablet:
+
+- **Orders from the phone**, also **for a time**: taken from the shelf at the bar, without the queue.
+- **QR codes on the tables** and **a button that calls the waiter**.
+- **Keeping a table** for a guest who orders from the phone, and **orders to go**.
+- **Suggesting** a dessert or a sandwich. The team sells more with it.
+
+At the till the words of the guest stand over their head, and the till has a real button for everything on the menu. Enter what the guest said, then suggest what suits them.
 
 ## How long things take
 

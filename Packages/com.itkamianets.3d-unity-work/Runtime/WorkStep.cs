@@ -22,6 +22,8 @@ namespace ITKamianets.Engine.Work
 		Choose,
 		/// <summary>Nothing to press: it is done as soon as <see cref="WorkStep{TPlace}.When"/> says so.</summary>
 		Watch,
+		/// <summary>Put together what somebody asked for, piece by piece, as on a till or an order pad: <see cref="WorkStep{TPlace}.Wanted"/>.</summary>
+		Enter,
 	}
 
 	public sealed class WorkQuestion
@@ -57,6 +59,8 @@ namespace ITKamianets.Engine.Work
 		public (TPlace Spot, int Count)[] Recipe;
 		/// <summary>For <see cref="StepKind.Watch"/>: what the step waits for.</summary>
 		public System.Func<bool> When;
+		/// <summary>For <see cref="StepKind.Enter"/>: the ids that have to be entered, in any order.</summary>
+		public string[] Wanted;
 
 		/// <summary>Takes both times from a researched duration.</summary>
 		public void Take(WorkTime time)

@@ -20,6 +20,7 @@ namespace WebArtWork.CoffeeShop
 			.Append(Make(RoleIds.Accountant, "Keeping the books", 5))
 			.Append(Make(RoleIds.Marketing, "Photos and posts", 5))
 			.Append(Make(RoleIds.Cleaner, "Safe cleaning", 5))
+			.Append(Make(RoleIds.Waiter, "Table service", 5))
 			.ToArray();
 
 		static Skill Make(string role, string name, int needed) => new Skill { Id = role + "/" + name, RoleId = role, Name = name, Needed = needed };

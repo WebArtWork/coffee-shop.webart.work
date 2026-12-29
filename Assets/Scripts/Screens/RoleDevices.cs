@@ -22,6 +22,8 @@ namespace WebArtWork.CoffeeShop
 		readonly CoffeeShopGame _game;
 		readonly Camera _lens;
 		readonly RectTransform _safe;
+		readonly TillPad _pad;
+		int _padVersion;
 		readonly HeldDevice _held = new HeldDevice();
 		/// <summary>What changes while a page is open, a few times a second.</summary>
 		readonly List<Action> _live = new List<Action>();
@@ -43,8 +45,9 @@ namespace WebArtWork.CoffeeShop
 		RoleJob Job => Play.Job;
 		Business Business => _game.Business;
 
-		public RoleDevices(UiKit kit, CoffeeShopGame game, Camera lens, RectTransform safe)
+		public RoleDevices(UiKit kit, CoffeeShopGame game, Camera lens, RectTransform safe, TillPad pad)
 		{
+			_pad = pad;
 			_kit = kit;
 			_game = game;
 			_lens = lens;
@@ -86,6 +89,7 @@ namespace WebArtWork.CoffeeShop
 				case RoleIds.PastryCook: return "Recipes";
 				case RoleIds.Owner: return "Today";
 				case RoleIds.Client: return "Guest";
+				case RoleIds.Waiter: return "Tables";
 				default: return "Tasks";
 			}
 		}
@@ -142,10 +146,9 @@ namespace WebArtWork.CoffeeShop
 			var way = spot.transform.position - spot.Stand;
 			way.y = 0f;
 			way = way.sqrMagnitude < 0.01f ? Vector3.forward : way.normalized;
-			var right = Vector3.Cross(Vector3.up, way);
 			_stand = new GameObject("RoleScreenStand").transform;
 			_stand.SetParent(_game.transform, false);
-			_screen = MountedScreen.Create("RoleScreen", _stand, role == RoleIds.Barista ? 0.86f : 0.48f, Units, body);
+			_screen = MountedScreen.Create("RoleScreen", _stand, role == RoleIds.Barista ? 0.86f : role == RoleIds.Cashier ? 0.47f : 0.48f, Units, body);
 			Vector3 place;
 			var lean = 0f;
 			switch (role)
@@ -157,9 +160,10 @@ namespace WebArtWork.CoffeeShop
 					lean = 9f;
 					break;
 				case RoleIds.Cashier:
-					// Beside the guest, not in front of their face.
-					place = spot.transform.position + right * 0.5f;
-					place.y = 1.46f;
+					// The till itself, under the face of the guest and leaned back like a tablet on its foot.
+					place = spot.transform.position - way * 0.09f;
+					place.y = Mathf.Max(spot.transform.position.y - 0.05f, 1.2f);
+					lean = -56f;
 					break;
 				default:
 					// On the wall over the ingredients and under the shelf, where every bowl and bag is in reach.
@@ -169,7 +173,7 @@ namespace WebArtWork.CoffeeShop
 			}
 			_screen.Put(place, role == RoleIds.Cashier ? spot.Stand : place - way, lean);
 			(_turns, _lean, _front) = (role == RoleIds.Barista, lean, -way);
-			if (role != RoleIds.PastryCook)
+			if (role == RoleIds.Barista)
 			{
 				var bottom = place.y - _screen.Size.y / 2f;
 				var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -177,7 +181,7 @@ namespace WebArtWork.CoffeeShop
 				UnityEngine.Object.Destroy(pole.GetComponent<Collider>());
 				pole.GetComponent<Renderer>().sharedMaterial = body;
 				pole.transform.SetParent(_stand);
-				pole.transform.SetPositionAndRotation(new Vector3(place.x, (bottom + 1f) / 2f, place.z) + way * (role == RoleIds.Barista ? 0.09f : 0.03f), Quaternion.identity);
+				pole.transform.SetPositionAndRotation(new Vector3(place.x, (bottom + 1f) / 2f, place.z) + way * 0.09f, Quaternion.identity);
 				pole.transform.localScale = new Vector3(0.03f, Mathf.Max(0.02f, (bottom - 1f) / 2f + 0.03f), 0.03f);
 			}
 		}
@@ -208,6 +212,12 @@ namespace WebArtWork.CoffeeShop
 			if (_screen != null)
 			{
 				_page = _kit.Card("DevicePage", _screen.Page, 0, 0, Units.x, Units.y, Palette.Cream, 0.4f);
+				_padVersion = _pad.Version;
+				if (Play.RoleId == RoleIds.Cashier)
+				{
+					_pad.Draw(_page, Units.x, Units.y, false, false);
+					return;
+				}
 				Task(_page, Units.x, Units.y, 30);
 				return;
 			}
@@ -289,8 +299,8 @@ namespace WebArtWork.CoffeeShop
 				{
 					var before = Business.BeforeVisitor;
 					var visit = Business.Visit;
-					UiBuilder.SetText(place, visit == null ? Say.It("In the queue now: {0}", Business.State.Queue) : before < 0 ? "" : Say.It("Before you: {0}. You wait {1} min", before, Business.State.Tick - visit.Since));
-					place.color = visit != null && before >= 0 && Business.State.Tick - visit.Since > visit.Patience * 0.6 ? Palette.Danger : Palette.Brand;
+					UiBuilder.SetText(place, visit == null ? Say.It("In the queue now: {0}", Business.State.Queue) : before < 0 ? VisitTexts.Now(Business) : visit.Asked ? Say.It("It is your turn") : Say.It("Before you: {0}. You wait {1} min", before, Business.State.Tick - visit.Since));
+					place.color = visit != null && !visit.Asked && before >= 0 && Business.State.Tick - visit.Since > visit.Patience * 0.6 ? Palette.Danger : Palette.Brand;
 				});
 			}
 			else if (skill) _kit.Text(page, Say.It("{0}: learned {1} of {2}", Say.It(Job.Skill.Name), Business.Learned(Job.Skill), Job.Skill.Needed), edge, height - bottom, inner, size * 1.5f, size - 3, Palette.Good, TextAnchor.MiddleLeft, true, false);
@@ -335,7 +345,7 @@ namespace WebArtWork.CoffeeShop
 			if (_page == null) return;
 			if (_alert != null && Time.time > _alertUntil) _alert = null;
 			var next = _step != Job.Step;
-			if (next || _waiting != Job.Waiting || _guided != Play.Guided || _drawnAlert != (_alert != null) || (_alert != null && _alertUntil - Time.time > 8.95f))
+			if (next || (Play.RoleId == RoleIds.Cashier && _padVersion != _pad.Version) || _waiting != Job.Waiting || _guided != Play.Guided || _drawnAlert != (_alert != null) || (_alert != null && _alertUntil - Time.time > 8.95f))
 			{
 				Draw();
 				if (next && Job.Step != null && !Job.Showing) _held.Notice(5f);

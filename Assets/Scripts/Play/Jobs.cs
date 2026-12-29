@@ -19,6 +19,7 @@ namespace WebArtWork.CoffeeShop
 				case RoleIds.Accountant: return new AccountantJob(business, seed);
 				case RoleIds.Marketing: return new MarketingJob(business, seed);
 				case RoleIds.Cleaner: return new CleanerJob(business, seed);
+				case RoleIds.Waiter: return new WaiterJob(business, seed);
 				case RoleIds.Owner: return new OwnerJob(business, seed);
 				case RoleIds.Client: return new ClientJob(business, seed);
 				default: throw new ArgumentException("Unknown role: " + roleId);
@@ -31,14 +32,15 @@ namespace WebArtWork.CoffeeShop
 			switch (roleId)
 			{
 				case RoleIds.Barista: return "Grind, pull, steam and hand over each drink. Good coffee brings tips.";
-				case RoleIds.Cashier: return "Take the order, add it up and give the right change.";
+				case RoleIds.Cashier: return "Take the order on the till, suggest something and give the right change.";
 				case RoleIds.Manager: return "Listen to guests and the team, and solve their problems.";
 				case RoleIds.PastryCook: return "Follow the recipe, mix, bake and fill the display.";
 				case RoleIds.Purchasing: return "Count the real stock and order what is missing.";
 				case RoleIds.Accountant: return "Collect the papers, sort them and work out the profit.";
 				case RoleIds.Marketing: return "Take a photo of the shop and post it for the right people.";
 				case RoleIds.Owner: return "Walk through your shop, with the reports on your tablet.";
-				case RoleIds.Client: return "Be a guest: choose, wait, drink and judge your own shop.";
+				case RoleIds.Client: return "Be a guest: order your way, drink and judge your own shop.";
+				case RoleIds.Waiter: return "Take orders at the tables, suggest something and bring it.";
 				default: return "Choose the right product, mop the floor and wipe the tables.";
 			}
 		}
@@ -151,8 +153,8 @@ namespace WebArtWork.CoffeeShop
 		}
 	}
 
-	/// <summary>Stands at the till: listens, adds up, takes the money and gives change.</summary>
-	public sealed class CashierJob : GuestJob
+	/// <summary>Stands at the till: listens, enters the order, suggests, takes the money and gives change.</summary>
+	public sealed class CashierJob : OrderJob
 	{
 		public static readonly int[] Money = { 200, 100, 50, 20, 10, 5, 2, 1 };
 
@@ -187,42 +189,33 @@ namespace WebArtWork.CoffeeShop
 
 		protected override void Plan(Order order)
 		{
-			var drink = Say.It(order.Drink.Name);
+			Note = Say.It("Listen to the guest");
+			// What this guest pays with is known, so the colleague teaches the right thing.
+			Skill = Learning.Find(RoleIds.Cashier, order.Card ? "Card payment" : "Cash and change");
+			TakeDown(order, Spot.Till, 0);
+		}
+
+		protected override void AfterOrder(Order order, string answer)
+		{
 			var total = (int)Math.Round(order.Amount);
 			var snack = order.Dessert || order.Sandwich;
-			Note = order.Dessert ? Say.It("Guest: {0} and a dessert, please.", drink) : order.Sandwich ? Say.It("Guest: {0} and a sandwich, please.", drink) : Say.It("Guest: {0}, please.", drink);
-
-			var names = new List<string> { drink };
-			while (names.Count < 4)
-			{
-				var other = Say.It(Pick(Catalog.Drinks).Name);
-				if (!names.Contains(other)) names.Add(other);
-			}
-			Ask(Spot.Till, Say.It("Enter the drink"), Say.It("Till"), Note, null, Item.None, names.ToArray()).Tip = Say.It("Listen first, then press exactly what the guest said.");
-
-			var price = (int)Math.Round(order.Price);
-			if (snack)
-			{
-				Ask(Spot.Till, Say.It("Add up the order"), Say.It("Till"), Say.It(order.Dessert ? "{0} costs {1}, the dessert {2}. How much is it together?" : "{0} costs {1}, the sandwich {2}. How much is it together?", drink, UiKit.Money(price), UiKit.Money(total - price)), null, Item.None,
-					UiKit.Money(total), UiKit.Money(total + 10), UiKit.Money(total - 10)).Tip = Say.It("Add the two prices: {0} and {1}.", UiKit.Money(price), UiKit.Money(total - price));
-				Add(StepKind.Do, Spot.Display, Say.It(order.Dessert ? "Take a dessert from the display" : "Take a sandwich from the display")).Tip = Say.It("The display is at the other end of the counter.");
-			}
-
+			JobStep pay;
 			if (order.Card)
 			{
-				Skill = Learning.Find(RoleIds.Cashier, "Card payment");
-				Add(StepKind.Wait, Spot.Till, Say.It("Hold out the card reader"), Timings.Card, snack ? Item.Dessert : Item.None, ShopSound.Good).Tip = Say.It("This guest pays by card. Hold out the reader and wait for the sound.");
+				pay = Add(StepKind.Wait, Spot.Till, Say.It("Hold out the card reader"), Timings.Card, Item.None, ShopSound.Good);
+				pay.Tip = Say.It("This guest pays by card. Hold out the reader and wait for the sound.");
 			}
 			else
 			{
 				var given = total <= 100 ? (Random.Next(2) == 0 ? 100 : 200) : total <= 200 ? 200 : 500;
 				if (given == total) given += 100;
-				Skill = Learning.Find(RoleIds.Cashier, "Cash and change");
-				var step = Add(StepKind.Change, Spot.Till, Say.It("Give change from {0}", UiKit.Money(given)), snack ? Item.Dessert : Item.None, ShopSound.Coin);
-				step.Change = given - total;
-				step.Tip = Say.It("Count up from {0} to {1}. Take the big notes first.", UiKit.Money(total), UiKit.Money(given));
-				step.Question = new WorkQuestion { Title = Say.It("Change"), Text = Say.It("The order is {0}. The guest gives you {1}.", UiKit.Money(total), UiKit.Money(given)) };
+				pay = Add(StepKind.Change, Spot.Till, Say.It("Give change from {0}", UiKit.Money(given)), Item.None, ShopSound.Coin);
+				pay.Change = given - total;
+				pay.Tip = Say.It("Count up from {0} to {1}. Take the big notes first.", UiKit.Money(total), UiKit.Money(given));
+				pay.Question = new WorkQuestion { Title = Say.It("Change"), Text = Say.It("The order is {0}. The guest gives you {1}.", UiKit.Money(total), UiKit.Money(given)) };
 			}
+			pay.Says = answer;
+			if (snack) Add(StepKind.Do, Spot.Display, Say.It(order.Dessert ? "Take a dessert from the display" : "Take a sandwich from the display")).Tip = Say.It("The display is at the other end of the counter.");
 			Add(StepKind.Do, Spot.HandOver, Say.It("Give the order and say thank you"), snack ? Item.Dessert : Item.Coffee, ShopSound.Coin).Tip = Say.It("Give the order and say thank you. People come back for that.");
 		}
 	}

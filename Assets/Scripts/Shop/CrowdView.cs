@@ -98,12 +98,60 @@ namespace WebArtWork.CoffeeShop
 			MoveUp();
 		}
 
+		/// <summary>The seats at the table of the player: nobody else sits down there.</summary>
+		readonly List<int> _kept = new List<int>();
+		const float AtTable = 1.3f;
+
+		static bool Near(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).sqrMagnitude < AtTable * AtTable;
+
+		/// <summary>A table where nobody sits, kept for the player; the first one when all are taken.</summary>
+		public int KeepTable(IReadOnlyList<Vector3> tables)
+		{
+			FreeKept();
+			var free = 0;
+			for (var i = 0; i < tables.Count; i++)
+			{
+				var taken = false;
+				for (var s = 0; s < _seatTaken.Length; s++) taken |= _seatTaken[s] && Near(_layout.Seats[s].position, tables[i]);
+				if (taken) continue;
+				free = i;
+				break;
+			}
+			for (var s = 0; s < _seatTaken.Length && tables.Count > 0; s++)
+			{
+				if (_seatTaken[s] || !Near(_layout.Seats[s].position, tables[free])) continue;
+				_seatTaken[s] = true;
+				_kept.Add(s);
+			}
+			return free;
+		}
+
+		public void FreeKept()
+		{
+			foreach (var seat in _kept)
+				if (seat < _seatTaken.Length) _seatTaken[seat] = false;
+			_kept.Clear();
+		}
+
+		/// <summary>Somebody who sits at this table, and stays while they are served; null when nobody does.</summary>
+		public Vector3? GuestAt(Vector3 table)
+		{
+			foreach (var customer in _inside)
+			{
+				if (customer.View.Moving || !Near(_layout.Seats[customer.Seat].position, table)) continue;
+				customer.LeaveAt = Mathf.Max(customer.LeaveAt, Time.time + 3f);
+				return customer.View.transform.position;
+			}
+			return null;
+		}
+
 		public int People => _all.Count - _pool.Count;
 
 		public void Use(ShopLayout layout)
 		{
 			_layout = layout;
 			_seatTaken = new bool[layout.Seats.Length];
+			_kept.Clear();
 		}
 
 		/// <summary>Clears the shop and fills it as the business says it is now: after loading, time away or a new interior.</summary>
@@ -136,6 +184,7 @@ namespace WebArtWork.CoffeeShop
 			_queue.Clear();
 			_inside.Clear();
 			for (var i = 0; i < _seatTaken.Length; i++) _seatTaken[i] = false;
+			_kept.Clear();
 			_pool.Clear();
 			foreach (var view in _all)
 			{
@@ -174,9 +223,11 @@ namespace WebArtWork.CoffeeShop
 
 		public void Serve(Sale sale)
 		{
-			if (sale.Visitor && _player != null)
+			if (sale.Visitor)
 			{
-				(_player.Served, _player.Sale) = (true, sale);
+				if (_player != null) (_player.Served, _player.Sale) = (true, sale);
+				// From the phone or the table: nobody in the queue moves.
+				else OrderHanded?.Invoke(sale, Plan.Till);
 				return;
 			}
 			foreach (var customer in _queue)

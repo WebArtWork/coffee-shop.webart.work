@@ -30,6 +30,16 @@ namespace WebArtWork.CoffeeShop
 		bool _open;
 		bool _cleanerIdle;
 
+		PersonView _waiter;
+		bool _waiterIdle, _waiterBack;
+		float _waiterNext;
+		int _waiterTable;
+		Vector3 _waiterGoes;
+		/// <summary>Where the waiter is wanted now: at the table of the player. Null when nobody has called.</summary>
+		public Vector3? WaiterCall { get; set; }
+		/// <summary>Where the waiter of the team is; null without one.</summary>
+		public Vector3? WaiterPlace => _waiter != null && _waiter.gameObject.activeSelf ? _waiter.transform.position : (Vector3?)null;
+
 		ShopPlan _plan = StandardPlan.Shared;
 
 		public void Refresh(Business business, ShopLayout layout)
@@ -44,6 +54,7 @@ namespace WebArtWork.CoffeeShop
 				_plan = plan;
 				_cleanerStop = 0;
 				if (_cleaner != null) _cleaner.Place(plan.CleanerStops[0], 180f);
+				if (_waiter != null) _waiter.Place(plan.Pickup.Stand, 0f);
 			}
 
 			var next = new Dictionary<string, int>();
@@ -60,6 +71,7 @@ namespace WebArtWork.CoffeeShop
 				view.Texting = idle;
 				view.Tired = Business.LooksTired(employee);
 				if (_cleaner == view) _cleanerIdle = idle;
+				if (_waiter == view) _waiterIdle = idle;
 				// The player took this person's place; a new player has them as the Mentor.
 				var replaced = employee.RoleId == business.ShiftRole && index == 0;
 				view.gameObject.SetActive(!replaced);
@@ -82,6 +94,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				if (_seen.Contains(pair.Key)) continue;
 				if (pair.Value == _cleaner) _cleaner = null;
+				if (pair.Value == _waiter) _waiter = null;
 				Destroy(pair.Value.gameObject);
 				_people.Remove(pair.Key);
 			}
@@ -121,6 +134,12 @@ namespace WebArtWork.CoffeeShop
 					view.Speed = 1.1f;
 					view.Place(_plan.CleanerStops[0], 180f);
 					break;
+				case RoleIds.Waiter:
+					if (_waiter == view) break;
+					_waiter = view;
+					view.Speed = 1.5f;
+					view.Place(_plan.Pickup.Stand, 0f);
+					break;
 			}
 		}
 
@@ -130,8 +149,39 @@ namespace WebArtWork.CoffeeShop
 			view.Working = works && _open;
 		}
 
+		/// <summary>Between the shelf at the bar and the tables, with a cup on the way there; at once to whoever calls.</summary>
+		void Wait()
+		{
+			if (_waiter == null || !_waiter.gameObject.activeSelf || !_open) return;
+			if (WaiterCall is Vector3 call)
+			{
+				if ((_waiterGoes - call).sqrMagnitude < 0.01f) return;
+				_waiterGoes = call;
+				Send(call, true);
+				return;
+			}
+			if (_waiterIdle || _waiter.Moving || Time.time < _waiterNext) return;
+			_waiterBack = !_waiterBack;
+			if (_waiterBack) Send(_plan.Pickup.Stand, false);
+			else Send(_plan.CleanerStops[_waiterTable++ % _plan.CleanerStops.Length], true);
+		}
+
+		void Send(Vector3 to, bool cup)
+		{
+			var waiter = _waiter;
+			waiter.Working = false;
+			waiter.Cup.SetActive(cup);
+			_waiterGoes = to;
+			waiter.Walk(() =>
+			{
+				waiter.Cup.SetActive(false);
+				_waiterNext = Time.time + 3f;
+			}, _plan.Way(waiter.transform.position, to).ToArray());
+		}
+
 		void Update()
 		{
+			Wait();
 			if (_cleaner == null || _cleanerIdle || !_cleaner.gameObject.activeSelf || !_open || _cleaner.Moving || Time.time < _cleanerNext) return;
 			_cleanerStop = (_cleanerStop + 1) % _plan.CleanerStops.Length;
 			_cleaner.Working = false;
