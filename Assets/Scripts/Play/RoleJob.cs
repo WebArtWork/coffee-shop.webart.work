@@ -11,6 +11,8 @@ namespace WebArtWork.CoffeeShop
 		Beans, Milk, CupStock,
 		AccountantDesk, MarketingDesk, PurchasingDesk,
 		Cleaning, ShiftBoard, Guest, Stain, Table, Sign,
+		/// <summary>The two places of a guest move with the queue: <see cref="RolePlay"/> makes them, no room has them.</summary>
+		Queue, Pickup,
 	}
 
 	/// <summary>What the player holds.</summary>
@@ -57,6 +59,8 @@ namespace WebArtWork.CoffeeShop
 			Finished?.Invoke(result);
 			return true;
 		}
+
+		protected void Report(WorkResult result) => Finished?.Invoke(result);
 
 		protected JobStep Add(StepKind kind, Spot spot, string text, Item hand, ShopSound sound = ShopSound.Click)
 		{

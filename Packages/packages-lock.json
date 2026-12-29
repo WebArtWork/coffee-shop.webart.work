@@ -42,6 +42,14 @@
       "dependencies": {},
       "hash": "03cdcfd0d1667b6fdb2b16caaff73f5193c1aaec"
     },
+    "com.itkamianets.3d-unity-devices": {
+      "version": "file:com.itkamianets.3d-unity-devices",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.unity.ugui": "2.7.0"
+      }
+    },
     "com.itkamianets.3d-unity-graybox": {
       "version": "https://github.com/IT-Kamianets/3d-unity-graybox.git#v0.2.0",
       "depth": 0,

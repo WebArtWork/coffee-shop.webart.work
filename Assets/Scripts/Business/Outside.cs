@@ -311,7 +311,8 @@ namespace WebArtWork.CoffeeShop
 				for (var left = TeamQueue; left > 0; left--)
 				{
 					Lose(1);
-					TakeFromLine(false);
+					var waiter = TakeFromLine(false);
+					if (IsVisitor(waiter)) VisitEnds(VisitState.Left);
 					listener?.CustomerLeft(false, null);
 				}
 			}

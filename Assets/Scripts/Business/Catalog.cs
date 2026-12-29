@@ -7,6 +7,9 @@ namespace WebArtWork.CoffeeShop
 	/// <summary>Stable ids of the roles. They go into the save: never rename them.</summary>
 	public static class RoleIds
 	{
+		/// <summary>The player as themself and as a guest. Nobody is hired for these two.</summary>
+		public const string Owner = "owner";
+		public const string Client = "client";
 		public const string Barista = "barista";
 		public const string Cashier = "cashier";
 		public const string Manager = "manager";
@@ -328,6 +331,12 @@ namespace WebArtWork.CoffeeShop
 		static readonly Dictionary<string, Interior> InteriorsById = ById(Interiors, i => i.Id);
 
 		public static Role Role(string id) => Find(RolesById, id);
+
+		/// <summary>What the player can be besides the eight jobs: the owner, who has the reports, and a guest.</summary>
+		public static readonly IReadOnlyList<Role> Visitors = new[] { new Role { Id = RoleIds.Owner, Name = "Owner" }, new Role { Id = RoleIds.Client, Name = "Client" } };
+		public static bool IsVisitor(string id) => id == RoleIds.Owner || id == RoleIds.Client;
+		/// <summary>Whoever the player is now, a job or not.</summary>
+		public static string PersonName(string id) => id == RoleIds.Owner ? Visitors[0].Name : id == RoleIds.Client ? Visitors[1].Name : Role(id).Name;
 		/// <summary>Null for an unknown id and when no plan is chosen.</summary>
 		public static Plan Plan(string id)
 		{

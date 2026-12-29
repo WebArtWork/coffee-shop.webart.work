@@ -421,6 +421,13 @@ namespace WebArtWork.CoffeeShop
 
 		void IBusinessListener.CustomerLeft(bool mine, Review review)
 		{
+			var visit = Business.Visit;
+			if (visit != null && Crowd.PlayerWaits && (visit.State == VisitState.Left || visit.State == VisitState.SoldOut))
+			{
+				Crowd.PlayerLeaves();
+				Sounds.Play(ShopSound.No);
+				return;
+			}
 			Crowd.GiveUp(mine);
 			if (mine) Sounds.Play(ShopSound.No);
 		}

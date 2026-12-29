@@ -90,6 +90,64 @@ namespace WebArtWork.CoffeeShop
 			Place(picture.gameObject, x, y, size, size);
 		}
 
+		/// <summary>One star of a rating, drawn with the letters of the page.</summary>
+		public static void Star(Transform parent, float x, float y, float size, Color colour)
+		{
+			if (_star == null)
+			{
+				const int side = 96;
+				var texture = new Texture2D(side, side, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+				for (var py = 0; py < side; py++)
+					for (var px = 0; px < side; px++)
+					{
+						var at = new Vector2(px + 0.5f - side / 2f, py + 0.5f - side / 2f + 3f);
+						// The edge between a tip and the next inner corner, folded into one tenth of the circle.
+						var angle = Mathf.Abs(Mathf.DeltaAngle(Mathf.Round(Mathf.Atan2(at.x, at.y) * Mathf.Rad2Deg / 72f) * 72f, Mathf.Atan2(at.x, at.y) * Mathf.Rad2Deg)) * Mathf.Deg2Rad;
+						var p = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * at.magnitude;
+						var tip = new Vector2(0f, 46f);
+						var corner = new Vector2(Mathf.Sin(Mathf.PI / 5f), Mathf.Cos(Mathf.PI / 5f)) * 21f;
+						var edge = (corner - tip).normalized;
+						texture.SetPixel(px, py, new Color(1f, 1f, 1f, Mathf.Clamp01(-(edge.y * -(p.x - tip.x) + edge.x * (p.y - tip.y)) + 0.5f)));
+					}
+				texture.Apply();
+				_star = Sprite.Create(texture, new Rect(0, 0, side, side), new Vector2(0.5f, 0.5f));
+				_star.name = "Star";
+			}
+			var box = UiBuilder.Box("Star", parent, Vector2.up, Vector2.up, colour);
+			box.GetComponent<Image>().sprite = _star;
+			Place(box, x, y, size, size);
+		}
+
+		static Sprite _star, _arrow;
+
+		/// <summary>An arrow that points up; turn it with its rotation.</summary>
+		public static RectTransform Arrow(Transform parent, float size, Color colour)
+		{
+			if (_arrow == null)
+			{
+				const int side = 64;
+				var texture = new Texture2D(side, side, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+				for (var y = 0; y < side; y++)
+					for (var x = 0; x < side; x++)
+					{
+						var off = Mathf.Abs(x + 0.5f - side / 2f);
+						// A head like a navigation arrow: a triangle with a notch below.
+						var inside = Mathf.Min((62f - y) * 0.44f - off, y - 2f - (26f - off) * 0.62f);
+						texture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(inside)));
+					}
+				texture.Apply();
+				_arrow = Sprite.Create(texture, new Rect(0, 0, side, side), new Vector2(0.5f, 0.5f));
+				_arrow.name = "Arrow";
+			}
+			var box = UiBuilder.Box("Arrow", parent, Vector2.one * 0.5f, Vector2.one * 0.5f, colour);
+			box.GetComponent<Image>().sprite = _arrow;
+			box.GetComponent<Image>().raycastTarget = false;
+			var rect = (RectTransform)box.transform;
+			rect.pivot = Vector2.one * 0.5f;
+			rect.sizeDelta = Vector2.one * size;
+			return rect;
+		}
+
 		/// <summary>One line to type or paste in.</summary>
 		public InputField Input(Transform parent, string name, string hint, string text, float x, float y, float width, float height, int size, Action<string> onChange)
 		{

@@ -64,6 +64,40 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The guest the player serves.</summary>
 		Customer _held;
 
+		/// <summary>The player as a guest: a place in the queue without a body.</summary>
+		Customer _player;
+		public bool PlayerWaits => _player != null;
+		/// <summary>The player's place in the queue, or the free one at its end.</summary>
+		public int PlayerPlace => _player == null ? _queue.Count : _queue.IndexOf(_player);
+
+		public void JoinPlayer()
+		{
+			var place = _queue.Count;
+			_player = new Customer { View = Take() };
+			_player.View.Unseen = true;
+			_player.View.Hide(true);
+			_player.View.Place(Plan.Queue(place), Plan.QueueYaw(place));
+			_queue.Add(_player);
+		}
+
+		/// <summary>The player goes back to managing: somebody else waits in this place now.</summary>
+		public void ReleasePlayer()
+		{
+			if (_player == null) return;
+			_player.View.Unseen = false;
+			_player = null;
+		}
+
+		/// <summary>The player got nothing and steps out of the queue.</summary>
+		public void PlayerLeaves()
+		{
+			if (_player == null) return;
+			_queue.Remove(_player);
+			Return(_player.View);
+			_player = null;
+			MoveUp();
+		}
+
 		public int People => _all.Count - _pool.Count;
 
 		public void Use(ShopLayout layout)
@@ -97,6 +131,7 @@ namespace WebArtWork.CoffeeShop
 		public void Clear()
 		{
 			_held = null;
+			ReleasePlayer();
 			DropBox();
 			_queue.Clear();
 			_inside.Clear();
@@ -139,9 +174,14 @@ namespace WebArtWork.CoffeeShop
 
 		public void Serve(Sale sale)
 		{
+			if (sale.Visitor && _player != null)
+			{
+				(_player.Served, _player.Sale) = (true, sale);
+				return;
+			}
 			foreach (var customer in _queue)
 			{
-				if (customer.Served || customer == _held) continue;
+				if (customer.Served || customer == _held || customer == _player) continue;
 				customer.Served = true;
 				customer.Sale = sale;
 				return;
@@ -187,7 +227,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>A guest lost patience: the player's own, or the first of the others who still waits.</summary>
 		public void GiveUp(bool held)
 		{
-			var customer = held ? _held : _queue.Find(c => !c.Served && c != _held);
+			var customer = held ? _held : _queue.Find(c => !c.Served && c != _held && c != _player);
 			if (held) _held = null;
 			if (customer == null || !_queue.Remove(customer)) return;
 			var view = customer.View;
@@ -254,6 +294,7 @@ namespace WebArtWork.CoffeeShop
 		public void SendHome()
 		{
 			_held = null;
+			if (_player != null && !_player.Served) PlayerLeaves();
 			for (var i = _queue.Count - 1; i >= 0; i--)
 			{
 				if (_queue[i].Served) continue;
@@ -284,12 +325,20 @@ namespace WebArtWork.CoffeeShop
 			if (_queue.Count == 0 || Time.time < _nextHandOver) return;
 			var at = _queue.FindIndex(c => c.Served && !c.View.Moving);
 			// Somebody the team served may pass the guest who waits for the player, but nobody else.
-			if (at < 0 || (at > 0 && _queue[0] != _held)) return;
+			if (at < 0 || (at > 0 && _queue[0] != _held && _queue[0] != _player)) return;
 			var first = _queue[at];
 
 			// Quick enough that the crowd on screen never falls behind the business.
 			_nextHandOver = Time.time + 0.45f;
 			_queue.RemoveAt(at);
+			if (first == _player)
+			{
+				_player = null;
+				OrderHanded?.Invoke(first.Sale, first.View.transform.position);
+				Return(first.View);
+				MoveUp();
+				return;
+			}
 			first.View.Cup.SetActive(true);
 			if (first.Sale.Unpaid)
 			{
@@ -372,6 +421,7 @@ namespace WebArtWork.CoffeeShop
 			if (_walkSpeed <= 0f) _walkSpeed = view.Speed;
 			view.Speed = _walkSpeed;
 			view.Working = false;
+			view.Unseen = false;
 			view.Carrying = false;
 			view.Dress(Basis, regular != null ? RegularLooks + regular.Id * 11 : _number++, false, Palette.Brand);
 			return view;

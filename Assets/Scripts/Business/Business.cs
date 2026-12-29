@@ -21,6 +21,8 @@ namespace WebArtWork.CoffeeShop
 		public bool Refund;
 		/// <summary>Paid by card, not in cash.</summary>
 		public bool Card;
+		/// <summary>The guest is the player.</summary>
+		public bool Visitor;
 	}
 
 	/// <summary>What happens in the shop minute by minute. Only the live shop listens; nobody does while time away is calculated.</summary>
@@ -531,8 +533,12 @@ namespace WebArtWork.CoffeeShop
 				s.ServicePart -= 1;
 				var waiter = TakeFromLine(false);
 				_guest = RegularOf(waiter.Number);
+				var visitor = IsVisitor(waiter);
+				_wanted = visitor ? Array.IndexOf(AllDrinks, Visit.Drink) : -1;
 				var order = NextOrder(_teamOrder, out var missing);
+				_wanted = -1;
 				if (order == null) LeaveWithout(waiter, missing, listener);
+				else if (visitor) ServeVisitor(order, waiter, listener);
 				else ServeByTeam(order, waiter, listener);
 				_guest = null;
 			}
@@ -656,14 +662,14 @@ namespace WebArtWork.CoffeeShop
 			var luck = Chance.Mix((ulong)(++s.CustomerNumber) * 2654435761);
 			var hour = Math.Min(OpenHours - 1, TickOfDay / HourTicks);
 			var usual = _guest == null ? -1 : Favourite(_guest, hour);
-			var line = usual >= 0 ? usual : ChooseDrink(Chance.Unit(luck), hour);
+			var line = _wanted >= 0 ? _wanted : usual >= 0 ? usual : ChooseDrink(Chance.Unit(luck), hour);
 			var drink = AllDrinks[line];
-			var plant = _guest == null && NeedsMilk(drink) && Chance.Of(s.CustomerNumber, 201) < PlantMilkShare;
+			var plant = _wanted < 0 && _guest == null && NeedsMilk(drink) && Chance.Of(s.CustomerNumber, 201) < PlantMilkShare;
 			var lacks = Lacks(drink.Recipe, plant);
 			if (lacks >= 0)
 			{
 				SoldOut(missing = lacks);
-				line = Chance.Of(s.CustomerNumber, 202) < TakesAnother ? Another(s.CustomerNumber, plant) : -1;
+				line = _wanted < 0 && Chance.Of(s.CustomerNumber, 202) < TakesAnother ? Another(s.CustomerNumber, plant) : -1;
 				if (line < 0) return null;
 				drink = AllDrinks[line];
 				plant = false;
@@ -671,13 +677,13 @@ namespace WebArtWork.CoffeeShop
 			order.Kind = KindOf(s.CustomerNumber);
 			var stays = order.Kind != GuestKind.Hurry && s.SeatsBusy < _seats;
 			var chance = (stays ? 0.30 : 0.12) * _dessertFactor * (s.FreshDesserts > 0 ? FreshDessertsFactor : 1) * _dessertTaste * DessertHours[hour];
-			var dessert = Chance.Unit(Chance.Mix(luck + 2)) < chance;
+			var dessert = _wanted < 0 && Chance.Unit(Chance.Mix(luck + 2)) < chance;
 			if (dessert && (lacks = LacksDesserts()) >= 0)
 			{
 				SoldOut(lacks);
 				dessert = false;
 			}
-			var sandwich = !dessert && _sandwichTaste > 0 && Chance.Of(s.CustomerNumber, 240) < SandwichShare * _sandwichTaste * SandwichHours[hour];
+			var sandwich = !dessert && _wanted < 0 && _sandwichTaste > 0 && Chance.Of(s.CustomerNumber, 240) < SandwichShare * _sandwichTaste * SandwichHours[hour];
 			if (sandwich && !_shelves[Sandwiches].Has(1 + Reserved(Sandwiches)))
 			{
 				SoldOut(Sandwiches);
@@ -742,7 +748,11 @@ namespace WebArtWork.CoffeeShop
 		{
 			var s = State;
 			// Whoever still waits at closing time goes home without coffee.
-			foreach (var waiter in s.Line) Disappointed(waiter.Number, 0.05, listener);
+			foreach (var waiter in s.Line)
+			{
+				if (IsVisitor(waiter)) VisitEnds(VisitState.Left);
+				Disappointed(waiter.Number, 0.05, listener);
+			}
 			Lose(s.Queue);
 			s.HourLost = 0;
 			s.Queue = 0;

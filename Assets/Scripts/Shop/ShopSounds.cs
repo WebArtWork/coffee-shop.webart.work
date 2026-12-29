@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {
-	public enum ShopSound { Click, Coin, Buy, Hire, No, DoorBell, DayEnd, Grind, Pour, Scrub, Shutter, Good, Generator }
+	public enum ShopSound { Click, Coin, Buy, Hire, No, DoorBell, DayEnd, Grind, Pour, Scrub, Shutter, Good, Generator, Buzz }
 
 	/// <summary>The sounds of the shop, made in code by 3d-unity-synth: no audio files.</summary>
 	[RequireComponent(typeof(SoundBoard))]
@@ -36,6 +36,7 @@ namespace WebArtWork.CoffeeShop
 				Rush("Shutter", 0.09f, 0.3f, 0.2f, 60f),
 				Notes("Good", 0.08f, 0.24f, 880f, 1175f),
 				Rush("Generator", GeneratorSeconds + 0.15f, 0.09f, 0.95f, 24f),
+				Tone.Build("Buzz", 0.42f, t => (t < 0.16f || t > 0.24f ? 1f : 0f) * Mathf.Sign(Mathf.Sin(t * 1130f)) * 0.07f * Mathf.Clamp01((0.42f - t) / 0.03f)),
 			}, 0.16f);
 			Mute(EngineStorage.Current.GetInt(MutedKey, 0) == 1);
 		}

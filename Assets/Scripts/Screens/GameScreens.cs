@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ITKamianets.Engine.Devices;
 using ITKamianets.Engine.Input;
 using ITKamianets.Engine.Journal;
 using ITKamianets.Engine.TopDown;
@@ -16,11 +17,42 @@ namespace WebArtWork.CoffeeShop
 		public OverheadCamera Overhead;
 		public Camera Lens;
 
-		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu, Page }
+		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu, Page, Alerts, Visit }
 
-		static readonly Place[] Places = { Place.Work, Place.Shop, Place.Team, Place.Software, Place.Interior, Place.Page, Place.Reports, Place.Menu };
+		/// <summary>What the bar at the bottom opens. The shop, the reports and the alerts are on the phones of the manager and the owner.</summary>
+		static readonly Place[] Places = { Place.Work, Place.Team, Place.Software, Place.Interior, Place.Page, Place.Menu };
 
 		public Place Current { get; private set; }
+		/// <summary>Whose phone the player looks at; null when a panel is no phone.</summary>
+		public string Phone { get; private set; }
+		public MountedScreen DeviceScreen => _play.Screen;
+		RectTransform _frame;
+
+		/// <summary>What is on the phone of a role. The page of the shop is for everybody.</summary>
+		public static Place[] AppsOf(string roleId)
+		{
+			switch (roleId)
+			{
+				case RoleIds.Manager: return new[] { Place.Shop, Place.Alerts, Place.Page };
+				case RoleIds.Owner: return new[] { Place.Reports, Place.Alerts, Place.Page };
+				case RoleIds.Client: return new[] { Place.Visit, Place.Page };
+				default: return new[] { Place.Page };
+			}
+		}
+
+		/// <summary>Takes the phone of a role into the hand: from above, or in a shift.</summary>
+		public void OpenPhone(string roleId, Place app = Place.None)
+		{
+			var apps = AppsOf(roleId);
+			if (Playing)
+			{
+				if (!Game.Play.CanTakePhone) return;
+				Game.Play.OnPhone = true;
+			}
+			Phone = roleId;
+			Current = Array.IndexOf(apps, app) >= 0 ? app : apps[0];
+			Rebuild();
+		}
 
 		UiKit _kit;
 		readonly Dictionary<Place, Button> _nav = new Dictionary<Place, Button>();
@@ -43,7 +75,7 @@ namespace WebArtWork.CoffeeShop
 		Text _cash, _today, _clock, _status, _date, _next, _rating, _condition;
 		double _shownCash;
 		Rect _lastSafe;
-		float _nextLive, _nextNews;
+		float _nextLive, _nextNews, _showVisitAt;
 
 		void Start()
 		{
@@ -66,11 +98,21 @@ namespace WebArtWork.CoffeeShop
 
 			_kit.Clicked = () => Game.Sounds.Play(ShopSound.Click);
 			_page = new PagePanel(_kit, Game, PhotoBooth.Create(Game, Lens));
-			_panels = new Panels(_kit, Game, _page);
+			_panels = new Panels(_kit, Game, _page) { PhoneAsked = role => OpenPhone(role) };
 			BuildTop();
 			BuildPlaces(pad);
 			_play = new PlayScreen(_kit, Game, Lens, canvas.transform, _safe);
-			Game.Play.Started += () => ShowManaging(false);
+			_play.PhoneAsked += () => OpenPhone(Game.Play.RoleId);
+			Game.Play.Started += () =>
+			{
+				_panels.LastVisit = null;
+				ShowManaging(false);
+				if (Game.Play.Job is ClientJob client) client.Over += visit =>
+				{
+					_panels.LastVisit = visit;
+					_showVisitAt = Time.unscaledTime + 1.2f;
+				};
+			};
 			Game.Play.Ended += ShowShift;
 
 			_shownCash = Game.Business.State.Cash;
@@ -151,7 +193,7 @@ namespace WebArtWork.CoffeeShop
 
 		void BuildPlaces(CameraPad pad)
 		{
-			const float width = 166f;
+			const float width = 178f;
 			const float gap = 10f;
 			var bar = _bar = _kit.Card("Places", _safe, 0, 0, Places.Length * (width + gap) + gap, 96, Palette.Cream);
 			bar.anchorMin = bar.anchorMax = bar.pivot = new Vector2(0.5f, 0f);
@@ -181,10 +223,16 @@ namespace WebArtWork.CoffeeShop
 
 		void ShowShift(ShiftSummary shift)
 		{
+			_showVisitAt = 0f;
 			ShowManaging(true);
+			if (shift.Visit != null)
+			{
+				ShowMessage("Your visit is over", Say.It("You ordered: {0}", Say.It(shift.Visit.Drink.Name)) + "\n" + Say.It("Time in the queue: {0} min", shift.Visit.Waited) + "\n" + Say.It("Your honest review: {0} of 5", shift.Visit.Stars) + "\n" + Say.It("You remember most: {0}", Say.It(Panels.Remembers(shift.Visit.Reason))), "Back to the business", null);
+				return;
+			}
 			if (shift.Tasks == 0) return;
 			var known = string.Join(", ", shift.Mastered.ConvertAll(s => Say.It(s.Name)));
-			var lines = Say.It("Role: {0}", Say.It(Catalog.Role(shift.RoleId).Name)) + "\n" + Say.It("Tasks done: {0}", shift.Tasks) + "\n" + Say.It("Quality: {0}%", Math.Round(shift.Quality * 100));
+			var lines = Say.It("Role: {0}", Say.It(Catalog.PersonName(shift.RoleId))) + "\n" + Say.It("Tasks done: {0}", shift.Tasks) + "\n" + Say.It("Quality: {0}%", Math.Round(shift.Quality * 100));
 			if (shift.Money > 0) lines += "\n" + Say.It("Sales and tips by your hands: {0}", UiKit.Money(shift.Money));
 			if (shift.Desserts > 0) lines += "\n" + Say.It("Fresh desserts: {0}", shift.Desserts);
 			if (shift.Minutes > 0) lines += "\n" + Say.It("Your work lasts for {0} min in the shop", shift.Minutes);
@@ -198,21 +246,63 @@ namespace WebArtWork.CoffeeShop
 		public void Open(Place place)
 		{
 			Current = place;
+			Game.Play.OnPhone = false;
+			// These have no other place than a phone.
+			Phone = place == Place.Shop ? RoleIds.Manager : place == Place.Reports || place == Place.Alerts ? RoleIds.Owner : place == Place.Visit ? RoleIds.Client : null;
+			Rebuild();
+		}
+
+		const float FrameEdge = 20f, FrameHead = 58f, FrameApps = 92f;
+
+		/// <summary>The phone around the panel: whose it is on top, the apps below.</summary>
+		RectTransform BuildFrame()
+		{
+			var frame = _kit.Card("PhoneFrame", _safe, 0, 0, Panels.Width + FrameEdge * 2, Panels.Height + FrameHead + FrameApps, Palette.Ink, 1.8f);
+			frame.anchorMin = frame.anchorMax = frame.pivot = Playing ? new Vector2(0.5f, 0.5f) : new Vector2(1f, 0.5f);
+			frame.anchoredPosition = Playing ? Vector2.zero : new Vector2(-24f, 0f);
+			_kit.Picture(frame, "Logo", "waiter-cloud", FrameEdge + 6, 9, 42);
+			_kit.Text(frame, Say.It("Phone: {0}", Say.It(Catalog.PersonName(Phone))), FrameEdge + 62, 0, 500, FrameHead, 26, Palette.Cream, TextAnchor.MiddleLeft, true, false);
+			_phoneClock = _kit.Text(frame, "", Panels.Width - 180, 0, 190, FrameHead, 26, Palette.Cream, TextAnchor.MiddleRight, true, false);
+			var apps = AppsOf(Phone);
+			const float gap = 10f;
+			var wide = (Panels.Width - gap * apps.Length) / (apps.Length + 1);
+			for (var i = 0; i < apps.Length; i++)
+			{
+				var app = apps[i];
+				var button = _kit.Button(frame, NameOf(app), FrameEdge + i * (wide + gap), FrameHead + Panels.Height + 14, wide, 62, app == Current ? UiKit.Look.Accent : UiKit.Look.Quiet, () => OpenApp(app), 25);
+				button.name = "App " + app;
+			}
+			_kit.Button(frame, "Put away", FrameEdge + apps.Length * (wide + gap), FrameHead + Panels.Height + 14, wide, 62, UiKit.Look.Primary, () => Open(Place.None), 25);
+			return frame;
+		}
+
+		Text _phoneClock;
+
+		void OpenApp(Place app)
+		{
+			Current = app;
 			Rebuild();
 		}
 
 		void Rebuild()
 		{
 			if (_panel != null) Destroy(_panel.gameObject);
-			_panel = null;
+			if (_frame != null) Destroy(_frame.gameObject);
+			_panel = _frame = null;
+			_phoneClock = null;
+			_bar.gameObject.SetActive(!Playing && Phone == null);
 			_panelLive = null;
 			foreach (var pair in _nav) UiKit.SetState(pair.Value, true, pair.Key == Current ? UiKit.Look.Primary : UiKit.Look.Quiet, NameOf(pair.Key));
 
 			if (Current != Place.None)
 			{
-				_panel = _kit.Card("Panel", _safe, 0, 0, Panels.Width, Panels.Height, Palette.Cream);
-				_panel.anchorMin = _panel.anchorMax = _panel.pivot = Vector2.one;
-				_panel.anchoredPosition = new Vector2(-24f, -148f);
+				if (Phone != null) _frame = BuildFrame();
+				_panel = _kit.Card("Panel", _frame != null ? _frame : _safe, FrameEdge, FrameHead, Panels.Width, Panels.Height, Palette.Cream);
+				if (_frame == null)
+				{
+					_panel.anchorMin = _panel.anchorMax = _panel.pivot = Vector2.one;
+					_panel.anchoredPosition = new Vector2(-24f, -148f);
+				}
 				_panelLive = _panels.Fill(Current, _panel, Rebuild);
 				var close = _kit.Button(_panel, "X", Panels.Width - 84, 20, 60, 60, UiKit.Look.Quiet, () => Open(Place.None), 26);
 				close.transform.SetAsLastSibling();
@@ -417,11 +507,19 @@ namespace WebArtWork.CoffeeShop
 			var input = EngineInput.Default;
 			if (_message == null && input.UI.Pause.WasPressedThisFrame())
 			{
-				if (Playing) _play.TogglePause();
+				if (Playing && Phone == null) _play.TogglePause();
+				else if (Phone != null) Open(Place.None);
 				else Open(Current == Place.None ? Place.Menu : Place.None);
 			}
 			Overhead.enabled = _message == null && !Playing;
 			_play.Update();
+			if (Playing && Phone == null && _message == null && input.Player.ToggleView.WasPressedThisFrame()) OpenPhone(Game.Play.RoleId);
+			// The review comes when the cup is empty.
+			if (_showVisitAt > 0f && Time.unscaledTime >= _showVisitAt && Game.Play.CanTakePhone)
+			{
+				_showVisitAt = 0f;
+				if (Playing && Game.Play.RoleId == RoleIds.Client) OpenPhone(RoleIds.Client, Place.Visit);
+			}
 
 			var state = Game.Business.State;
 			// Money rolls to its new value instead of jumping.
@@ -435,6 +533,9 @@ namespace WebArtWork.CoffeeShop
 				ShowNumbers(state);
 				ShowOther();
 				ShowAlert();
+				if (_phoneClock != null) UiBuilder.SetText(_phoneClock, UiKit.Clock(Game.Business.ClockHours));
+				// Menu, stock and alerts are the work of a manager, the page that of marketing.
+				if (Playing && Phone != null && (Phone == RoleIds.Manager && Current != Place.Page || Phone == RoleIds.Marketing)) Game.Business.PlayerWorks();
 				_panelLive?.Invoke();
 			}
 			_floaters.Update(Game.Staff.Tags);
@@ -456,22 +557,25 @@ namespace WebArtWork.CoffeeShop
 			if (_message != null) _message.SetAsLastSibling();
 		}
 
-		/// <summary>The buttons of the page and of the software tell how many reviews and failures are new.</summary>
+		/// <summary>The phone of the manager or the owner asks for attention.</summary>
+		bool Waits => Panels.NeedsLook(Game.Business, RoleIds.Manager) || Panels.NeedsLook(Game.Business, RoleIds.Owner);
+
+		/// <summary>The buttons tell how many reviews and failures are new.</summary>
 		string NameOf(Place place)
 		{
 			var unseen = Game.Business.State.Reviews.Unseen;
 			if (place == Place.Page && unseen > 0) return Say.It("Page ({0})", unseen);
-			if (place == Place.Shop && Game.Business.SomethingRunsOut) return Say.It("Shop (!)");
+			if (place == Place.Work && Waits) return "Work (!)";
+			if (place == Place.Shop && Game.Business.SomethingRunsOut) return "Shop (!)";
 			var failures = Game.Business.State.Journal.UnseenFailures;
-			return place == Place.Software && failures > 0 ? Say.It("Software ({0})", failures) : place.ToString();
+			return place == Place.Alerts && failures > 0 ? Say.It("Alerts ({0})", failures) : place.ToString();
 		}
 
 		void ShowNumbers(BusinessState state)
 		{
 			var business = Game.Business;
 			UiBuilder.SetText(_nav[Place.Page].GetComponentInChildren<Text>(), Say.It(NameOf(Place.Page)));
-			UiKit.SetState(_nav[Place.Shop], true, Current == Place.Shop ? UiKit.Look.Primary : business.SomethingRunsOut ? UiKit.Look.Danger : UiKit.Look.Quiet, NameOf(Place.Shop));
-			UiBuilder.SetText(_nav[Place.Software].GetComponentInChildren<Text>(), Say.It(NameOf(Place.Software)));
+			UiKit.SetState(_nav[Place.Work], true, Current == Place.Work ? UiKit.Look.Primary : Waits ? UiKit.Look.Danger : UiKit.Look.Quiet, NameOf(Place.Work));
 			UiBuilder.SetText(_today, Say.It("Today {0}", UiKit.Signed(state.Today.Profit)));
 			UiBuilder.SetText(_clock, Say.It("Day {0}", business.Day) + "   " + UiKit.Clock(business.ClockHours));
 			UiBuilder.SetText(_status, !state.Open ? Say.It("Closed") : business.Moving ? Say.It("Moving: opens on day {0}", state.ReadyDay) : business.IsNight ? Say.It("Night: opens at 08:00") : business.SupplyNow == Supply.Closed ? Say.It(business.NoPowerNow ? "No power: the doors are closed" : "No water: the doors are closed") : business.SupplyNow == Supply.Candles ? Say.It("Open by candlelight, {0} waiting", state.Queue) : state.Queue == 0 ? Say.It("Open, no queue") : Say.It("Open, {0} waiting", state.Queue));

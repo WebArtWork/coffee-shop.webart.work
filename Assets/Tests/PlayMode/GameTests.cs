@@ -149,7 +149,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			foreach (var sign in UnityEngine.Object.FindObjectsByType<TextMesh>()) texts.Add(sign.text);
 			foreach (var text in texts)
 			{
-				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|VRoom|QR|Waiter Cloud( Pro)?|waiter\\.cloud|^Start$|^Pro$|тариф Pro|Тариф Pro|тарифом Pro|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|^X$", "");
+				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|VRoom|QR|Waiter Cloud( Pro)?|waiter\\.cloud|^Start$|^Pro$|тариф Pro|Тариф Pro|тарифом Pro|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|\\[V\\]|^X$", "");
 				Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(rest, "[A-Za-z]"), where + " still shows: " + text);
 			}
 		}
@@ -929,10 +929,15 @@ namespace WebArtWork.CoffeeShop.Tests
 			for (var i = 0; i < Business.DayTicks * 60 && (Claimable() == null || business.BlindSpot(out _) == null); i++) business.Advance(1);
 			var failure = Claimable();
 			Assert.Greater(business.State.Journal.UnseenFailures, 0);
-			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Software);
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			screens.Open(GameScreens.Place.Software);
 			yield return null;
 			AssertUkrainian("Programs");
-			yield return Press("Activities");
+			yield return Press("More software");
+			AssertUkrainian("More software");
+			screens.OpenPhone(RoleIds.Manager, GameScreens.Place.Alerts);
+			yield return null;
+			yield return null;
 			Assert.AreEqual(0, business.State.Journal.UnseenFailures);
 			AssertUkrainian("Failures");
 			yield return Press("Handle activity " + failure.Id);
@@ -943,6 +948,94 @@ namespace WebArtWork.CoffeeShop.Tests
 			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Reports);
 			yield return null;
 			AssertUkrainian("Reports");
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>The bar at the bottom has no shop and no reports: they are on the phones of the manager and the owner.</summary>
+		[UnityTest]
+		public IEnumerator Phones_HoldWhatTheBarDoesNot()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			Assert.IsNull(Find("Shop"));
+			Assert.IsNull(Find("Reports"));
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			screens.Open(GameScreens.Place.Work);
+			yield return Press("Phone " + RoleIds.Manager);
+			Assert.AreEqual(GameScreens.Place.Shop, screens.Current);
+			Assert.IsNull(Find("App Reports"), "Only the owner sees the reports");
+			yield return Press("App Alerts");
+			yield return Press("App Page");
+			yield return Press("Put away");
+			Assert.AreEqual(GameScreens.Place.None, screens.Current);
+			yield return Press("Work");
+			yield return Press("Phone " + RoleIds.Owner);
+			Assert.AreEqual(GameScreens.Place.Reports, screens.Current);
+			Assert.IsNull(Find("App Shop"));
+			yield return Press("Put away");
+
+			// In a shift everybody has the page, and only the owner the reports.
+			_game.Hire(_game.Business.Candidates(RoleIds.Barista)[0]);
+			foreach (var role in System.Linq.Enumerable.Concat(Catalog.Visitors, Catalog.Roles))
+			{
+				_game.Business.MarkShown(role.Id);
+				_game.StartShift(role.Id);
+				yield return null;
+				yield return null;
+				Assert.AreEqual(role.Id, _game.Play.RoleId);
+				Assert.AreEqual(RoleDevices.Of(role.Id) == RoleDevices.Kind.Screen, screens.DeviceScreen != null, role.Id);
+				yield return Press("TakePhone");
+				Assert.IsTrue(_game.Play.OnPhone, role.Id);
+				yield return Press("App Page");
+				Assert.AreEqual(role.Id == RoleIds.Owner, Find("App Reports") != null, role.Id);
+				yield return Press("Put away");
+				Assert.IsFalse(_game.Play.OnPhone, role.Id);
+				_game.EndShift();
+				yield return null;
+			}
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>The player comes in, orders, waits for the team, drinks and reads the own review.</summary>
+		[UnityTest]
+		public IEnumerator Client_VisitsTheOwnShop([Values(Language.English, Language.Ukrainian)] Language language)
+		{
+			Say.Fixed = language;
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.State.Cash = 1_000_000;
+			_game.Hire(_game.Business.Candidates(RoleIds.Barista)[0]);
+			_game.Hire(_game.Business.Candidates(RoleIds.Cashier)[0]);
+			for (var i = 0; i < 60; i++) _game.Business.Advance(1);
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			_game.StartShift(RoleIds.Client);
+			var play = _game.Play;
+			Assert.IsNull(_game.Business.ShiftRole, "The team works as usual");
+			var seen = new System.Collections.Generic.HashSet<object>();
+			var end = Time.realtimeSinceStartup + 90f;
+			var frame = 0;
+			while (play.Job.Done == 0 && Time.realtimeSinceStartup < end)
+			{
+				if (++frame % 4 == 0) _now += 1000;
+				AutoWorker.Work(play);
+				yield return null;
+				if (play.Job.Step == null || !seen.Add(play.Job.Step)) continue;
+				yield return null;
+				yield return null;
+				if (language == Language.Ukrainian) AssertUkrainian("Client, " + play.Job.Step?.Text);
+			}
+			Assert.AreEqual(1, play.Job.Done, "Stuck at " + play.Job.Step?.Text + " " + play.Job.Waiting);
+			end = Time.realtimeSinceStartup + 10f;
+			while (screens.Current != GameScreens.Place.Visit && Time.realtimeSinceStartup < end) yield return null;
+			Assert.AreEqual(GameScreens.Place.Visit, screens.Current, "The review opens by itself");
+			yield return null;
+			if (language == Language.Ukrainian) AssertUkrainian("Review");
+			yield return Press("Put away");
+			_game.EndShift();
+			yield return null;
+			yield return null;
+			if (language == Language.Ukrainian) AssertUkrainian("End of the visit");
+			yield return Press(FindEnd());
 			LogAssert.NoUnexpectedReceived();
 		}
 

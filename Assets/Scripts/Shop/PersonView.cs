@@ -33,6 +33,8 @@ namespace WebArtWork.CoffeeShop
 		public bool Carrying;
 		/// <summary>The head hangs and the hands are slow.</summary>
 		public bool Tired;
+		/// <summary>Only keeps the place of the player, who has no body in first person.</summary>
+		public bool Unseen;
 		public bool Moving => _path.Count > 0;
 
 		/// <summary>Everybody in the shop and on the street now.</summary>
@@ -65,6 +67,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Takes the body out of sight while the player stands in the same place.</summary>
 		public void Hide(bool hidden)
 		{
+			hidden |= Unseen;
 			if (Body.gameObject.activeSelf == hidden) Body.gameObject.SetActive(!hidden);
 		}
 

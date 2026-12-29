@@ -18,6 +18,10 @@ namespace ITKamianets.Engine.Work
 		Recipe,
 		/// <summary>Press to start, then it takes its time by itself.</summary>
 		Wait,
+		/// <summary>Choose what you like: every option is right and nothing is judged.</summary>
+		Choose,
+		/// <summary>Nothing to press: it is done as soon as <see cref="WorkStep{TPlace}.When"/> says so.</summary>
+		Watch,
 	}
 
 	public sealed class WorkQuestion
@@ -51,6 +55,8 @@ namespace ITKamianets.Engine.Work
 		/// <summary>Money to give back.</summary>
 		public int Change;
 		public (TPlace Spot, int Count)[] Recipe;
+		/// <summary>For <see cref="StepKind.Watch"/>: what the step waits for.</summary>
+		public System.Func<bool> When;
 
 		/// <summary>Takes both times from a researched duration.</summary>
 		public void Take(WorkTime time)

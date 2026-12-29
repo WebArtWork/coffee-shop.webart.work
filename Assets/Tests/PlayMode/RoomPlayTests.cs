@@ -218,7 +218,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return null;
 			Physics.SyncTransforms();
 			var spots = _game.Layout.Spots.Concat(play.Stains).Concat(play.Guests).ToArray();
-			foreach (Spot id in Enum.GetValues(typeof(Spot))) Assert.IsTrue(spots.Any(spot => spot.Id == id), id.ToString());
+			foreach (Spot id in Enum.GetValues(typeof(Spot))) if (id != Spot.Queue && id != Spot.Pickup) Assert.IsTrue(spots.Any(spot => spot.Id == id), id.ToString());
 			Assert.AreEqual(CleanerJob.Tables, spots.Count(spot => spot.Id == Spot.Table));
 
 			var bad = new HashSet<string>();
@@ -282,6 +282,32 @@ namespace WebArtWork.CoffeeShop.Tests
 			_game.EndShift();
 			yield return null;
 			Assert.IsFalse(_game.Layout.VRoom.Inside);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>A guest orders, waits and drinks in a room from VRoom, and the owner can walk in it.</summary>
+		[UnityTest]
+		public IEnumerator OwnerAndClient_ComeIntoARoom([Values(Small, Big)] string project)
+		{
+			yield return Open(project, RoleIds.Barista, RoleIds.Cashier);
+			var play = _game.Play;
+			_game.StartShift(RoleIds.Owner);
+			yield return null;
+			Assert.AreEqual(RoleIds.Owner, play.RoleId);
+			Shot(Files[project] + "-owner", play.Lens);
+			_game.StartShift(RoleIds.Client);
+			var end = Time.realtimeSinceStartup + 90f;
+			var frame = 0;
+			while (play.Job.Done == 0 && Time.realtimeSinceStartup < end)
+			{
+				if (++frame % 4 == 0) _now += 1000;
+				AutoWorker.Work(play);
+				yield return null;
+			}
+			Assert.AreEqual(1, play.Job.Done, "Stuck at " + play.Job.Step?.Text + " " + play.Job.Waiting);
+			Shot(Files[project] + "-client", play.Lens);
+			_game.EndShift();
+			yield return null;
 			LogAssert.NoUnexpectedReceived();
 		}
 

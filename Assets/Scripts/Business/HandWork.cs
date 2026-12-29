@@ -64,6 +64,8 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>What the player got better at, and whether that was the last time somebody had to help.</summary>
 		public Skill Skill;
 		public bool Mastered;
+		/// <summary>How it was as a guest; null for work.</summary>
+		public Visit Visit;
 		/// <summary>A colleague did it to show how; the player only watched.</summary>
 		public bool Shown;
 	}
@@ -96,6 +98,7 @@ namespace WebArtWork.CoffeeShop
 
 		public string WhyNotWork(string roleId)
 		{
+			if (Catalog.IsVisitor(roleId)) return WhyNotVisit(roleId);
 			if (Catalog.Role(roleId) == null) return "Unknown role";
 			return WhatIsMissingFor(roleId) ?? (State.Open ? null : "Open the shop first");
 		}
@@ -105,6 +108,8 @@ namespace WebArtWork.CoffeeShop
 			var problem = WhyNotWork(roleId);
 			if (problem != null) return problem;
 			EndShift();
+			// The owner and a guest look at the shop: the team works as if nobody was there.
+			if (Catalog.IsVisitor(roleId)) return null;
 			ShiftRole = roleId;
 			PlayerWorks();
 			_ratesReady = false;

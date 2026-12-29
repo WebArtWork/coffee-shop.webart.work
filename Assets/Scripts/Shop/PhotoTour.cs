@@ -10,7 +10,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-outside] [-guests] [-goals] [-from number]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-outside] [-guests] [-goals] [-devices] [-from number]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -153,6 +153,91 @@ namespace WebArtWork.CoffeeShop
 			Application.Quit();
 		}
 
+		/// <summary>Waiter Cloud on every device: screens in the shop, the watch, the phones, and a visit as a guest.</summary>
+		IEnumerator Devices()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 400000;
+			_game.ChoosePlan(PlanIds.Pro);
+			_game.UseInterior(InteriorIds.Cozy);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			for (var i = 0; i < 90; i++) business.Advance(1);
+			_screens.Open(GameScreens.Place.Work);
+			yield return Shot("d0-work");
+			_screens.Open(GameScreens.Place.Software);
+			Press("More software");
+			yield return Shot("d1-more-software");
+			foreach (var app in GameScreens.AppsOf(RoleIds.Manager))
+			{
+				_screens.OpenPhone(RoleIds.Manager, app);
+				yield return Shot("d2-manager-" + app);
+			}
+			_screens.OpenPhone(RoleIds.Owner);
+			yield return Shot("d2-owner-Reports");
+			_screens.Open(GameScreens.Place.None);
+			var number = 0;
+			foreach (var role in Catalog.Roles)
+			{
+				number++;
+				business.MarkShown(role.Id);
+				_game.UseInterior(Catalog.Interiors[number % 3].Id);
+				_game.StartShift(role.Id);
+				var play = _game.Play;
+				while (play.Job.Step == null) yield return null;
+				for (var step = 0; step < 2; step++)
+				{
+					if (play.NextSpot() != null && role.Id != RoleIds.Cleaner) play.GoTo(play.NextSpot(), play.Job.Step.Kind == StepKind.Photo);
+					yield return Shot("d3-" + number + "-" + role.Id + "-" + step, 1.2f);
+					var at = play.Job.Step;
+					while (play.Playing && play.Job.Step == at && at != null)
+					{
+						AutoWorker.Work(play);
+						yield return null;
+					}
+				}
+				if (RoleDevices.Of(role.Id) == RoleDevices.Kind.Screen)
+				{
+					play.LookAt(_screens.DeviceScreen.transform.position);
+					yield return Shot("d3-" + number + "-" + role.Id + "-screen", 0.4f);
+				}
+				_game.EndShift();
+				yield return null;
+				CloseMessage();
+			}
+			_game.UseInterior(InteriorIds.Cozy);
+			_game.StartShift(RoleIds.Owner);
+			yield return Shot("d4-owner", 1.2f);
+			_screens.OpenPhone(RoleIds.Owner);
+			yield return Shot("d4-owner-phone");
+			_game.EndShift();
+			yield return null;
+			CloseMessage();
+			_game.StartShift(RoleIds.Client);
+			yield return Shot("d5-client-0", 1.2f);
+			var seen = 0;
+			JobStep last = null;
+			while (_game.Play.Job.Done == 0)
+			{
+				if (_game.Play.Job.Step != null && _game.Play.Job.Step != last)
+				{
+					last = _game.Play.Job.Step;
+					if (_game.Play.NextSpot() != null) _game.Play.GoTo(_game.Play.NextSpot());
+					yield return Shot("d5-client-" + ++seen, 1f);
+				}
+				AutoWorker.Work(_game.Play);
+				if (_game.Play.Job.Asking) yield return Shot("d5-client-menu", 0.2f);
+				yield return null;
+			}
+			yield return Shot("d5-client-review", 2.5f);
+			_screens.Open(GameScreens.Place.None);
+			_game.EndShift();
+			yield return Shot("d5-client-end");
+			Application.Quit();
+		}
+
 		/// <summary>Only the page, the reviews and people who do nothing.</summary>
 		IEnumerator Social()
 		{
@@ -227,7 +312,7 @@ namespace WebArtWork.CoffeeShop
 			yield return Shot("f2-did-not-pay", 0.4f);
 			_screens.Open(GameScreens.Place.Software);
 			yield return Shot("f3-programs");
-			Press("Activities");
+			_screens.Open(GameScreens.Place.Alerts);
 			yield return Shot("f4-failures");
 			var claim = business.State.Journal.Latest.Last(a => business.AnswerTo(a) == FailureAnswer.Claim);
 			_game.HandleFailure(claim.Id);
@@ -540,8 +625,7 @@ namespace WebArtWork.CoffeeShop
 			Press("Report receipts");
 			yield return Shot("g7-receipts");
 			Press("Report money");
-			_screens.Open(GameScreens.Place.Software);
-			Press("Activities");
+			_screens.Open(GameScreens.Place.Alerts);
 			Press("Journal everything");
 			yield return Shot("g8-activities");
 			_screens.Open(GameScreens.Place.None);
@@ -595,8 +679,7 @@ namespace WebArtWork.CoffeeShop
 			_screens.Open(GameScreens.Place.None);
 			for (var i = 0; i < 4000 && !(business.IsHere(baristas[0]) && business.State.Open && business.ClockHours < 19); i++) business.Advance(1);
 			yield return Shot("t7-tired", 1.5f);
-			_screens.Open(GameScreens.Place.Software);
-			Press("Activities");
+			_screens.Open(GameScreens.Place.Alerts);
 			Press("Journal everything");
 			yield return Shot("t8-activities");
 			Application.Quit();
@@ -631,8 +714,7 @@ namespace WebArtWork.CoffeeShop
 			yield return Shot("b5-contract");
 			Press("Contract 2");
 			yield return Shot("b6-outside");
-			_screens.Open(GameScreens.Place.Software);
-			Press("Activities");
+			_screens.Open(GameScreens.Place.Alerts);
 			Press("Journal everything");
 			yield return Shot("b7-activities");
 			Application.Quit();
@@ -655,6 +737,11 @@ namespace WebArtWork.CoffeeShop
 			yield return null;
 			_game = FindAnyObjectByType<CoffeeShopGame>();
 			_screens = FindAnyObjectByType<GameScreens>();
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-devices") >= 0)
+			{
+				yield return Devices();
+				yield break;
+			}
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-roles") >= 0)
 			{
 				yield return Roles();

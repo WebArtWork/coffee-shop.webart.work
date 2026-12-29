@@ -101,6 +101,22 @@ namespace ITKamianets.Engine.Work
 			return step;
 		}
 
+		/// <summary>A question of taste. The options stay in this order; <see cref="OnAnswer"/> hears which one it was.</summary>
+		protected TStep Choose(TPlace spot, string text, string title, string question, params string[] options)
+		{
+			var step = Add(StepKind.Choose, spot, text);
+			step.Question = new WorkQuestion { Title = title, Text = question, Options = options };
+			return step;
+		}
+
+		/// <summary>Goes on by itself when something happened in the game.</summary>
+		protected TStep Watch(TPlace spot, string text, Func<bool> when)
+		{
+			var step = Add(StepKind.Watch, spot, text);
+			step.When = when;
+			return step;
+		}
+
 		protected T Pick<T>(IReadOnlyList<T> list) => list[Random.Next(list.Count)];
 
 		// ---- What the player does ----
@@ -118,6 +134,11 @@ namespace ITKamianets.Engine.Work
 				return;
 			}
 			if (Showing) Active();
+			if (Step.Kind == StepKind.Watch)
+			{
+				if (Step.When()) Next();
+				return;
+			}
 			if (!Running) return;
 			Active();
 			Progress += seconds / Step.Seconds;
@@ -156,7 +177,8 @@ namespace ITKamianets.Engine.Work
 				case StepKind.Timing:
 				case StepKind.Wait: Running = true; Progress = 0; break;
 				case StepKind.Photo: Mark(aim, aim > 0.8 ? "Great photo!" : aim > 0.5 ? "Good photo" : "A bit off centre"); Next(); break;
-				case StepKind.Ask: Asking = true; break;
+				case StepKind.Ask:
+				case StepKind.Choose: Asking = true; break;
 				case StepKind.Change: Asking = true; Paid = 0; break;
 				case StepKind.Recipe: Put(spot); break;
 			}
@@ -199,8 +221,14 @@ namespace ITKamianets.Engine.Work
 		public void Answer(int option)
 		{
 			var step = Step;
-			if (!Asking || step.Kind != StepKind.Ask) return;
+			if (!Asking || (step.Kind != StepKind.Ask && step.Kind != StepKind.Choose)) return;
 			Active();
+			if (step.Kind == StepKind.Choose)
+			{
+				OnAnswer(option, true);
+				Next();
+				return;
+			}
 			var right = option == step.Question.Right;
 			Mark(right ? 1 : WrongAnswer, right ? "Right!" : step.Question.Why ?? string.Format(Translate("No: {0}"), step.Question.Options[step.Question.Right]));
 			OnAnswer(option, right);

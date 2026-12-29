@@ -16,6 +16,7 @@ namespace WebArtWork.CoffeeShop
 			if (job.Asking)
 			{
 				if (step.Kind == StepKind.Ask) job.Answer(step.Question.Right);
+				else if (step.Kind == StepKind.Choose) job.Answer(0);
 				else if (job.Paid == step.Change) job.GiveChange();
 				else
 				{
@@ -36,6 +37,7 @@ namespace WebArtWork.CoffeeShop
 			var target = play.NextSpot();
 			if (target == null) return;
 			if (play.Focus != target) play.GoTo(target, step.Kind == StepKind.Photo);
+			else if (step.Kind == StepKind.Watch) return;
 			else if (step.Kind == StepKind.Hold) play.HoldNow();
 			else play.Act();
 		}
