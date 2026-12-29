@@ -56,10 +56,10 @@ namespace WebArtWork.CoffeeShop
 		public WorkSpot Focus { get; private set; }
 		/// <summary>A menu is open over the shift.</summary>
 		public bool Paused { get; set; }
-		/// <summary>The player looks at the phone in the hand: nobody walks, but the shop goes on.</summary>
-		public bool OnPhone { get; set; }
-		/// <summary>The hands are free for the phone.</summary>
-		public bool CanTakePhone => Playing && !Paused && !Job.Running && !Job.Asking && !Job.Showing;
+		/// <summary>The player looks at the phone or the tablet in the hand: nobody walks, but the shop goes on.</summary>
+		public bool OnDevice { get; set; }
+		/// <summary>The hands are free for the phone or the tablet.</summary>
+		public bool CanTakeDevice => Playing && !Paused && !Job.Running && !Job.Asking && !Job.Showing;
 		/// <summary>The colleague who helps while the player is new.</summary>
 		public Mentor Mentor { get; private set; }
 		/// <summary>Nothing was done for a while: the player may have forgotten what comes next.</summary>
@@ -128,7 +128,7 @@ namespace WebArtWork.CoffeeShop
 			else if (Catalog.IsVisitor(roleId)) LookAt(layout.Plan.Till + Vector3.up * 1.3f);
 			else if (layout.VRoom != null && NextSpot() is WorkSpot first) LookAt(first.transform.position);
 			else View.SetLook(180f, 12f);
-			Paused = OnPhone = false;
+			Paused = OnDevice = false;
 			Started?.Invoke();
 			Show();
 		}
@@ -195,7 +195,7 @@ namespace WebArtWork.CoffeeShop
 			Job = null;
 			RoleId = null;
 			Focus = null;
-			Paused = OnPhone = false;
+			Paused = OnDevice = false;
 			Mentor.End();
 			Game.Business.EndShift();
 			Game.Business.EndVisit();
@@ -292,7 +292,7 @@ namespace WebArtWork.CoffeeShop
 			}
 
 			var input = EngineInput.Default;
-			var walking = !Paused && !OnPhone && !Job.Asking;
+			var walking = !Paused && !OnDevice && !Job.Asking;
 			if (input.PlayerEnabled != walking) input.PlayerEnabled = walking;
 			else if (walking)
 			{

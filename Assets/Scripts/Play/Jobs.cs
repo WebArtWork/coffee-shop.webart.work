@@ -37,7 +37,7 @@ namespace WebArtWork.CoffeeShop
 				case RoleIds.Purchasing: return "Count the real stock and order what is missing.";
 				case RoleIds.Accountant: return "Collect the papers, sort them and work out the profit.";
 				case RoleIds.Marketing: return "Take a photo of the shop and post it for the right people.";
-				case RoleIds.Owner: return "Walk through your shop, with the reports on your phone.";
+				case RoleIds.Owner: return "Walk through your shop, with the reports on your tablet.";
 				case RoleIds.Client: return "Be a guest: choose, wait, drink and judge your own shop.";
 				default: return "Choose the right product, mop the floor and wipe the tables.";
 			}

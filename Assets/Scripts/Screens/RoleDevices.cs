@@ -10,13 +10,13 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Waiter Cloud where a person at work really looks: an order screen over the coffee machine, a till, a recipe tablet on the
-	/// wall, a watch for the cleaner and a phone for everybody who walks around. It shows the task; pressing happens in the shop.
+	/// wall, a watch for the cleaner, a tablet for the manager and the owner, and a phone for the others. It shows the task; pressing happens in the shop.
 	/// </summary>
 	public sealed class RoleDevices
 	{
-		public enum Kind { Screen, Watch, Phone }
+		public enum Kind { Screen, Watch, Tablet, Phone }
 
-		const float PhoneWidth = 400f, PhoneHeight = 560f, WatchSize = 320f, Bezel = 12f;
+		const float TabletWidth = 435f, TabletHeight = 580f, WatchSize = 320f, TabletEdge = 22f, PhoneWidth = 330f, PhoneHeight = 640f, PhoneEdge = 11f, Strap = 12f;
 
 		readonly UiKit _kit;
 		readonly CoffeeShopGame _game;
@@ -56,7 +56,10 @@ namespace WebArtWork.CoffeeShop
 			};
 		}
 
-		/// <summary>Whose phone tells what went wrong.</summary>
+		/// <summary>The manager and the owner have a tablet, everybody else takes out a phone.</summary>
+		public static bool HasTablet(string roleId) => Of(roleId) == Kind.Tablet;
+
+		/// <summary>Whose tablet tells what went wrong.</summary>
 		public static bool HasAlerts(string roleId) => roleId == RoleIds.Manager || roleId == RoleIds.Owner;
 
 		public static Kind Of(string roleId)
@@ -67,6 +70,8 @@ namespace WebArtWork.CoffeeShop
 				case RoleIds.Cashier:
 				case RoleIds.PastryCook: return Kind.Screen;
 				case RoleIds.Cleaner: return Kind.Watch;
+				case RoleIds.Manager:
+				case RoleIds.Owner: return Kind.Tablet;
 				default: return Kind.Phone;
 			}
 		}
@@ -103,7 +108,8 @@ namespace WebArtWork.CoffeeShop
 			{
 				case Kind.Screen: Mount(); break;
 				case Kind.Watch: _hand = Hand("Watch", WatchSize, WatchSize, 2.6f); break;
-				default: _hand = Hand("PhoneInHand", PhoneWidth, PhoneHeight, 1.6f); break;
+				case Kind.Tablet: _hand = Hand("TabletInHand", TabletWidth, TabletHeight, 1.6f); break;
+				default: _hand = Hand("PhoneInHand", PhoneWidth, PhoneHeight, 2.4f); break;
 			}
 			Draw();
 			_held.Notice(6f);
@@ -180,7 +186,7 @@ namespace WebArtWork.CoffeeShop
 
 		RectTransform Hand(string name, float width, float height, float corner)
 		{
-			var body = _kit.Card(name, _safe, 0, 0, width, height, Palette.Ink, corner);
+			var body = name == "Watch" ? _kit.Card(name, _safe, 0, 0, width, height, Palette.Ink, corner) : Handheld.Shell(_kit, name, _safe, width, height, corner, 4f);
 			body.anchorMin = body.anchorMax = body.pivot = Vector2.zero;
 			body.GetComponent<Image>().raycastTarget = false;
 			body.anchoredPosition = new Vector2(24f, -height - 40f);
@@ -205,11 +211,24 @@ namespace WebArtWork.CoffeeShop
 				Task(_page, Units.x, Units.y, 30);
 				return;
 			}
-			var size = _hand.sizeDelta - Vector2.one * Bezel * 2f;
-			var watch = Of(Play.RoleId) == Kind.Watch;
-			_page = _kit.Card("DevicePage", _hand, Bezel, Bezel, size.x, size.y, watch ? Palette.BrandDark : Palette.Cream, watch ? 2.2f : 1.3f);
+			var kind = Of(Play.RoleId);
+			var watch = kind == Kind.Watch;
+			var edge = watch ? Strap : kind == Kind.Tablet ? TabletEdge : PhoneEdge;
+			var size = _hand.sizeDelta - Vector2.one * edge * 2f;
+			_page = _kit.Card("DevicePage", _hand, edge, edge, size.x, size.y, watch ? Palette.BrandDark : Palette.Cream, watch ? 2.2f : kind == Kind.Tablet ? 0.8f : 1.9f);
 			if (watch) Watch(_page, size.x);
-			else Task(_page, size.x, size.y, 24);
+			else if (kind == Kind.Tablet)
+			{
+				Task(_page, size.x, size.y, 24);
+				Handheld.Dot("Camera", _hand, _hand.sizeDelta.x / 2f - 4f, 9f, 8f, Palette.Muted);
+			}
+			else
+			{
+				Task(_page, size.x, size.y, 22);
+				Handheld.Dot("Camera", _page, size.x / 2f - 7f, 9f, 14f, Color.black);
+				var home = _kit.Card("Home", _page, size.x / 2f - 50f, size.y - 11f, 100f, 5f, Palette.Ink, 0.2f);
+				home.GetComponent<Image>().raycastTarget = false;
+			}
 		}
 
 		/// <summary>The task of the role, or what is known while there is none.</summary>
@@ -217,15 +236,18 @@ namespace WebArtWork.CoffeeShop
 		{
 			const float edge = 22f;
 			var inner = width - edge * 2f;
+			// A phone has its camera and the time above the title.
+			var phone = Of(Play.RoleId) == Kind.Phone;
+			var above = phone ? 26f : 0f;
 			var bar = size * 2.2f;
-			var header = _kit.Card("Header", page, 0, 0, width, bar, Palette.Ink, 0.4f);
-			_kit.Picture(header, "Logo", "waiter-cloud", 12, 7, bar - 14);
-			_kit.Text(header, PageOf(Play.RoleId), bar + 8, 0, width * 0.5f, bar, size, Palette.Cream, TextAnchor.MiddleLeft, true, false);
-			var corner = _kit.Text(header, "", width * 0.5f, 0, width * 0.5f - edge, bar, size - 3, Palette.Amber, TextAnchor.MiddleRight, true, false);
+			var header = _kit.Card("Header", page, 0, 0, width, bar + above, Palette.Ink, phone ? 1.9f : 0.4f);
+			_kit.Picture(header, "Logo", "waiter-cloud", phone ? 20 : 12, 7 + above, bar - 14);
+			_kit.Text(header, PageOf(Play.RoleId), bar + (phone ? 16 : 8), above, width * (phone ? 0.7f : 0.5f), bar, size, Palette.Cream, TextAnchor.MiddleLeft, true, false);
+			var corner = phone ? _kit.Text(header, "", 28, 4, 90, 28, 18, Palette.Cream, TextAnchor.MiddleLeft, true, false) : _kit.Text(header, "", width * 0.5f, 0, width * 0.5f - edge, bar, size - 3, Palette.Amber, TextAnchor.MiddleRight, true, false);
 			var guests = Play.RoleId == RoleIds.Barista || Play.RoleId == RoleIds.Cashier;
 			_live.Add(() => UiBuilder.SetText(corner, guests ? Say.It("Queue: {0}", Business.State.Queue) : UiKit.Clock(Business.ClockHours)));
 
-			var y = bar + 10f;
+			var y = bar + above + 10f;
 			if (_alert != null)
 			{
 				var alert = _kit.Card("DeviceAlert", page, 12, y, width - 24, 78, Palette.Danger, 0.6f);
@@ -246,7 +268,7 @@ namespace WebArtWork.CoffeeShop
 			// Who knows the work sees only what is done already.
 			var lines = Job.Help != Help.Alone ? steps.Count : Job.At + (Play.Guided && Job.Step != null ? 1 : 0);
 			var skill = Job.Skill != null && Job.Help != Help.Alone;
-			var bottom = skill || Play.RoleId == RoleIds.Client ? size * 2f : 8f;
+			var bottom = (skill || Play.RoleId == RoleIds.Client ? size * 2f : 8f) + (phone ? 14f : 0f);
 			var line = Mathf.Min(size * 1.6f, (height - y - bottom) / Mathf.Max(1, lines));
 			for (var i = 0; i < lines; i++)
 			{
@@ -262,7 +284,7 @@ namespace WebArtWork.CoffeeShop
 			}
 			if (Play.RoleId == RoleIds.Client)
 			{
-				var place = _kit.Text(page, "", edge, height - bottom, inner, bottom - 6, size - 1, Palette.Brand, TextAnchor.MiddleLeft, true, false);
+				var place = _kit.Text(page, "", edge, height - bottom, inner, size * 1.5f, size - 1, Palette.Brand, TextAnchor.MiddleLeft, true, false);
 				_live.Add(() =>
 				{
 					var before = Business.BeforeVisitor;
@@ -271,7 +293,7 @@ namespace WebArtWork.CoffeeShop
 					place.color = visit != null && before >= 0 && Business.State.Tick - visit.Since > visit.Patience * 0.6 ? Palette.Danger : Palette.Brand;
 				});
 			}
-			else if (skill) _kit.Text(page, Say.It("{0}: learned {1} of {2}", Say.It(Job.Skill.Name), Business.Learned(Job.Skill), Job.Skill.Needed), edge, height - bottom, inner, bottom - 6, size - 3, Palette.Good, TextAnchor.MiddleLeft, true, false);
+			else if (skill) _kit.Text(page, Say.It("{0}: learned {1} of {2}", Say.It(Job.Skill.Name), Business.Learned(Job.Skill), Job.Skill.Needed), edge, height - bottom, inner, size * 1.5f, size - 3, Palette.Good, TextAnchor.MiddleLeft, true, false);
 		}
 
 		void Numbers(RectTransform page, float x, float y, float width, int size)
@@ -328,8 +350,8 @@ namespace WebArtWork.CoffeeShop
 			if (_hand == null) return;
 
 			// Whoever looks for the next place keeps the hand up. The owner and a guest have nothing else to hold.
-			_held.Keep = !Play.OnPhone && !Play.Paused && (Play.Guided || Catalog.IsVisitor(Play.RoleId));
-			if (Play.OnPhone) _held.PutAway();
+			_held.Keep = !Play.OnDevice && !Play.Paused && (Play.Guided || Catalog.IsVisitor(Play.RoleId));
+			if (Play.OnDevice) _held.PutAway();
 			_held.Update(Time.deltaTime);
 			var low = CameraPad.IsTouch ? 312f : 24f;
 			var height = _hand.sizeDelta.y;

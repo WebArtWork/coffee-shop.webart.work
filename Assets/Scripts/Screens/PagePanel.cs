@@ -41,7 +41,8 @@ namespace WebArtWork.CoffeeShop
 			if (_drawn != null && _drawn != Business) _booth.Forget();
 			_drawn = Business;
 			var (posts, reviews, people) = (Business.State.Page.LastId, Business.State.Reviews.LastId, PeopleVersion);
-			_view.Draw(panel, 32, 24, Panels.Width - 64, Panels.Height - 44, Content());
+			var edge = panel.sizeDelta.x < Panels.Width ? 20 : 32;
+			_view.Draw(panel, edge, 24, panel.sizeDelta.x - edge * 2, panel.sizeDelta.y - 44, Content());
 			return () =>
 			{
 				// Something new appears while the page is open.

@@ -5,7 +5,7 @@ using ITKamianets.Engine.Work;
 
 namespace WebArtWork.CoffeeShop
 {
-	/// <summary>The owner walks through the shop. There is nothing to do by hand: the phone says how the business is.</summary>
+	/// <summary>The owner walks through the shop. There is nothing to do by hand: the tablet says how the business is.</summary>
 	public sealed class OwnerJob : RoleJob
 	{
 		long _tick = -1;

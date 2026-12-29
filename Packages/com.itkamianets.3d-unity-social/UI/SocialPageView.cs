@@ -160,6 +160,9 @@ namespace ITKamianets.Engine.Social.UI
 			if (tabs == 3) _skin.Button(_root, "Page people", _content.PeopleTab, 2 * (part + Gap), Header, part, Tabs, _tab == PeopleTab, 24, () => Go(PeopleTab));
 		}
 
+		/// <summary>As narrow as a phone: photos over texts, and more lines for a card.</summary>
+		bool Narrow => _width < 640f;
+
 		void Go(int to)
 		{
 			_tab = to;
@@ -224,6 +227,11 @@ namespace ITKamianets.Engine.Social.UI
 
 		void DrawPost(SocialPostCard post, float top)
 		{
+			if (Narrow)
+			{
+				DrawTallPost(post, top);
+				return;
+			}
 			var size = Mathf.Min(_height - top, _width * 0.58f);
 			Photo(_root, post.Photo, 0, top, size);
 			var x = size + 22f;
@@ -243,6 +251,27 @@ namespace ITKamianets.Engine.Social.UI
 			});
 		}
 
+		void DrawTallPost(SocialPostCard post, float top)
+		{
+			const float below = 352f;
+			var size = Mathf.Min(_width, _height - top - below);
+			Photo(_root, post.Photo, (_width - size) / 2f, top, size);
+			var y = top + size + 8f;
+			Icon(_root, Heart(), _colours.Heart, 0, y + 5, 24);
+			_skin.Text(_root, post.Likes, 32, y, 80, 34, 23, _colours.Ink, TextAnchor.MiddleLeft, true, false);
+			_skin.Text(_root, post.Comments, 116, y, _width - 116, 34, 21, _colours.Muted, TextAnchor.MiddleLeft, false, false);
+			_skin.Text(_root, post.Author, 0, y + 36, _width * 0.66f, 32, 23, _colours.Ink, TextAnchor.MiddleLeft, true, false);
+			_skin.Text(_root, post.When, _width * 0.66f, y + 36, _width * 0.34f, 32, 19, _colours.Muted, TextAnchor.MiddleRight, false, false);
+			_skin.Text(_root, post.Text, 0, y + 72, _width, 90, 24, _colours.Ink, TextAnchor.UpperLeft, false, true);
+			for (var i = 0; i < post.Replies.Length; i++)
+				_skin.Text(_root, post.Replies[i], 0, y + 168 + i * 54, _width, 50, 20, _colours.Ink, TextAnchor.UpperLeft, false, true);
+			_skin.Button(_root, "Page back", _content.Back, 0, y + 282, _width, 58, true, 24, () =>
+			{
+				_open = 0;
+				Again();
+			});
+		}
+
 		void DrawFeedback(float top)
 		{
 			if (_content.Feedback.Count == 0)
@@ -250,7 +279,8 @@ namespace ITKamianets.Engine.Social.UI
 				_skin.Text(_root, _content.NoFeedback, 60, top + 60, _width - 120, 140, 26, _colours.Muted, TextAnchor.MiddleCenter, false, true);
 				return;
 			}
-			const float card = 124f;
+			var card = Narrow ? 194f : 124f;
+			var lower = card - 48f;
 			var list = Scroll(top, _content.Feedback.Count * (card + Gap) - Gap);
 			var width = _width - 14f;
 			for (var i = 0; i < _content.Feedback.Count; i++)
@@ -258,13 +288,13 @@ namespace ITKamianets.Engine.Social.UI
 				var review = _content.Feedback[i];
 				var box = _skin.Card("Review", list, 0, i * (card + Gap), width, card, _colours.Card, 1f);
 				for (var star = 0; star < 5; star++) Icon(box, Star(), star < review.Stars ? _colours.Star : _colours.NoStar, 18 + star * 26, 12, 24);
-				_skin.Text(box, review.Guest, 160, 8, 220, 32, 22, _colours.Ink, TextAnchor.MiddleLeft, true, false);
-				_skin.Text(box, review.When, width - 218, 8, 200, 32, 19, _colours.Muted, TextAnchor.MiddleRight, false, false);
-				_skin.Text(box, review.Text, 18, 42, width - 36, 34, 22, _colours.Ink, TextAnchor.MiddleLeft, false, false);
-				_skin.Text(box, review.About, 18, 80, width - 236, 32, 21, review.Stars >= 4 ? _colours.Good : review.Stars <= 2 ? _colours.Bad : _colours.Muted, TextAnchor.MiddleLeft, true, false);
+				_skin.Text(box, review.Guest, 160, 8, Narrow ? width - 320 : 220, 32, 22, _colours.Ink, TextAnchor.MiddleLeft, true, false);
+				_skin.Text(box, review.When, Narrow ? width - 158 : width - 218, 8, Narrow ? 140 : 200, 32, 19, _colours.Muted, TextAnchor.MiddleRight, false, false);
+				_skin.Text(box, review.Text, 18, 42, width - 36, Narrow ? 62 : 34, 22, _colours.Ink, TextAnchor.MiddleLeft, false, Narrow);
+				_skin.Text(box, review.About, 18, Narrow ? 108 : 80, Narrow ? width - 36 : width - 236, 32, 21, review.Stars >= 4 ? _colours.Good : review.Stars <= 2 ? _colours.Bad : _colours.Muted, TextAnchor.MiddleLeft, true, false);
 				var id = review.Id;
-				if (review.Action != null) _skin.Button(box, "Answer review " + id, review.Action, width - 198, 76, 184, 40, true, 20, () => Pressed?.Invoke(id));
-				else if (review.Done != null) _skin.Text(box, review.Done, width - 218, 80, 200, 32, 19, _colours.Muted, TextAnchor.MiddleRight, false, false);
+				if (review.Action != null) _skin.Button(box, "Answer review " + id, review.Action, width - 198, lower, 184, 40, true, 20, () => Pressed?.Invoke(id));
+				else if (review.Done != null) _skin.Text(box, review.Done, width - 218, lower + 4, 200, 32, 19, _colours.Muted, TextAnchor.MiddleRight, false, false);
 			}
 		}
 
@@ -280,7 +310,9 @@ namespace ITKamianets.Engine.Social.UI
 				_skin.Text(_root, _content.NoPeople, 60, top + 60, _width - 120, 140, 26, _colours.Muted, TextAnchor.MiddleCenter, false, true);
 				return;
 			}
-			const float card = 84f;
+			var card = Narrow ? 134f : 84f;
+			// Under the name on a phone, beside it on a wide page.
+			var (left, down, rest) = Narrow ? (18f, 50f, 36f) : (214f, 0f, 420f);
 			var list = Scroll(top, _content.People.Count * (card + Gap) - Gap);
 			var width = _width - 14f;
 			for (var i = 0; i < _content.People.Count; i++)
@@ -288,12 +320,12 @@ namespace ITKamianets.Engine.Social.UI
 				var person = _content.People[i];
 				var box = _skin.Card("Person", list, 0, i * (card + Gap), width, card, _colours.Card, 1f);
 				_skin.Text(box, person.Name, 18, 8, 190, 34, 23, _colours.Ink, TextAnchor.MiddleLeft, true, false);
-				for (var heart = 0; heart < 5; heart++) Icon(box, Heart(), heart < Mathf.RoundToInt(person.Trust * 5f) ? _colours.Heart : _colours.NoStar, 18 + heart * 26, 46, 22);
-				_skin.Text(box, person.Text, 214, 8, width - 420, 34, 21, _colours.Ink, TextAnchor.MiddleLeft, false, false);
-				_skin.Text(box, person.About, 214, 42, width - 420, 32, 20, person.Alert ? _colours.Bad : _colours.Muted, TextAnchor.MiddleLeft, person.Alert, false);
+				for (var heart = 0; heart < 5; heart++) Icon(box, Heart(), heart < Mathf.RoundToInt(person.Trust * 5f) ? _colours.Heart : _colours.NoStar, Narrow ? width - 150 + heart * 26 : 18 + heart * 26, Narrow ? 14 : 46, 22);
+				_skin.Text(box, person.Text, left, down + 8 - (Narrow ? 12 : 0), width - rest, 34, 21, _colours.Ink, TextAnchor.MiddleLeft, false, false);
+				_skin.Text(box, person.About, left, down + 42, Narrow ? width - 236 : width - rest, 32, 20, person.Alert ? _colours.Bad : _colours.Muted, TextAnchor.MiddleLeft, person.Alert, false);
 				var id = person.Id;
-				if (person.Action != null) _skin.Button(box, "Person " + id, person.Action, width - 198, 18, 184, 48, true, 20, () => PersonPressed?.Invoke(id));
-				else if (person.Done != null) _skin.Text(box, person.Done, width - 198, 18, 184, 48, 19, _colours.Muted, TextAnchor.MiddleRight, false, false);
+				if (person.Action != null) _skin.Button(box, "Person " + id, person.Action, width - 198, Narrow ? card - 56 : 18, 184, 48, true, 20, () => PersonPressed?.Invoke(id));
+				else if (person.Done != null) _skin.Text(box, person.Done, width - 198, Narrow ? card - 56 : 18, 184, 48, 19, _colours.Muted, TextAnchor.MiddleRight, false, false);
 			}
 		}
 

@@ -33,8 +33,8 @@ namespace WebArtWork.CoffeeShop
 		bool _wasPaused;
 		float _wordBorn = -10f;
 
-		/// <summary>The player presses the button of the phone.</summary>
-		public event System.Action PhoneAsked;
+		/// <summary>The player presses the button of the phone or the tablet.</summary>
+		public event System.Action DeviceAsked;
 		public MountedScreen Screen => _devices.Screen;
 
 		RolePlay Play => _game.Play;
@@ -141,9 +141,10 @@ namespace WebArtWork.CoffeeShop
 			var rect = (RectTransform)leave.transform;
 			rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
 			rect.anchoredPosition = new Vector2(-24f, -148f);
-			var phone = _kit.Button(_safe, CameraPad.IsTouch ? Say.It("Phone") : Say.It("Phone") + "  [V]", 0, 0, 280, 64, UiKit.Look.Accent, () => PhoneAsked?.Invoke(), 25);
-			phone.name = "TakePhone";
-			rect = (RectTransform)phone.transform;
+			var device = RoleDevices.HasTablet(Play.RoleId) ? Say.It("Tablet") : Say.It("Phone");
+			var take = _kit.Button(_safe, CameraPad.IsTouch ? device : device + "  [V]", 0, 0, 280, 64, UiKit.Look.Accent, () => DeviceAsked?.Invoke(), 25);
+			take.name = "TakeDevice";
+			rect = (RectTransform)take.transform;
 			rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
 			rect.anchoredPosition = new Vector2(-24f, -224f);
 			_devices.Open();
@@ -338,7 +339,7 @@ namespace WebArtWork.CoffeeShop
 			if (!Play.Playing) return;
 			var job = Job;
 			_devices.Update();
-			// The colleague speaks beside the phone, also on a narrow screen.
+			// The colleague speaks beside the device, also on a narrow screen.
 			_speechCard.anchoredPosition = new Vector2(Mathf.Max(0f, _devices.Edge - (_root.rect.width - _speechCard.sizeDelta.x) / 2f), 36f);
 
 			// The dialog follows the job, never the other way round.
@@ -416,7 +417,7 @@ namespace WebArtWork.CoffeeShop
 		void ShowMarkers()
 		{
 			var count = 0;
-			if (_question == null && !Play.OnPhone && !Job.Running && Play.Guided)
+			if (_question == null && !Play.OnDevice && !Job.Running && Play.Guided)
 				foreach (var target in Play.Targets())
 				{
 					if (target == Play.Focus) continue;

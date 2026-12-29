@@ -153,7 +153,7 @@ namespace WebArtWork.CoffeeShop
 			Application.Quit();
 		}
 
-		/// <summary>Waiter Cloud on every device: screens in the shop, the watch, the phones, and a visit as a guest.</summary>
+		/// <summary>Waiter Cloud on every device: screens in the shop, the watch, the tablets, and a visit as a guest.</summary>
 		IEnumerator Devices()
 		{
 			CloseMessage();
@@ -172,10 +172,10 @@ namespace WebArtWork.CoffeeShop
 			yield return Shot("d1-more-software");
 			foreach (var app in GameScreens.AppsOf(RoleIds.Manager))
 			{
-				_screens.OpenPhone(RoleIds.Manager, app);
+				_screens.OpenDevice(RoleIds.Manager, app);
 				yield return Shot("d2-manager-" + app);
 			}
-			_screens.OpenPhone(RoleIds.Owner);
+			_screens.OpenDevice(RoleIds.Owner);
 			yield return Shot("d2-owner-Reports");
 			_screens.Open(GameScreens.Place.None);
 			var number = 0;
@@ -203,6 +203,29 @@ namespace WebArtWork.CoffeeShop
 					play.LookAt(_screens.DeviceScreen.transform.position);
 					yield return Shot("d3-" + number + "-" + role.Id + "-screen", 0.4f);
 				}
+				if (role.Id == RoleIds.Marketing)
+				{
+					while (play.Job.Done == 0)
+					{
+						AutoWorker.Work(play);
+						yield return null;
+					}
+					while (!play.CanTakeDevice) yield return null;
+					// Three guests who know the shop; one of them stopped coming.
+					for (var i = 0; i < 3; i++)
+						business.State.Regulars.Add(new Regular { Id = ++business.State.LastRegularId, Name = Catalog.GuestNames[i], Drink = "latte", Budget = 300, Hour = i, Trust = 0.3 + 0.3 * i, LastDay = business.Day - (i == 1 ? 8 : 1), Visits = i + 1, Known = true });
+					foreach (var tab in new[] { "Page posts", "Page feedback", "Page people" })
+					{
+						_screens.OpenDevice(role.Id);
+						Press(tab);
+						yield return Shot("d6-phone-" + tab.Replace(' ', '-'));
+					}
+					Press("Page posts");
+					yield return null;
+					Press("Post " + business.State.Page.LastId);
+					yield return Shot("d6-phone-post");
+					_screens.Open(GameScreens.Place.None);
+				}
 				_game.EndShift();
 				yield return null;
 				CloseMessage();
@@ -210,8 +233,8 @@ namespace WebArtWork.CoffeeShop
 			_game.UseInterior(InteriorIds.Cozy);
 			_game.StartShift(RoleIds.Owner);
 			yield return Shot("d4-owner", 1.2f);
-			_screens.OpenPhone(RoleIds.Owner);
-			yield return Shot("d4-owner-phone");
+			_screens.OpenDevice(RoleIds.Owner);
+			yield return Shot("d4-owner-tablet");
 			_game.EndShift();
 			yield return null;
 			CloseMessage();

@@ -452,7 +452,7 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 **Decision of the owner (2026-12-29):** the game has one program, [Waiter Cloud](https://waiter.cloud) of Web Art Work, with its own logo, description and prices. The game has its own small versions of the daily screens, only the important part.
 
-**Decision of the owner (2026-12-29), devices:** the work of a role stands on a device in the shop, to show why software matters. The manager has the shop controls on the phone, the owner has the reports, both have the alerts, everybody has the page. The player can also be the owner or a client.
+**Decision of the owner (2026-12-29), devices:** the work of a role stands on a device in the shop, to show why software matters. The manager has the shop controls on the tablet, the owner has the reports, both have the alerts, everybody has the page. The player can also be the owner or a client. The manager and the owner have a tablet, everybody else a phone.
 
 **Done:** one item in `Software` with the three plans of the site (read on 2026-12-29).
 
@@ -469,8 +469,8 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 **Done, devices:**
 
-- Order screen of the barista, till of the cashier, recipe tablet of the pastry cook, watch of the cleaner, phones for the others. The order screen turns to whoever works, because the places of a barista are three metres apart.
-- `Shop`, `Reports` and `Alerts` left the bar at the bottom. `Work` turns red when a phone needs a look.
+- Order screen of the barista, till of the cashier, recipe tablet of the pastry cook, watch of the cleaner, tablets for the manager and the owner, phones for the others. The order screen turns to whoever works, because the places of a barista are three metres apart.
+- `Shop`, `Reports` and `Alerts` left the bar at the bottom. `Work` turns red when a tablet needs a look.
 - The second tab of `Software` says that more programs are coming.
 - The client is served by the team, waits with real patience and can leave with nothing. The review uses the same weights as the reviews of other guests, without the luck.
 - New package `3d-unity-devices`, and `3d-unity-work` 0.2.0 with the steps `Choose` and `Watch`.

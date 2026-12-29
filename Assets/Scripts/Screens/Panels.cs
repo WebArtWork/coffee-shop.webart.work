@@ -78,13 +78,13 @@ namespace WebArtWork.CoffeeShop
 		void Title(RectTransform panel, string title, string text)
 		{
 			_kit.Text(panel, title, Left, 18, 640, 48, 38, Palette.Brand, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(panel, text, Left, 66, 660, 34, 23, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			_kit.Text(panel, text, Left, 66, Mathf.Min(660f, panel.sizeDelta.x - Left * 2f), 34, 23, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 		}
 
 		// ---- Work ----
 
-		/// <summary>Opens the phone of a role from above, without walking.</summary>
-		public Action<string> PhoneAsked;
+		/// <summary>Opens the tablet of a role from above, without walking.</summary>
+		public Action<string> DeviceAsked;
 
 		Action Work(RectTransform panel)
 		{
@@ -105,8 +105,8 @@ namespace WebArtWork.CoffeeShop
 			var visitor = Catalog.IsVisitor(role.Id);
 			var card = _kit.Card("Work", panel, Left, y, Inner, 62, Palette.Oat);
 			y += 67f;
-			var phone = RoleDevices.HasAlerts(role.Id);
-			var room = Inner - 20f - (phone ? 290f : 148f);
+			var tablet = RoleDevices.HasAlerts(role.Id);
+			var room = Inner - 20f - (tablet ? 290f : 148f);
 			_kit.Text(card, role.Name, 20, 3, visitor ? room : 300, 30, 24, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			if (!visitor)
 			{
@@ -117,13 +117,13 @@ namespace WebArtWork.CoffeeShop
 			var button = _kit.Button(card, "Play", Inner - 132, 8, 122, 46, UiKit.Look.Primary, () => _game.StartShift(role.Id), 24);
 			button.name = "Play " + role.Id;
 			live.Add(() => UiKit.SetState(button, Business.WhyNotWork(role.Id) == null, UiKit.Look.Primary, Business.WhyNotWork(role.Id) == null ? visitor ? "Go in" : "Play" : "Closed"));
-			if (!phone) return;
-			var open = _kit.Button(card, "Phone", Inner - 276, 8, 136, 46, UiKit.Look.Accent, () => PhoneAsked?.Invoke(role.Id), 22);
-			open.name = "Phone " + role.Id;
-			live.Add(() => UiKit.SetState(open, true, NeedsLook(Business, role.Id) ? UiKit.Look.Danger : UiKit.Look.Accent, NeedsLook(Business, role.Id) ? "Phone (!)" : "Phone"));
+			if (!tablet) return;
+			var open = _kit.Button(card, "Tablet", Inner - 276, 8, 136, 46, UiKit.Look.Accent, () => DeviceAsked?.Invoke(role.Id), 22);
+			open.name = "Tablet " + role.Id;
+			live.Add(() => UiKit.SetState(open, true, NeedsLook(Business, role.Id) ? UiKit.Look.Danger : UiKit.Look.Accent, NeedsLook(Business, role.Id) ? "Tablet (!)" : "Tablet"));
 		}
 
-		/// <summary>Something on the phone of the manager or the owner waits for an answer.</summary>
+		/// <summary>Something on the tablet of the manager or the owner waits for an answer.</summary>
 		public static bool NeedsLook(Business business, string roleId) =>
 			business.State.Journal.UnseenFailures > 0 || (roleId == RoleIds.Manager ? business.SomethingRunsOut : business.HasLateBill);
 
@@ -159,16 +159,17 @@ namespace WebArtWork.CoffeeShop
 		Action Visited(RectTransform panel)
 		{
 			var visit = LastVisit;
+			var wide = panel.sizeDelta.x - Left * 2f;
 			Title(panel, "Your visit", "An honest review, only for you: it does not change the rating.");
 			if (visit == null)
 			{
-				_kit.Text(panel, "Order something first. The review appears after your drink.", Left, 130, Inner, 80, 26, Palette.Ink, TextAnchor.UpperLeft);
+				_kit.Text(panel, "Order something first. The review appears after your drink.", Left, 130, wide, 80, 26, Palette.Ink, TextAnchor.UpperLeft);
 				return null;
 			}
 			for (var i = 0; i < 5; i++) UiKit.Star(panel, Left + i * 84f, 124f, 72f, i < visit.Stars ? Palette.Amber : Palette.Disabled);
 			var served = visit.State == VisitState.Served;
-			_kit.Text(panel, served ? "You remember most" : visit.State == VisitState.Left ? "You left without a drink" : "You left with nothing", Left, 216, 420, 44, 26, Palette.Ink, TextAnchor.MiddleLeft, false, false);
-			_kit.Text(panel, Remembers(visit.Reason), Left + 400, 216, Inner - 400, 44, 26, visit.Stars >= 4 ? Palette.Good : Palette.Danger, TextAnchor.MiddleRight, true, false);
+			_kit.Text(panel, served ? "You remember most" : visit.State == VisitState.Left ? "You left without a drink" : "You left with nothing", Left, 216, wide * 0.56f, 44, 26, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+			_kit.Text(panel, Remembers(visit.Reason), Left + wide * 0.56f, 216, wide * 0.44f, 44, 26, visit.Stars >= 4 ? Palette.Good : Palette.Danger, TextAnchor.MiddleRight, true, false);
 			var rows = new List<(string Name, string Value, double Good)>
 			{
 				("You ordered", Say.It(visit.Drink.Name), 1),
@@ -184,9 +185,9 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < rows.Count; i++)
 			{
 				var y = 280 + i * 58;
-				if (i % 2 == 0) _kit.Card("Stripe", panel, Left - 10, y, Inner + 20, 54, Palette.Oat, 0.5f);
-				_kit.Text(panel, rows[i].Name, Left + 8, y, 400, 54, 26, Palette.Ink, TextAnchor.MiddleLeft, false, false);
-				_kit.Text(panel, rows[i].Value, Left + 400, y, Inner - 408, 54, 26, rows[i].Good < 0.4 ? Palette.Danger : Palette.Ink, TextAnchor.MiddleRight, true, false);
+				if (i % 2 == 0) _kit.Card("Stripe", panel, Left - 10, y, wide + 20, 54, Palette.Oat, 0.5f);
+				_kit.Text(panel, rows[i].Name, Left + 8, y, wide * 0.55f, 54, 26, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+				_kit.Text(panel, rows[i].Value, Left + wide * 0.55f, y, wide * 0.45f - 8, 54, 26, rows[i].Good < 0.4 ? Palette.Danger : Palette.Ink, TextAnchor.MiddleRight, true, false);
 			}
 			return null;
 		}
@@ -267,7 +268,7 @@ namespace WebArtWork.CoffeeShop
 			if (business.CurrentInterior == null) return "Choose an interior. Guests need somewhere to sit.";
 			if (!business.HasSoftware(SoftwareIds.Pos)) return "Choose a plan of Waiter Cloud. Without a till you cannot take payments.";
 			if (!state.Open) return state.Cash < 0 ? "Let some people go before you open again. Working alone always pays the rent." : "Everything is ready. Open the door!";
-			if (business.HasLateBill) return "A bill is late and gets more expensive. Pay it on the phone of the owner: Reports, Bills.";
+			if (business.HasLateBill) return "A bill is late and gets more expensive. Pay it on the tablet of the owner: Reports, Bills.";
 			if (business.Outside.HasCut && !business.IsNight && business.Backup.Id == BackupIds.None && state.Cash > 10000) return "There is no power today, and the doors will close for some hours. A gas burner helps: Interior, Equipment.";
 			var last = state.Days.Count > 0 ? state.Days[state.Days.Count - 1] : null;
 			// The busiest hour brings about 1.6 times the average.
@@ -282,7 +283,7 @@ namespace WebArtWork.CoffeeShop
 				return "The team works at its limit. Higher prices would bring fewer people, but more money.";
 			}
 			foreach (var goods in Catalog.Ingredients)
-				if (business.RunsOutToday(goods.Id)) return Say.It("{0}: not enough for today. A courier brings it in an hour: phone of the manager, Stock.", Say.It(goods.Name));
+				if (business.RunsOutToday(goods.Id)) return Say.It("{0}: not enough for today. A courier brings it in an hour: tablet of the manager, Stock.", Say.It(goods.Name));
 			var trouble = business.Troublemaker();
 			if (trouble != null) return Say.It("Guests complain about one person: {0}. Talk to them, or find somebody else.", Say.It(trouble.Name));
 			if (state.TaxGroup == 2 && state.YearSales > Taxes2026.Group2Limit * 0.8) return "Sales come close to the limit of tax group 2. Then group 3 begins: 6% of all sales.";
@@ -298,8 +299,8 @@ namespace WebArtWork.CoffeeShop
 			if (business.Count(RoleIds.PastryCook) == 0 && state.Cash > 15000 && business.CustomersPerDay > 110) return "Many guests, no cakes of your own. A pastry cook would pay off.";
 			if (business.Count(RoleIds.Marketing) == 0 && state.Cash > 15000) return "The team has time for more guests. A marketing specialist would bring them.";
 			if (business.IsBroken(EquipmentKinds.Machine)) return "The coffee machine is broken: there is only tea and filter coffee until it is repaired.";
-			if (business.PriceOfMenu > 1.2) return "Prices are far above the usual ones, and people tell each other. Look into the phone of the manager: Shop, Menu.";
-			if (business.MenuLength < 10 && state.Total.Served > 1000 && business.Count(RoleIds.Barista) > 0) return "The menu is short. Two or three new drinks bring more guests: phone of the manager, Shop, Menu.";
+			if (business.PriceOfMenu > 1.2) return "Prices are far above the usual ones, and people tell each other. Look into the tablet of the manager: Shop, Menu.";
+			if (business.MenuLength < 10 && state.Total.Served > 1000 && business.Count(RoleIds.Barista) > 0) return "The menu is short. Two or three new drinks bring more guests: tablet of the manager, Shop, Menu.";
 			if (business.State.ProgramPlan != PlanIds.Pro && state.Cash > 20000) return "The shop has grown. The plan Pro of Waiter Cloud adds stock and tax records: look into Software.";
 			foreach (var interior in Catalog.Interiors)
 				if (!state.OwnedInteriors.Contains(interior.Id) && state.Cash > interior.Price * 1.3 && interior.Appeal > business.CurrentInterior.Appeal) return Say.It("Time for a nicer place? {0} has {1} seats.", Say.It(interior.Name), interior.Seats);
@@ -358,8 +359,8 @@ namespace WebArtWork.CoffeeShop
 				("Cashier", "The till beside the guest: the order and the queue."),
 				("Pastry cook", "The tablet on the wall: the recipe, step by step."),
 				("Cleaner", "The watch: where to clean, and how far it is."),
-				("Manager", "The phone: menu, stock and alerts."),
-				("Owner", "The phone: reports, bills and alerts."),
+				("Manager", "The tablet: menu, stock and alerts."),
+				("Owner", "The tablet: reports, bills and alerts."),
 				("Client", "The menu behind the QR code."),
 			};
 			for (var i = 0; i < rows.Length; i++)

@@ -19,16 +19,15 @@ namespace WebArtWork.CoffeeShop
 
 		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu, Page, Alerts, Visit }
 
-		/// <summary>What the bar at the bottom opens. The shop, the reports and the alerts are on the phones of the manager and the owner.</summary>
+		/// <summary>What the bar at the bottom opens. The shop, the reports and the alerts are on the tablets of the manager and the owner.</summary>
 		static readonly Place[] Places = { Place.Work, Place.Team, Place.Software, Place.Interior, Place.Page, Place.Menu };
 
 		public Place Current { get; private set; }
-		/// <summary>Whose phone the player looks at; null when a panel is no phone.</summary>
-		public string Phone { get; private set; }
+		/// <summary>Whose phone or tablet the player looks at; null when a panel is on none.</summary>
+		public string Holder { get; private set; }
 		public MountedScreen DeviceScreen => _play.Screen;
-		RectTransform _frame;
 
-		/// <summary>What is on the phone of a role. The page of the shop is for everybody.</summary>
+		/// <summary>What is on the phone or the tablet of a role. The page of the shop is for everybody.</summary>
 		public static Place[] AppsOf(string roleId)
 		{
 			switch (roleId)
@@ -40,16 +39,16 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
-		/// <summary>Takes the phone of a role into the hand: from above, or in a shift.</summary>
-		public void OpenPhone(string roleId, Place app = Place.None)
+		/// <summary>Takes the phone or the tablet of a role into the hand: from above, or in a shift.</summary>
+		public void OpenDevice(string roleId, Place app = Place.None)
 		{
 			var apps = AppsOf(roleId);
 			if (Playing)
 			{
-				if (!Game.Play.CanTakePhone) return;
-				Game.Play.OnPhone = true;
+				if (!Game.Play.CanTakeDevice) return;
+				Game.Play.OnDevice = true;
 			}
-			Phone = roleId;
+			Holder = roleId;
 			Current = Array.IndexOf(apps, app) >= 0 ? app : apps[0];
 			Rebuild();
 		}
@@ -98,11 +97,11 @@ namespace WebArtWork.CoffeeShop
 
 			_kit.Clicked = () => Game.Sounds.Play(ShopSound.Click);
 			_page = new PagePanel(_kit, Game, PhotoBooth.Create(Game, Lens));
-			_panels = new Panels(_kit, Game, _page) { PhoneAsked = role => OpenPhone(role) };
+			_panels = new Panels(_kit, Game, _page) { DeviceAsked = role => OpenDevice(role) };
 			BuildTop();
 			BuildPlaces(pad);
 			_play = new PlayScreen(_kit, Game, Lens, canvas.transform, _safe);
-			_play.PhoneAsked += () => OpenPhone(Game.Play.RoleId);
+			_play.DeviceAsked += () => OpenDevice(Game.Play.RoleId);
 			Game.Play.Started += () =>
 			{
 				_panels.LastVisit = null;
@@ -246,37 +245,33 @@ namespace WebArtWork.CoffeeShop
 		public void Open(Place place)
 		{
 			Current = place;
-			Game.Play.OnPhone = false;
-			// These have no other place than a phone.
-			Phone = place == Place.Shop ? RoleIds.Manager : place == Place.Reports || place == Place.Alerts ? RoleIds.Owner : place == Place.Visit ? RoleIds.Client : null;
+			Game.Play.OnDevice = false;
+			// These have no other place than a device.
+			Holder = place == Place.Shop ? RoleIds.Manager : place == Place.Reports || place == Place.Alerts ? RoleIds.Owner : place == Place.Visit ? RoleIds.Client : null;
 			Rebuild();
 		}
 
-		const float FrameEdge = 20f, FrameHead = 58f, FrameApps = 92f;
-
-		/// <summary>The phone around the panel: whose it is on top, the apps below.</summary>
-		RectTransform BuildFrame()
+		/// <summary>The phone or the tablet around the panel, with the apps of that person.</summary>
+		RectTransform BuildDevice()
 		{
-			var frame = _kit.Card("PhoneFrame", _safe, 0, 0, Panels.Width + FrameEdge * 2, Panels.Height + FrameHead + FrameApps, Palette.Ink, 1.8f);
-			frame.anchorMin = frame.anchorMax = frame.pivot = Playing ? new Vector2(0.5f, 0.5f) : new Vector2(1f, 0.5f);
-			frame.anchoredPosition = Playing ? Vector2.zero : new Vector2(-24f, 0f);
-			_kit.Picture(frame, "Logo", "waiter-cloud", FrameEdge + 6, 9, 42);
-			_kit.Text(frame, Say.It("Phone: {0}", Say.It(Catalog.PersonName(Phone))), FrameEdge + 62, 0, 500, FrameHead, 26, Palette.Cream, TextAnchor.MiddleLeft, true, false);
-			_phoneClock = _kit.Text(frame, "", Panels.Width - 180, 0, 190, FrameHead, 26, Palette.Cream, TextAnchor.MiddleRight, true, false);
-			var apps = AppsOf(Phone);
-			const float gap = 10f;
-			var wide = (Panels.Width - gap * apps.Length) / (apps.Length + 1);
-			for (var i = 0; i < apps.Length; i++)
-			{
-				var app = apps[i];
-				var button = _kit.Button(frame, NameOf(app), FrameEdge + i * (wide + gap), FrameHead + Panels.Height + 14, wide, 62, app == Current ? UiKit.Look.Accent : UiKit.Look.Quiet, () => OpenApp(app), 25);
-				button.name = "App " + app;
-			}
-			_kit.Button(frame, "Put away", FrameEdge + apps.Length * (wide + gap), FrameHead + Panels.Height + 14, wide, 62, UiKit.Look.Primary, () => Open(Place.None), 25);
-			return frame;
+			_device = RoleDevices.HasTablet(Holder) ? new Tablet(_kit, _safe, Catalog.PersonName(Holder)) : (Handheld)new Phone(_kit, _safe);
+			var body = _device.Body;
+			body.anchorMin = body.anchorMax = body.pivot = Playing ? new Vector2(0.5f, 0.5f) : new Vector2(1f, 0.5f);
+			body.anchoredPosition = Playing ? Vector2.zero : new Vector2(-24f, 0f);
+			foreach (var app in AppsOf(Holder)) _device.AddApp(app, app == Current, BadgeOf(app), () => OpenApp(app));
+			_device.AddPutAway(() => Open(Place.None));
+			return body;
 		}
 
-		Text _phoneClock;
+		string BadgeOf(Place app)
+		{
+			var business = Game.Business;
+			var fresh = app == Place.Alerts ? business.State.Journal.UnseenFailures : app == Place.Page ? business.State.Reviews.Unseen : 0;
+			if (fresh > 0) return fresh > 99 ? "99" : fresh.ToString();
+			return app == Place.Shop && business.SomethingRunsOut || app == Place.Reports && business.HasLateBill ? "!" : "";
+		}
+
+		Handheld _device;
 
 		void OpenApp(Place app)
 		{
@@ -287,25 +282,28 @@ namespace WebArtWork.CoffeeShop
 		void Rebuild()
 		{
 			if (_panel != null) Destroy(_panel.gameObject);
-			if (_frame != null) Destroy(_frame.gameObject);
-			_panel = _frame = null;
-			_phoneClock = null;
-			_bar.gameObject.SetActive(!Playing && Phone == null);
+			if (_device != null) Destroy(_device.Body.gameObject);
+			_panel = null;
+			_device = null;
+			_bar.gameObject.SetActive(!Playing && Holder == null);
 			_panelLive = null;
 			foreach (var pair in _nav) UiKit.SetState(pair.Value, true, pair.Key == Current ? UiKit.Look.Primary : UiKit.Look.Quiet, NameOf(pair.Key));
 
 			if (Current != Place.None)
 			{
-				if (Phone != null) _frame = BuildFrame();
-				_panel = _kit.Card("Panel", _frame != null ? _frame : _safe, FrameEdge, FrameHead, Panels.Width, Panels.Height, Palette.Cream);
-				if (_frame == null)
+				var parent = Holder != null ? BuildDevice() : _safe;
+				var corner = _device?.Page ?? Vector2.zero;
+				var size = _device?.PageSize ?? new Vector2(Panels.Width, Panels.Height);
+				_panel = _kit.Card("Panel", parent, corner.x, corner.y, size.x, size.y, Palette.Cream, _device is Phone ? 0.1f : 1f);
+				_panel.localScale = Vector3.one * (_device?.PageScale ?? 1f);
+				if (_device == null)
 				{
 					_panel.anchorMin = _panel.anchorMax = _panel.pivot = Vector2.one;
 					_panel.anchoredPosition = new Vector2(-24f, -148f);
 				}
 				_panelLive = _panels.Fill(Current, _panel, Rebuild);
-				var close = _kit.Button(_panel, "X", Panels.Width - 84, 20, 60, 60, UiKit.Look.Quiet, () => Open(Place.None), 26);
-				close.transform.SetAsLastSibling();
+				// A phone is put away from its dock.
+				if (!(_device is Phone)) _kit.Button(_panel, "X", Panels.Width - 84, 20, 60, 60, UiKit.Look.Quiet, () => Open(Place.None), 26).transform.SetAsLastSibling();
 			}
 			BuildGoals();
 			BuildOther();
@@ -507,18 +505,18 @@ namespace WebArtWork.CoffeeShop
 			var input = EngineInput.Default;
 			if (_message == null && input.UI.Pause.WasPressedThisFrame())
 			{
-				if (Playing && Phone == null) _play.TogglePause();
-				else if (Phone != null) Open(Place.None);
+				if (Playing && Holder == null) _play.TogglePause();
+				else if (Holder != null) Open(Place.None);
 				else Open(Current == Place.None ? Place.Menu : Place.None);
 			}
 			Overhead.enabled = _message == null && !Playing;
 			_play.Update();
-			if (Playing && Phone == null && _message == null && input.Player.ToggleView.WasPressedThisFrame()) OpenPhone(Game.Play.RoleId);
+			if (Playing && Holder == null && _message == null && input.Player.ToggleView.WasPressedThisFrame()) OpenDevice(Game.Play.RoleId);
 			// The review comes when the cup is empty.
-			if (_showVisitAt > 0f && Time.unscaledTime >= _showVisitAt && Game.Play.CanTakePhone)
+			if (_showVisitAt > 0f && Time.unscaledTime >= _showVisitAt && Game.Play.CanTakeDevice)
 			{
 				_showVisitAt = 0f;
-				if (Playing && Game.Play.RoleId == RoleIds.Client) OpenPhone(RoleIds.Client, Place.Visit);
+				if (Playing && Game.Play.RoleId == RoleIds.Client) OpenDevice(RoleIds.Client, Place.Visit);
 			}
 
 			var state = Game.Business.State;
@@ -533,9 +531,9 @@ namespace WebArtWork.CoffeeShop
 				ShowNumbers(state);
 				ShowOther();
 				ShowAlert();
-				if (_phoneClock != null) UiBuilder.SetText(_phoneClock, UiKit.Clock(Game.Business.ClockHours));
+				_device?.ShowTime(Game.Business.ClockHours);
 				// Menu, stock and alerts are the work of a manager, the page that of marketing.
-				if (Playing && Phone != null && (Phone == RoleIds.Manager && Current != Place.Page || Phone == RoleIds.Marketing)) Game.Business.PlayerWorks();
+				if (Playing && Holder != null && (Holder == RoleIds.Manager && Current != Place.Page || Holder == RoleIds.Marketing)) Game.Business.PlayerWorks();
 				_panelLive?.Invoke();
 			}
 			_floaters.Update(Game.Staff.Tags);
@@ -557,7 +555,7 @@ namespace WebArtWork.CoffeeShop
 			if (_message != null) _message.SetAsLastSibling();
 		}
 
-		/// <summary>The phone of the manager or the owner asks for attention.</summary>
+		/// <summary>The tablet of the manager or the owner asks for attention.</summary>
 		bool Waits => Panels.NeedsLook(Game.Business, RoleIds.Manager) || Panels.NeedsLook(Game.Business, RoleIds.Owner);
 
 		/// <summary>The buttons tell how many reviews and failures are new.</summary>

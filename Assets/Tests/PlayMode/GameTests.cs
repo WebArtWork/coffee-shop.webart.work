@@ -935,7 +935,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			AssertUkrainian("Programs");
 			yield return Press("More software");
 			AssertUkrainian("More software");
-			screens.OpenPhone(RoleIds.Manager, GameScreens.Place.Alerts);
+			screens.OpenDevice(RoleIds.Manager, GameScreens.Place.Alerts);
 			yield return null;
 			yield return null;
 			Assert.AreEqual(0, business.State.Journal.UnseenFailures);
@@ -951,9 +951,9 @@ namespace WebArtWork.CoffeeShop.Tests
 			LogAssert.NoUnexpectedReceived();
 		}
 
-		/// <summary>The bar at the bottom has no shop and no reports: they are on the phones of the manager and the owner.</summary>
+		/// <summary>The bar at the bottom has no shop and no reports: they are on the tablets of the manager and the owner.</summary>
 		[UnityTest]
-		public IEnumerator Phones_HoldWhatTheBarDoesNot()
+		public IEnumerator Devices_HoldWhatTheBarDoesNot()
 		{
 			yield return Load();
 			yield return StartBusiness();
@@ -961,7 +961,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.IsNull(Find("Reports"));
 			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
 			screens.Open(GameScreens.Place.Work);
-			yield return Press("Phone " + RoleIds.Manager);
+			yield return Press("Tablet " + RoleIds.Manager);
 			Assert.AreEqual(GameScreens.Place.Shop, screens.Current);
 			Assert.IsNull(Find("App Reports"), "Only the owner sees the reports");
 			yield return Press("App Alerts");
@@ -969,7 +969,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return Press("Put away");
 			Assert.AreEqual(GameScreens.Place.None, screens.Current);
 			yield return Press("Work");
-			yield return Press("Phone " + RoleIds.Owner);
+			yield return Press("Tablet " + RoleIds.Owner);
 			Assert.AreEqual(GameScreens.Place.Reports, screens.Current);
 			Assert.IsNull(Find("App Shop"));
 			yield return Press("Put away");
@@ -984,12 +984,15 @@ namespace WebArtWork.CoffeeShop.Tests
 				yield return null;
 				Assert.AreEqual(role.Id, _game.Play.RoleId);
 				Assert.AreEqual(RoleDevices.Of(role.Id) == RoleDevices.Kind.Screen, screens.DeviceScreen != null, role.Id);
-				yield return Press("TakePhone");
-				Assert.IsTrue(_game.Play.OnPhone, role.Id);
+				yield return Press("TakeDevice");
+				Assert.IsTrue(_game.Play.OnDevice, role.Id);
+				var tablet = role.Id == RoleIds.Manager || role.Id == RoleIds.Owner;
+				Assert.AreEqual(tablet, GameObject.Find("Tablet") != null, role.Id);
+				Assert.AreEqual(!tablet, GameObject.Find("Phone") != null, role.Id);
 				yield return Press("App Page");
 				Assert.AreEqual(role.Id == RoleIds.Owner, Find("App Reports") != null, role.Id);
 				yield return Press("Put away");
-				Assert.IsFalse(_game.Play.OnPhone, role.Id);
+				Assert.IsFalse(_game.Play.OnDevice, role.Id);
 				_game.EndShift();
 				yield return null;
 			}

@@ -15,7 +15,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		static IEnumerable<string> CatalogTexts() =>
 			Catalog.Roles.SelectMany(r => new[] { r.Name, r.Duty, r.Effect, r.Subjects })
 				.Concat(Catalog.Visitors.Select(r => r.Name))
-				.Concat(new[] { "Orders", "Till", "Recipes", "Today", "Guest", "Tasks", "Alerts", "Visit", "Shop", "Reports", "Page", "Phone" })
+				.Concat(new[] { "Orders", "Till", "Recipes", "Today", "Guest", "Tasks", "Alerts", "Visit", "Shop", "Reports", "Page", "Tablet", "Phone" })
 				.Concat(Catalog.SoftwareList.Select(s => s.Name))
 				.Concat(Catalog.Plans.Select(p => p.Adds))
 				.Concat(new[] { Catalog.ProgramKind, Catalog.ProgramAbout })
@@ -39,7 +39,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Ukrainian_HasEverySentenceOfTheCode()
 		{
 			var missing = new List<string>();
-			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Screens/PagePanel.cs", "Screens/JournalPanel.cs", "Screens/StockPanel.cs", "Screens/ReceiptsPanel.cs", "Screens/TeamPanel.cs", "Screens/BillsPanel.cs", "Screens/MenuPanel.cs", "Screens/PlacePanel.cs", "Screens/EquipmentPanel.cs", "Screens/GoalsPanel.cs", "Screens/RoomPanel.cs", "Screens/RoleDevices.cs", "Play/Visits.cs", "Business/Visit.cs", "Shop/RoomLibrary.cs", "Shop/CoffeeShopGame.cs", "Business/Rooms.cs", "Business/Finance.cs", "Business/Company.cs", "Business/Outside.cs", "Business/Guests.cs", "Texts/OutsideTexts.cs", "Business/Equipment.cs", "Business/Locations.cs", "Business/Menu.cs", "Business/Staff.cs", "Business/Bills.cs", "Business/Receipts.cs", "Texts/GoodsTexts.cs", "Business/Stock.cs", "Shop/StaffView.cs", "Play/Mentor.cs", "Business/Learning.cs", "../../Packages/com.itkamianets.3d-unity-work/Runtime/WorkRun.cs" })
+			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Screens/PagePanel.cs", "Screens/JournalPanel.cs", "Screens/StockPanel.cs", "Screens/ReceiptsPanel.cs", "Screens/TeamPanel.cs", "Screens/BillsPanel.cs", "Screens/MenuPanel.cs", "Screens/PlacePanel.cs", "Screens/EquipmentPanel.cs", "Screens/GoalsPanel.cs", "Screens/RoomPanel.cs", "Screens/RoleDevices.cs", "Screens/Handheld.cs", "Play/Visits.cs", "Business/Visit.cs", "Shop/RoomLibrary.cs", "Shop/CoffeeShopGame.cs", "Business/Rooms.cs", "Business/Finance.cs", "Business/Company.cs", "Business/Outside.cs", "Business/Guests.cs", "Texts/OutsideTexts.cs", "Business/Equipment.cs", "Business/Locations.cs", "Business/Menu.cs", "Business/Staff.cs", "Business/Bills.cs", "Business/Receipts.cs", "Texts/GoodsTexts.cs", "Business/Stock.cs", "Shop/StaffView.cs", "Play/Mentor.cs", "Business/Learning.cs", "../../Packages/com.itkamianets.3d-unity-work/Runtime/WorkRun.cs" })
 			{
 				var code = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", file));
 				foreach (Match match in Regex.Matches(code, "\"((?:[^\"\\\\\r\n]|\\\\.)*)\""))
@@ -50,7 +50,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			}
 			// Prefixes of the names of objects, and a reason shown as the price; never on the screen.
-			missing.RemoveAll(t => new[] { "Role ", "Phone ", "App ", "Hire ", "Plan ", "Choose ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Talk ", "Handle activity ", "Goods ", "Supplier ", "Shop ", "Equipment ", "Get ", "Call service", "Auto service", "Place ", "Count people", "Tab ", "Room ", "Room id", "Paste room", "Open room", "Update ", "Cannot cancel", "Only one shop", "Unknown supplier", "Not ready", "Menu ", "Cheaper ", "Dearer ", "Prices ", "Happy hour", "Order automatically", "Order now", "Report ", "Pay ", "Contract ", "Tax group", "Team people", "Team week", "Team page", "Care for the team", "Shift ", "Start ", "Part ", "Go to the other", "Call back", "About: Olena, barista", "Unknown role: " }.Contains(t) || t == "Not enough money");
+			missing.RemoveAll(t => new[] { "Role ", "Tablet ", "App ", "Hire ", "Plan ", "Choose ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Talk ", "Handle activity ", "Goods ", "Supplier ", "Shop ", "Equipment ", "Get ", "Call service", "Auto service", "Place ", "Count people", "Tab ", "Room ", "Room id", "Paste room", "Open room", "Update ", "Cannot cancel", "Only one shop", "Unknown supplier", "Not ready", "Menu ", "Cheaper ", "Dearer ", "Prices ", "Happy hour", "Order automatically", "Order now", "Report ", "Pay ", "Contract ", "Tax group", "Team people", "Team week", "Team page", "Care for the team", "Shift ", "Start ", "Part ", "Go to the other", "Call back", "About: Olena, barista", "Unknown role: " }.Contains(t) || t == "Not enough money");
 			CollectionAssert.IsEmpty(missing);
 		}
 
