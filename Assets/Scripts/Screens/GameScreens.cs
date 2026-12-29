@@ -19,8 +19,9 @@ namespace WebArtWork.CoffeeShop
 
 		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu, Page, Alerts, Visit, Service, Brand }
 
-		/// <summary>What the bar at the bottom opens. The shop, the reports and the alerts are on the tablets of the manager and the owner, the page on the device of everybody.</summary>
-		static readonly Place[] Places = { Place.Work, Place.Team, Place.Software, Place.Interior, Place.Brand, Place.Menu };
+		/// <summary>What the bar at the bottom opens. The shop, the reports and the alerts are on the tablets of the manager and the owner, the page on the device of everybody.
+		/// The brand is on those of the owner, the manager and the marketing specialist.</summary>
+		static readonly Place[] Places = { Place.Work, Place.Team, Place.Software, Place.Interior, Place.Menu };
 
 		public Place Current { get; private set; }
 		/// <summary>Whose phone or tablet the player looks at; null when a panel is on none.</summary>
@@ -32,8 +33,9 @@ namespace WebArtWork.CoffeeShop
 		{
 			switch (roleId)
 			{
-				case RoleIds.Manager: return new[] { Place.Shop, Place.Alerts, Place.Page };
-				case RoleIds.Owner: return new[] { Place.Reports, Place.Alerts, Place.Service, Place.Page };
+				case RoleIds.Manager: return new[] { Place.Shop, Place.Brand, Place.Alerts, Place.Page };
+				case RoleIds.Owner: return new[] { Place.Reports, Place.Brand, Place.Alerts, Place.Service, Place.Page };
+				case RoleIds.Marketing: return new[] { Place.Page, Place.Brand };
 				case RoleIds.Client: return new[] { Place.Visit, Place.Page };
 				default: return new[] { Place.Page };
 			}
@@ -270,7 +272,7 @@ namespace WebArtWork.CoffeeShop
 			Current = place;
 			Game.Play.OnDevice = false;
 			// These have no other place than a device.
-			Holder = place == Place.Shop ? RoleIds.Manager : place == Place.Reports || place == Place.Alerts || place == Place.Service ? RoleIds.Owner : place == Place.Visit ? RoleIds.Client : place == Place.Page ? RoleIds.Marketing : null;
+			Holder = place == Place.Shop ? RoleIds.Manager : place == Place.Reports || place == Place.Alerts || place == Place.Service || place == Place.Brand ? RoleIds.Owner : place == Place.Visit ? RoleIds.Client : place == Place.Page ? RoleIds.Marketing : null;
 			Game.EndPreview();
 			Rebuild();
 		}

@@ -82,7 +82,9 @@ namespace WebArtWork.CoffeeShop
 				case GameScreens.Place.Visit: return Business.Visit != null ? Order(panel) : Visited(panel);
 				case GameScreens.Place.Brand:
 					Title(panel, "Brand", "Nobody comes to a shop they have never heard of.");
-					return _brand.Fill(panel, Left, 108, Inner, rebuild);
+					// The phone of the marketing specialist is narrow.
+					var edge = panel.sizeDelta.x < Width ? 20f : Left;
+					return _brand.Fill(panel, edge, 108, panel.sizeDelta.x - edge * 2f, rebuild);
 				case GameScreens.Place.Service: return _service.Fill(panel, rebuild);
 				default: return Menu(panel, rebuild);
 			}
@@ -351,7 +353,7 @@ namespace WebArtWork.CoffeeShop
 			if (missing > 300 && state.Cash > 3000) return Say.It("{0} disappeared and nobody knows why. This plan would record it: {1}.", UiKit.Money(missing), blind.FullName);
 			if (last != null && last.Waste > 150 && last.Waste > last.Ingredients * 0.1 && !business.HasSoftware(SoftwareIds.Stock)) return Say.It("Goods for {0} were thrown away yesterday. With the plan Pro you order only what you need.", UiKit.Money(last.Waste));
 			if (!business.ProgramPlan.HasTill && state.Cash > 3000) return "Receipts are written by hand, and the queue is slow. The plan Start of Waiter Cloud has a till: look into Software.";
-			if (state.Popularity < 0.3 && state.Cash > 12000 && !business.HasBrand(BrandIds.Logo)) return "Few people know your shop. Give it a name and a logo: look into Brand.";
+			if (state.Popularity < 0.3 && state.Cash > 12000 && !business.HasBrand(BrandIds.Logo)) return "Few people know your shop. Give it a name and a logo: Brand, on the tablet of the owner.";
 			if (state.Cleanliness < 0.5) return "The shop is dirty and the rating suffers. Hire a cleaner.";
 			if (last != null && last.Profit < 0) return "You lost money yesterday. Do you need everybody on the team already?";
 			if (business.Count(RoleIds.PastryCook) == 0 && state.Cash > 15000 && business.CustomersPerDay > 110) return "Many guests, no cakes of your own. A pastry cook would pay off.";
@@ -360,7 +362,7 @@ namespace WebArtWork.CoffeeShop
 			if (business.PriceOfMenu > 1.2) return "Prices are far above the usual ones, and people tell each other. Look into the tablet of the manager: Shop, Menu.";
 			if (business.MenuLength < 10 && state.Total.Served > 1000 && business.Count(RoleIds.Barista) > 0) return "The menu is short. Two or three new drinks bring more guests: tablet of the manager, Shop, Menu.";
 			if (business.State.ProgramPlan != PlanIds.Pro && state.Cash > 20000) return "The shop has grown. The plan Pro of Waiter Cloud adds stock and tax records: look into Software.";
-			if (state.Cash > 20000 && !business.HasBrand(BrandIds.Sign)) return "People walk past and do not see you. A sign at the street helps: look into Brand.";
+			if (state.Cash > 20000 && !business.HasBrand(BrandIds.Sign)) return "People walk past and do not see you. A sign at the street helps: Brand, on the tablet of the owner.";
 			foreach (var interior in Catalog.Interiors)
 				if (!state.OwnedInteriors.Contains(interior.Id) && state.Cash > interior.Price * 1.3 && interior.Appeal > business.CurrentInterior.Appeal) return Say.It("Time for a nicer place? {0} has {1} seats.", Say.It(interior.Name), interior.Seats);
 			return "Everything runs well. Save up for the next step.";
@@ -384,7 +386,9 @@ namespace WebArtWork.CoffeeShop
 				}, 23).name = i == 0 ? "Programs" : SoftwareTabs[i];
 			}
 			if (_software == 2) return MoreSoftware(panel);
-			return _software == 1 ? Kamianets(panel) : WaiterCloud(panel);
+			if (_software == 0) return WaiterCloud(panel);
+			KamianetsPanel.Fill(_kit, panel, Left, 168, Inner, null);
+			return null;
 		}
 
 		Action WaiterCloud(RectTransform panel)
@@ -432,33 +436,6 @@ namespace WebArtWork.CoffeeShop
 					: Say.It("{0} is paid until day {1}. Then the next month is paid by itself.", plan.Name, state.ProgramUntil - 1));
 			});
 			return () => { foreach (var action in live) action(); };
-		}
-
-		/// <summary>The second program. It does not exist yet, so nothing here can be bought.</summary>
-		Action Kamianets(RectTransform panel)
-		{
-			var card = _kit.Card("Kamianets", panel, Left, 168, Inner, 616, Palette.Oat);
-			_kit.Picture(card, "Logo", "it-kamianets", 18, 12, 104);
-			_kit.Text(card, "IT Kamianets", 138, 16, 330, 44, 34, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-			var soon = _kit.Card("Soon", card, Inner - 226, 20, 206, 40, Palette.Amber, 0.6f);
-			_kit.Text(soon, "Not available yet", 10, 0, 186, 40, 20, Palette.Ink, TextAnchor.MiddleCenter, true, false);
-			_kit.Text(card, "IT company of Kamianets-Podilskyi", 138, 62, Inner - 160, 32, 21, Palette.Good, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(card, "Makes software for the businesses of the city, and teaches the people who will work in them.", 22, 126, Inner - 44, 58, 22, Palette.Ink, TextAnchor.UpperLeft);
-			var rows = new[]
-			{
-				("Employees", "People who look for work, with what they can do. You will invite them to your team."),
-				("Businesses", "The page of your coffee shop among the businesses of the city: partners and suppliers find you."),
-				("Jobs", "You write whom you need, and people answer: a barista, a cashier, a waiter."),
-			};
-			for (var i = 0; i < rows.Length; i++)
-			{
-				var row = _kit.Card("Part", card, 14, 194 + i * 112, Inner - 28, 104, Palette.Cream);
-				_kit.Text(row, rows[i].Item1, 20, 6, 400, 38, 26, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-				_kit.Text(row, rows[i].Item2, 20, 44, Inner - 200, 54, 20, Palette.Muted, TextAnchor.UpperLeft);
-				UiKit.SetState(_kit.Button(row, "Soon", Inner - 28 - 132, 26, 116, 52, UiKit.Look.Quiet, () => { }, 21), false, UiKit.Look.Quiet, "Soon");
-			}
-			_kit.Button(card, "itkamianets.com", 14, 540, Inner - 28, 58, UiKit.Look.Quiet, () => Application.OpenURL("https://itkamianets.com"), 23).name = "Kamianets site";
-			return null;
 		}
 
 		/// <summary>Why one program matters to everybody here, and that it does not stay the only one.</summary>

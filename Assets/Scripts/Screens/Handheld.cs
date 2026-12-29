@@ -91,6 +91,9 @@ namespace WebArtWork.CoffeeShop
 				case GameScreens.Place.Visit:
 					UiKit.Star(icon, 10, 10, 44, Palette.Amber);
 					break;
+				case GameScreens.Place.Brand:
+					UiKit.Star(icon, 10, 10, 44, Palette.Cream);
+					break;
 				case GameScreens.Place.Service:
 					// Three switches.
 					for (var i = 0; i < 3; i++)
@@ -119,6 +122,7 @@ namespace WebArtWork.CoffeeShop
 				case GameScreens.Place.Alerts: return Palette.Danger;
 				case GameScreens.Place.Reports: return Palette.Good;
 				case GameScreens.Place.Page: return Palette.Amber;
+				case GameScreens.Place.Brand: return Palette.Terracotta;
 				case GameScreens.Place.Visit: return Palette.Ink;
 				case GameScreens.Place.None: return Palette.Muted;
 				default: return Palette.Brand;

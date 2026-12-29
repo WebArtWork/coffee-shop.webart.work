@@ -104,7 +104,7 @@ The plan is made by itself every Monday, a colleague steps in for the ill, raise
 ## Interior, brand and money
 
 - **Interior.** First look at it, with the price and the days it takes. Then order the work: two workers build for 2 to 6 days, the doors are closed, rent and wages go on, and the page can tell about it. VRoom comes first: a room you drew yourself.
-- **Brand.** Few people know a new shop. A rating, a page, a name with a logo, a sign, uniforms, printed cups and campaigns make it known, and more guests come. `Brand` at the bottom.
+- **Brand.** Few people know a new shop. A rating, a page, a name with a logo, a sign, uniforms, printed cups and campaigns make it known, and more guests come. `Brand` is on the tablets of the owner and the manager and on the phone of the marketing specialist.
 - **Program.** A plan of Waiter Cloud is paid a month ahead. A better one works at once for the difference, a cheaper one begins after the paid month. The free plan has no till.
 - **When money runs out.** Put in your own money and keep the whole shop, or take an investor, who gets a part of the profit. `Reports`, then `Investors`.
 

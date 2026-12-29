@@ -859,6 +859,9 @@ namespace WebArtWork.CoffeeShop.Tests
 			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Team);
 			yield return null;
 			AssertUkrainian("People");
+			yield return Press("Team kamianets");
+			AssertUkrainian("IT Kamianets");
+			yield return Press("Kamianets people");
 			yield return Press("Team week");
 			AssertUkrainian("Week");
 			var person = business.State.Team[0];
@@ -961,12 +964,14 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return Load();
 			yield return StartBusiness();
 			Assert.IsNull(Find("Shop"));
+			Assert.IsNull(Find("Brand"));
 			Assert.IsNull(Find("Reports"));
 			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
 			screens.Open(GameScreens.Place.Work);
 			yield return Press("Tablet " + RoleIds.Manager);
 			Assert.AreEqual(GameScreens.Place.Shop, screens.Current);
 			Assert.IsNull(Find("App Reports"), "Only the owner sees the reports");
+			yield return Press("App Brand");
 			yield return Press("App Alerts");
 			yield return Press("App Page");
 			yield return Press("Put away");
@@ -994,6 +999,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				Assert.AreEqual(!tablet, GameObject.Find("Phone") != null, role.Id);
 				yield return Press("App Page");
 				Assert.AreEqual(role.Id == RoleIds.Owner, Find("App Reports") != null, role.Id);
+				Assert.AreEqual(role.Id == RoleIds.Owner || role.Id == RoleIds.Manager || role.Id == RoleIds.Marketing, Find("App Brand") != null, role.Id);
 				yield return Press("Put away");
 				Assert.IsFalse(_game.Play.OnDevice, role.Id);
 				_game.EndShift();

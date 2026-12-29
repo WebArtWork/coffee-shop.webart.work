@@ -501,9 +501,10 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 3. A brand makes the shop popular. Until then fewer people come and money is spent. Below zero the shop needs investors, who get a part of it, or own money of the owner, who keeps it.
 4. VRoom is the first tab of the interior. A second maker of interiors comes later. Interior, place and equipment stay.
 5. The page is on the phone or tablet of every role, not in the bar.
-6. IT Kamianets (https://itkamianets.com) is the second program. Employees, businesses and jobs are planned there, and it is not available yet.
+6. The brand is on the devices of the owner, the manager and the marketing specialist, not in the bar.
+7. IT Kamianets (https://itkamianets.com) is the second program and has its own tab in the team, like VRoom in the interior. Employees, businesses and jobs are planned there, and it is not available yet.
 
-**Done:** all six. `Subscription`, `Renovation`, `Brand` and `Investors` in `Business/`; `WorksCard`, `BrandPanel` and `InvestorsPanel` in `Screens/`; `WorksView` and `BrandView` in `Shop/`.
+**Done:** all seven. `Subscription`, `Renovation`, `Brand` and `Investors` in `Business/`; `WorksCard`, `BrandPanel` and `InvestorsPanel` in `Screens/`; `WorksView` and `BrandView` in `Shop/`.
 
 - Days of work: 2 and one for every 8 seats, one day less for furniture that is owned, never more than 6. Workers cost 1,800 a day, bringing old furniture back 10% of its price. All are game numbers.
 - Guests: 80% of the usual in a shop nobody knows, 122% in one that everybody knows. An old save starts as a shop that is known as usual.

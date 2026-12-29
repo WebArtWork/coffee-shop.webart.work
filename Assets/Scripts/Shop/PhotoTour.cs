@@ -277,6 +277,15 @@ namespace WebArtWork.CoffeeShop
 			foreach (var id in new[] { BrandIds.Logo, BrandIds.Sign, BrandIds.Uniform, BrandIds.Cups }) _game.BuyBrand(id);
 			_game.StartCampaign(BrandIds.Online);
 			yield return Shot("o3-brand");
+			_screens.OpenDevice(RoleIds.Marketing, GameScreens.Place.Brand);
+			yield return Shot("o3-brand-phone");
+			_screens.OpenDevice(RoleIds.Manager, GameScreens.Place.Brand);
+			yield return Shot("o3-brand-manager");
+			_screens.Open(GameScreens.Place.Team);
+			yield return Shot("o3-team");
+			Press("Team kamianets");
+			yield return Shot("o3-team-kamianets");
+			Press("Kamianets people");
 			_screens.Open(GameScreens.Place.None);
 			yield return Shot("o4-sign", 2f);
 			_screens.Open(GameScreens.Place.Page);

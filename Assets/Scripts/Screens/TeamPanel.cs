@@ -19,7 +19,10 @@ namespace WebArtWork.CoffeeShop
 		readonly UiKit _kit;
 		readonly CoffeeShopGame _game;
 		string _role = RoleIds.Barista;
-		bool _week;
+		enum Tab { Kamianets, People, Week }
+
+		/// <summary>IT Kamianets stands first, but opens only when it can do something.</summary>
+		Tab _tab = Tab.People;
 		int _page;
 
 		Business Business => _game.Business;
@@ -33,16 +36,21 @@ namespace WebArtWork.CoffeeShop
 		public Action Fill(RectTransform panel, Action rebuild)
 		{
 			_kit.Text(panel, "Team", Left, 18, 640, 48, 38, Palette.Brand, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(panel, _week ? "Mornings and evenings of this week. Tap to change." : "While a place is empty, you do that work yourself.", Left, 66, 660, 34, 23, Palette.Muted, TextAnchor.MiddleLeft, false, false);
-			const float half = (Inner - 8f) / 2f;
-			void Tab(bool week)
+			_kit.Text(panel, _tab == Tab.Week ? "Mornings and evenings of this week. Tap to change." : _tab == Tab.Kamianets ? "People, businesses and jobs of the city in one place." : "While a place is empty, you do that work yourself.", Left, 66, 660, 34, 23, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			const float third = (Inner - 16f) / 3f;
+			void Add(Tab tab, string text, string name) => _kit.Button(panel, text, Left + (int)tab * (third + 8f), 108, third, 46, _tab == tab ? UiKit.Look.Primary : UiKit.Look.Quiet, () => Show(tab), 24).name = name;
+			void Show(Tab tab)
 			{
-				_week = week;
+				_tab = tab;
 				rebuild();
 			}
-			_kit.Button(panel, "People", Left, 108, half, 46, _week ? UiKit.Look.Quiet : UiKit.Look.Primary, () => Tab(false), 24).name = "Team people";
-			_kit.Button(panel, "Week", Left + half + 8, 108, half, 46, _week ? UiKit.Look.Primary : UiKit.Look.Quiet, () => Tab(true), 24).name = "Team week";
-			return _week ? Week(panel, rebuild) : People(panel, rebuild);
+			Add(Tab.Kamianets, "IT Kamianets", "Team kamianets");
+			Add(Tab.People, "People", "Team people");
+			Add(Tab.Week, "Week", "Team week");
+			if (_tab == Tab.Week) return Week(panel, rebuild);
+			if (_tab == Tab.People) return People(panel, rebuild);
+			KamianetsPanel.Fill(_kit, panel, Left, 164, Inner, () => Show(Tab.People));
+			return null;
 		}
 
 		// ---- People ----
