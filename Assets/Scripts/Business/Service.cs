@@ -186,11 +186,13 @@ namespace WebArtWork.CoffeeShop
 			for (int at; (at = WaitingLine.WhoLeaves(s.Line, s.Tick, MyOrder != null ? 1 : 0)) >= 0;)
 			{
 				var number = s.Line[at].Number;
+				var visitor = IsVisitor(s.Line[at]);
+				if (visitor) VisitEnds(VisitState.Left);
 				s.Line.RemoveAt(at);
 				s.Queue--;
 				Lose(1);
 				_guest = RegularOf(number);
-				var review = Complain(number, false, listener);
+				var review = visitor ? null : Complain(number, false, listener);
 				_guest = null;
 				Disappointed(number, 0.2, listener);
 				listener?.CustomerLeft(false, review);

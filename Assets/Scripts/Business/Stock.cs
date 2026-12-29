@@ -292,7 +292,8 @@ namespace WebArtWork.CoffeeShop
 			State.Today.Missed++;
 			State.Total.Missed++;
 			Review review = null;
-			if (Chance.Of(waiter.Number, 204) < 0.3)
+			if (IsVisitor(waiter)) VisitEnds(VisitState.SoldOut);
+			else if (Chance.Of(waiter.Number, 204) < 0.3)
 			{
 				OneOf(RoleIds.Purchasing, waiter.Number, out var id, out var name);
 				review = Write(2, goods == Milk || goods == PlantMilk ? ReasonIds.NoMilk : ReasonIds.SoldOut, id, name, RoleIds.Purchasing, listener);

@@ -19,7 +19,7 @@ Written 2026-12-28 from a review of version 0.1.0 on `master`. Status: see the t
 | 9 | [Regular guests](#9-regular-guests) | 2, 5 | Medium | [x] 2026-12-28 |
 | 10 | [Goals, loans and a second shop](#10-goals-loans-and-a-second-shop) | 4, 6 | Large | [x] 2026-12-28 |
 | 11 | [Interiors from VRoom](#interiors-from-vroom) | | Large | [x] 2026-12-28 in the game; templates and access in VRoom are open |
-| 12 | [Waiter Cloud](#waiter-cloud) | | Medium | [x] in the list 2026-12-29; [ ] its screens in the shop |
+| 12 | [Waiter Cloud](#waiter-cloud) | | Medium | [x] in the list and on the devices of every role 2026-12-29; [ ] more programs |
 | Later | [Real software](#after-the-ten-phases-real-software) | 1, 2 | | [ ] |
 
 ## What the game does now
@@ -450,7 +450,9 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 ## Waiter Cloud
 
-**Decision of the owner (2026-12-29):** the game has one program, [Waiter Cloud](https://waiter.cloud) of Web Art Work, with its own logo, description and prices. How it is integrated into the simulator is decided later.
+**Decision of the owner (2026-12-29):** the game has one program, [Waiter Cloud](https://waiter.cloud) of Web Art Work, with its own logo, description and prices. The game has its own small versions of the daily screens, only the important part.
+
+**Decision of the owner (2026-12-29), devices:** the work of a role stands on a device in the shop, to show why software matters. The manager has the shop controls on the phone, the owner has the reports, both have the alerts, everybody has the page. The player can also be the owner or a client.
 
 **Done:** one item in `Software` with the three plans of the site (read on 2026-12-29).
 
@@ -465,7 +467,17 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 - Online orders and loyalty are now in every open shop, so they bring 4% and 3% more guests instead of 15% and 10%. The usual sales of a small team are 12,600 hryvnias a day, a little over the 12,500 of before.
 - The planning of the week is not on the site yet. The game puts it into Start, next to the shifts of the till.
 
-**Open:** which daily screens of Waiter Cloud the player uses in the shop, the till first. The website of the game still describes the programs of version 0.1.0: change it with the next release.
+**Done, devices:**
+
+- Order screen of the barista, till of the cashier, recipe tablet of the pastry cook, watch of the cleaner, phones for the others. The order screen turns to whoever works, because the places of a barista are three metres apart.
+- `Shop`, `Reports` and `Alerts` left the bar at the bottom. `Work` turns red when a phone needs a look.
+- The second tab of `Software` says that more programs are coming.
+- The client is served by the team, waits with real patience and can leave with nothing. The review uses the same weights as the reviews of other guests, without the luck.
+- New package `3d-unity-devices`, and `3d-unity-work` 0.2.0 with the steps `Choose` and `Watch`.
+
+**Traps:** the player in the queue is a person without a body (`PersonView.Unseen`), so other people keep their places. `Spot.Queue` and `Spot.Pickup` are made by `RolePlay` and exist in no room.
+
+**Open:** pressing real buttons on the till and the order screen instead of near them, and which program comes second. The website of the game still describes the programs of version 0.1.0: change it with the next release.
 
 ---
 

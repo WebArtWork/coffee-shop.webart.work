@@ -57,5 +57,7 @@ namespace WebArtWork.CoffeeShop
 		public static readonly WorkTime Upload = WorkTime.Of(12, Counter);
 		public static readonly WorkTime Mop = WorkTime.Of(30, 10);
 		public static readonly WorkTime Table = WorkTime.Of(25, 10);
+		/// <summary>A guest drinks one coffee.</summary>
+		public static readonly WorkTime Drink = WorkTime.Of(10 * Minute, 60);
 	}
 }

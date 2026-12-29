@@ -52,7 +52,8 @@ namespace WebArtWork.CoffeeShop
 			_leaving = _wasShowing = _acting = _corrected = false;
 			_line = null;
 			_lineUntil = 0f;
-			Here = !business.KnowsAll(roleId);
+			// Nobody teaches the owner or a guest.
+			Here = !Catalog.IsVisitor(roleId) && !business.KnowsAll(roleId);
 			if (!Here) return;
 
 			Employee colleague = null;

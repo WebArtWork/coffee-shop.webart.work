@@ -19,6 +19,8 @@ namespace WebArtWork.CoffeeShop
 		public int Minutes;
 		public int Desserts;
 		public double Clean;
+		/// <summary>The last visit as a guest.</summary>
+		public Visit Visit;
 		/// <summary>What the player can do alone since this shift.</summary>
 		public readonly List<Skill> Mastered = new List<Skill>();
 	}
@@ -54,6 +56,10 @@ namespace WebArtWork.CoffeeShop
 		public WorkSpot Focus { get; private set; }
 		/// <summary>A menu is open over the shift.</summary>
 		public bool Paused { get; set; }
+		/// <summary>The player looks at the phone in the hand: nobody walks, but the shop goes on.</summary>
+		public bool OnPhone { get; set; }
+		/// <summary>The hands are free for the phone.</summary>
+		public bool CanTakePhone => Playing && !Paused && !Job.Running && !Job.Asking && !Job.Showing;
 		/// <summary>The colleague who helps while the player is new.</summary>
 		public Mentor Mentor { get; private set; }
 		/// <summary>Nothing was done for a while: the player may have forgotten what comes next.</summary>
@@ -85,6 +91,12 @@ namespace WebArtWork.CoffeeShop
 			if (Mentor == null) Mentor = new Mentor(this);
 			Job.Marked += Mentor.Judged;
 			if (Job is GuestJob guests) guests.GuestIsHere = () => Game.Crowd.HeldIsHere;
+			if (Job is ClientJob client)
+			{
+				client.Joined += Game.Crowd.JoinPlayer;
+				client.IsHanded = () => !Game.Crowd.PlayerWaits;
+				client.Over += visit => _summary.Visit = visit;
+			}
 			Job.StepDone += OnStepDone;
 			Job.Finished += OnFinished;
 			Arrange(layout.Plan);
@@ -92,6 +104,7 @@ namespace WebArtWork.CoffeeShop
 			_spots.AddRange(layout.Spots);
 			_spots.AddRange(Stains);
 			_spots.AddRange(Guests);
+			if (roleId == RoleIds.Client) AddGuestPlaces();
 
 			_overheadView = Lens.fieldOfView;
 			_overheadNear = Lens.nearClipPlane;
@@ -100,7 +113,7 @@ namespace WebArtWork.CoffeeShop
 			layout.ShowInside(Room, true);
 			Hands.SetActive(true);
 			Motor.gameObject.SetActive(true);
-			var start = layout.Plan.Start(roleId);
+			var start = roleId == RoleIds.Client ? layout.Plan.LookIn()[1] : roleId == RoleIds.Owner ? layout.Plan.OwnerFree.At : layout.Plan.Start(roleId);
 			Motor.Teleport(start, 180f);
 			View.Target = Motor;
 			View.enabled = true;
@@ -112,9 +125,10 @@ namespace WebArtWork.CoffeeShop
 				Motor.Teleport(layout.Plan.Aside(roleId, start), 180f);
 				LookAt(Mentor.Place + Vector3.up * 1.3f);
 			}
+			else if (Catalog.IsVisitor(roleId)) LookAt(layout.Plan.Till + Vector3.up * 1.3f);
 			else if (layout.VRoom != null && NextSpot() is WorkSpot first) LookAt(first.transform.position);
 			else View.SetLook(180f, 12f);
-			Paused = false;
+			Paused = OnPhone = false;
 			Started?.Invoke();
 			Show();
 		}
@@ -128,6 +142,39 @@ namespace WebArtWork.CoffeeShop
 			_stainPlaces ??= Array.ConvertAll(Stains, spot => new SpotPlace(spot.transform.position, spot.Stand));
 			Move(Guests, plan.Guests ?? _guestPlaces);
 			Move(Stains, plan.Stains ?? _stainPlaces);
+		}
+
+		WorkSpot _queuePlace, _pickup;
+
+		void AddGuestPlaces()
+		{
+			if (_queuePlace == null)
+			{
+				_queuePlace = Make(Spot.Queue);
+				_pickup = Make(Spot.Pickup);
+			}
+			_spots.Add(_queuePlace);
+			_spots.Add(_pickup);
+			MoveGuestPlaces();
+		}
+
+		WorkSpot Make(Spot id)
+		{
+			var spot = new GameObject("Spot" + id).AddComponent<WorkSpot>();
+			spot.transform.SetParent(transform, false);
+			spot.Id = id;
+			return spot;
+		}
+
+		/// <summary>The end of the queue before the player joins, then their own place in it.</summary>
+		void MoveGuestPlaces()
+		{
+			var plan = Game.Layout.Plan;
+			var place = Game.Crowd.PlayerPlace;
+			_queuePlace.Stand = plan.Queue(place);
+			_queuePlace.transform.position = _queuePlace.Stand + Quaternion.Euler(0f, plan.QueueYaw(place), 0f) * Vector3.forward * 0.9f + Vector3.up * 1.25f;
+			_pickup.Stand = plan.Till;
+			_pickup.transform.position = plan.Till + Quaternion.Euler(0f, plan.QueueYaw(0), 0f) * Vector3.forward * 0.75f + Vector3.up * 1.15f;
 		}
 
 		static void Move(WorkSpot[] spots, SpotPlace[] places)
@@ -148,9 +195,11 @@ namespace WebArtWork.CoffeeShop
 			Job = null;
 			RoleId = null;
 			Focus = null;
-			Paused = false;
+			Paused = OnPhone = false;
 			Mentor.End();
 			Game.Business.EndShift();
+			Game.Business.EndVisit();
+			Game.Crowd.ReleasePlayer();
 			Game.Crowd.ReleaseHeld();
 
 			View.enabled = false;
@@ -230,6 +279,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (!Playing) return;
 			if (Game.Business.MyOrder != null) Game.Crowd.HoldFirst();
+			if (Job is ClientJob) MoveGuestPlaces();
 			if (!Paused)
 			{
 				Job.Update(Time.deltaTime);
@@ -242,7 +292,7 @@ namespace WebArtWork.CoffeeShop
 			}
 
 			var input = EngineInput.Default;
-			var walking = !Paused && !Job.Asking;
+			var walking = !Paused && !OnPhone && !Job.Asking;
 			if (input.PlayerEnabled != walking) input.PlayerEnabled = walking;
 			else if (walking)
 			{

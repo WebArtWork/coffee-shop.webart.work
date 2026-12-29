@@ -15,7 +15,7 @@ Single player, for Windows and Android. Built with Unity 6000.7 on the [IT Kamia
 3. Open the door. You work alone at first: at the till and at the coffee machine.
 4. Hire people when the queue gets long. The roles, their duties and the subjects they learn come from EduDB: barista, cashier, manager, pastry cook, purchasing manager, accountant, marketing specialist and cleaner.
 5. Take the plan Pro (1,290 a month) when the shop grows: it adds stock, money and reports with tax records.
-6. Work in the shop yourself: press Work, choose any of the eight roles and do its job in first person.
+6. Work in the shop yourself: press Work, choose any of the eight roles and do its job in first person. Or go in as the owner, or as a client.
 7. Close the game. The shop goes on without you, with the same rules as when you watch.
 
 **Guests do not wait for ever.** Each one has their own patience. If you stand still in a shift, or somebody of the team sits in the phone, guests leave, and bad reviews name the person they are about. Talk to that person, or let them go. Good service brings good reviews.
@@ -23,6 +23,22 @@ Single player, for Windows and Android. Built with Unity 6000.7 on the [IT Kamia
 **The shop has its own page** (press Page): your posts with the photos you took, followers and likes, and what guests write. You can answer each review. It lives only inside the game.
 
 A new player is not alone. The person you hired for the role (or a trainer) shows the first task, then tells you what to do, then only checks. After ten good lattes you make a latte by heart: no colleague, no markers, no list. Every drink and dessert is learned by itself.
+
+**Everybody has a device with Waiter Cloud**, and the work stands there, not in a corner of the screen:
+
+| Who | Device | What it shows |
+| --- | --- | --- |
+| Barista | The order screen over the coffee machine | The order, step by step, and the queue |
+| Cashier | The till beside the guest | The order, the payment and the queue |
+| Pastry cook | The tablet on the wall | The recipe |
+| Cleaner | A watch | An arrow to the next place, how far it is and what to do |
+| Manager | A phone | Tasks and new alerts, with the apps Shop (doors, menu, stock), Alerts and Page |
+| Owner | A phone | The day in numbers and what to do next, with the apps Reports, Alerts and Page |
+| Everybody else | A phone | Tasks |
+
+Every role can take out the phone (`Phone`, or V) and look at the page of the shop. Only the owner sees the reports. From above, open the two phones with `Phone` next to Manager and Owner in `Work`.
+
+**Come as a client** to test your own shop: choose from the menu behind the QR code, stand in the real queue, get the drink your team makes and find a table. Then your phone shows an honest review: the waiting, the coffee, how clean it is and the room. It is only for you and does not change the rating.
 
 | Role | What you do | What it brings |
 | --- | --- | --- |
@@ -37,11 +53,11 @@ A new player is not alone. The person you hired for the role (or a trainer) show
 
 One real second is one minute in the shop. A business day lasts 12 and a half real minutes. Closing the shop (not the game) stops the clock.
 
-**Controls:** drag or W A S D to move, mouse wheel or pinch to zoom, Esc for the menu. In a role: W A S D and the mouse to walk and look, E or the left button to work (hold it to mix and mop), Esc for a break. On a phone: the stick, a drag to look, and the button.
+**Controls:** drag or W A S D to move, mouse wheel or pinch to zoom, Esc for the menu. In a role: W A S D and the mouse to walk and look, E or the left button to work (hold it to mix and mop), V for the phone, Esc for a break. On a phone: the stick, a drag to look, and the button.
 
 ## What goes wrong
 
-Every shop loses some money. Good people, a manager and the right plan make it less, and each part of Waiter Cloud records its failures as negative activities (`Software`, then `Activities`). Stock and accounting come with Pro. Without them the money is still gone, and nobody knows why.
+Every shop loses some money. Good people, a manager and the right plan make it less, and each part of Waiter Cloud records its failures as negative activities (`Alerts` on the phones of the manager and the owner). Stock and accounting come with Pro. Without them the money is still gone, and nobody knows why.
 
 | Part | Records |
 | --- | --- |
@@ -60,13 +76,13 @@ At closing time the program also record the normal day: sales, ingredients, taxe
 
 Every drink and dessert has a recipe: an espresso is 18 g of beans and one cup. The goods are real: they are bought, they wait on the shelf with a date, the oldest is used first, and what is out of date is thrown away at night. What is sold out cannot be sold: the guest takes something else or leaves.
 
-Goods are ordered by themselves, a little too much. In `Shop`, then `Stock`, you see how many days each one lasts and what is on its way, and you can set your own rule, choose the supplier, or call a courier who comes in an hour for a quarter more. Stock control and a purchasing manager order better, so less is thrown away.
+Goods are ordered by themselves, a little too much. On the phone of the manager, in `Shop`, then `Stock`, you see how many days each one lasts and what is on its way, and you can set your own rule, choose the supplier, or call a courier who comes in an hour for a quarter more. Stock control and a purchasing manager order better, so less is thrown away.
 
 Prices, dates and pack sizes are game numbers close to a wholesale shop, not a price list.
 
 ## Receipts and money
 
-Every sale is a receipt with its lines, the payment and the person who served. Four of five guests pay by card ([an owner of coffee shops](https://kosht.media/yak-pratsiuie-kav-iarnia-rozbir-pro-prymishchennia-personal-i-bukhhalteriiu-z-keruiuchym-partnerom-escobar/)). The bank keeps 1.3% ([monobank](https://www.monobank.ua/acquiring), read on 2026-12-28) and sends the rest the next morning. Cash lies in the drawer, which starts with 1,000 hryvnia of change and is counted in the evening. The last receipts, the average receipt, best sellers and sales by hour are in `Reports`, then `Receipts`.
+Every sale is a receipt with its lines, the payment and the person who served. Four of five guests pay by card ([an owner of coffee shops](https://kosht.media/yak-pratsiuie-kav-iarnia-rozbir-pro-prymishchennia-personal-i-bukhhalteriiu-z-keruiuchym-partnerom-escobar/)). The bank keeps 1.3% ([monobank](https://www.monobank.ua/acquiring), read on 2026-12-28) and sends the rest the next morning. Cash lies in the drawer, which starts with 1,000 hryvnia of change and is counted in the evening. The last receipts, the average receipt, best sellers and sales by hour are on the phone of the owner, in `Reports`, then `Receipts`.
 
 ## The team
 
@@ -78,7 +94,7 @@ The plan is made by itself every Monday, a colleague steps in for the ill, raise
 
 ## Menu, place and machines
 
-- **Menu.** 13 drinks, desserts and sandwiches, each with its own price. Guests choose by taste, the hour, the season, the weather and the price. A combo and cheap hours are in `Shop`, then `Menu`.
+- **Menu.** 13 drinks, desserts and sandwiches, each with its own price. Guests choose by taste, the hour, the season, the weather and the price. A combo and cheap hours are on the phone of the manager, in `Shop`, then `Menu`.
 - **Place.** Five places with their own rent, hours, guests and competitors: a housing estate, an office district, a shopping centre, an old town and a kiosk at the station.
 - **Machines.** Used and new machines, with wear, service and breakdowns. A machine that is cleaned every evening lives twice as long.
 - **Outside.** The game begins on 1 March 2027. There are seasons, holidays, festivals, days without water and power cuts, which can be turned off in the menu. A gas burner, a battery or a generator helps.

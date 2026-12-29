@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ITKamianets.Engine.Devices;
 using ITKamianets.Engine.Input;
 using ITKamianets.Engine.UI;
 using ITKamianets.Engine.Work;
@@ -19,19 +20,22 @@ namespace WebArtWork.CoffeeShop
 		readonly RectTransform _root, _safe;
 		readonly List<(RectTransform Card, Text Name)> _markers = new List<(RectTransform, Text)>();
 
-		RectTransform _steps, _question, _needleBar, _needle, _green;
+		readonly RoleDevices _devices;
+		RectTransform _question, _needleBar, _needle, _green;
 		Text _prompt, _word, _paid;
 		RectTransform _promptCard, _speechCard;
 		Text _speech, _speaker, _time, _mood;
 		RectTransform _moodCard, _moodBar;
 		float _moodWidth;
-		bool _drawnGuided;
 		Image _flash;
 		GameObject _touch;
-		object _drawnStep, _askedStep;
-		string _drawnWaiting;
+		object _askedStep;
 		bool _wasPaused;
 		float _wordBorn = -10f;
+
+		/// <summary>The player presses the button of the phone.</summary>
+		public event System.Action PhoneAsked;
+		public MountedScreen Screen => _devices.Screen;
 
 		RolePlay Play => _game.Play;
 		RoleJob Job => Play.Job;
@@ -44,6 +48,7 @@ namespace WebArtWork.CoffeeShop
 			_root = Layer("PlayScreen", canvas);
 			_root.SetSiblingIndex(safe.GetSiblingIndex());
 			_safe = Layer("PlaySafe", safe);
+			_devices = new RoleDevices(kit, game, lens, _safe);
 
 			_flash = UiBuilder.Box("Flash", _root, Vector2.zero, Vector2.one, Color.clear).GetComponent<Image>();
 			_flash.raycastTarget = false;
@@ -125,19 +130,23 @@ namespace WebArtWork.CoffeeShop
 			_root.gameObject.SetActive(true);
 			_safe.gameObject.SetActive(true);
 			_word.text = "";
-			_drawnStep = _askedStep = null;
-			_drawnWaiting = null;
+			_askedStep = null;
 			Job.Marked += (quality, word) => Tell(Say.It(word), quality >= 0.6);
 			Job.StepDone += step =>
 			{
 				if (step.Kind == StepKind.Photo) _flash.color = Color.white;
 			};
 			if (CameraPad.IsTouch) BuildTouch();
-			var leave = _kit.Button(_safe, "Finish the shift", 0, 0, 280, 64, UiKit.Look.Quiet, _game.EndShift, 25);
+			var leave = _kit.Button(_safe, EndText, 0, 0, 280, 64, UiKit.Look.Quiet, _game.EndShift, 25);
 			var rect = (RectTransform)leave.transform;
 			rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
 			rect.anchoredPosition = new Vector2(-24f, -148f);
-			DrawSteps();
+			var phone = _kit.Button(_safe, CameraPad.IsTouch ? Say.It("Phone") : Say.It("Phone") + "  [V]", 0, 0, 280, 64, UiKit.Look.Accent, () => PhoneAsked?.Invoke(), 25);
+			phone.name = "TakePhone";
+			rect = (RectTransform)phone.transform;
+			rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+			rect.anchoredPosition = new Vector2(-24f, -224f);
+			_devices.Open();
 		}
 
 		void Close()
@@ -145,7 +154,7 @@ namespace WebArtWork.CoffeeShop
 			_root.gameObject.SetActive(false);
 			_safe.gameObject.SetActive(false);
 			for (var i = _safe.childCount - 1; i >= 0; i--) Object.Destroy(_safe.GetChild(i).gameObject);
-			_steps = null;
+			_devices.Close();
 			CloseQuestion();
 			if (_touch != null) Object.Destroy(_touch);
 			_touch = null;
@@ -190,34 +199,6 @@ namespace WebArtWork.CoffeeShop
 			return rect;
 		}
 
-		// ---- The list of steps ----
-
-		void DrawSteps()
-		{
-			if (_steps != null) Object.Destroy(_steps.gameObject);
-			_drawnStep = Job.Step;
-			_drawnWaiting = Job.Waiting;
-			_drawnGuided = Play.Guided;
-			var steps = Job.Steps;
-			// Who knows the work sees only what is done already.
-			var lines = Job.Help != Help.Alone ? steps.Count : Job.At + (Play.Guided && Job.Step != null ? 1 : 0);
-			var skill = Job.Skill != null && Job.Help != Help.Alone;
-			_steps = _kit.Card("Steps", _safe, 24, 148, 440, steps.Count == 0 ? 170 : 150 + lines * 42 + (skill ? 44 : 0), Palette.Cream);
-			_kit.Text(_steps, Catalog.Role(Play.RoleId).Name, 26, 12, 390, 42, 30, Palette.Brand, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(_steps, steps.Count == 0 ? Job.Waiting : Job.Note, 26, 56, 390, 76, 24, Palette.Ink, TextAnchor.UpperLeft, steps.Count > 0);
-			for (var i = 0; i < lines; i++)
-			{
-				var y = 136 + i * 42;
-				var done = i < Job.At;
-				var now = i == Job.At;
-				var dot = UiBuilder.Box("Dot", _steps, Vector2.up, Vector2.up, done ? Palette.Good : now ? Palette.Amber : Palette.Disabled);
-				dot.GetComponent<Image>().sprite = UiShapes.Circle(done || now);
-				UiKit.Place(dot, 28, y + 9, 20, 20);
-				_kit.Text(_steps, steps[i].Text, 60, y, 360, 38, 23, now ? Palette.Ink : Palette.Muted, TextAnchor.MiddleLeft, now, false);
-			}
-			if (skill) _kit.Text(_steps, Say.It("{0}: learned {1} of {2}", Say.It(Job.Skill.Name), _game.Business.Learned(Job.Skill), Job.Skill.Needed), 28, 140 + lines * 42, 390, 36, 22, Palette.Good, TextAnchor.MiddleLeft, true, false);
-		}
-
 		// ---- Questions, change and the pause ----
 
 		RectTransform Dialog(string title, string text, float height)
@@ -253,11 +234,16 @@ namespace WebArtWork.CoffeeShop
 			}
 			else
 			{
-				var card = Dialog(question.Title, question.Text, 226 + question.Options.Length * 86);
+				// A menu is longer than a question: it gets two columns.
+				var columns = question.Options.Length > 5 ? 2 : 1;
+				var rows = (question.Options.Length + columns - 1) / columns;
+				var wide = (732f - (columns - 1) * 16f) / columns;
+				var top = step.Kind == StepKind.Choose ? 144 : 202;
+				var card = Dialog(question.Title, question.Text, top + 24 + rows * 86);
 				for (var i = 0; i < question.Options.Length; i++)
 				{
 					var option = i;
-					_kit.Button(card, question.Options[i], 44, 202 + i * 86, 732, 74, UiKit.Look.Quiet, () => Job.Answer(option), 27).name = "Answer " + i;
+					_kit.Button(card, question.Options[i], 44 + i % columns * (wide + 16f), top + i / columns * 86, wide, 74, UiKit.Look.Quiet, () => Job.Answer(option), 27).name = "Answer " + i;
 				}
 			}
 			SelectForGamepad();
@@ -267,7 +253,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var card = Dialog(Say.It("Take a break?"), Say.It("The shop keeps working. What you have done so far stays."), 420);
 			_kit.Button(card, "Keep working", 44, 206, 732, 76, UiKit.Look.Primary, () => Play.Paused = false, 30);
-			_kit.Button(card, "Finish the shift", 44, 296, 732, 76, UiKit.Look.Quiet, _game.EndShift, 30);
+			_kit.Button(card, EndText, 44, 296, 732, 76, UiKit.Look.Quiet, _game.EndShift, 30);
 			SelectForGamepad();
 		}
 
@@ -296,6 +282,7 @@ namespace WebArtWork.CoffeeShop
 			}
 			if (result.Review != null) return Say.It("Sold for {0}. The guest wrote: {1}", UiKit.Money(result.Sale.Value.Amount), Say.It(SocialTexts.Of(result.Review)));
 			if (result.Sale != null) return result.Tip > 0 ? Say.It("Sold for {0}, tip {1}", UiKit.Money(result.Sale.Value.Amount), UiKit.Money(result.Tip)) : Say.It("Sold for {0}, no tip", UiKit.Money(result.Sale.Value.Amount));
+			if (result.Visit != null) return Say.It("Your honest review: {0} of 5", result.Visit.Stars);
 			if (result.Counted) return Say.It("The till is closed. Tomorrow everybody is more careful with cash.");
 			if (result.Cleaned) return Say.It("The machine is clean. It lives twice as long like this.");
 			switch (result.RoleId)
@@ -312,13 +299,16 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
+		/// <summary>The owner and a guest have no shift.</summary>
+		string EndText => Catalog.IsVisitor(Play.RoleId) ? "Back to the business" : "Finish the shift";
+
 		string Prompt()
 		{
 			var job = Job;
 			if (job.Showing) return job.Running ? null : Say.It("Let me try");
 			if (job.Running) return job.Step.Kind == StepKind.Wait ? null : Say.It("Stop in the green part");
 			var focus = Play.Focus;
-			if (focus == null || job.Step == null) return null;
+			if (focus == null || job.Step == null || job.Step.Kind == StepKind.Watch) return null;
 			var step = job.Step;
 			if (step.Kind != StepKind.Recipe) return step.Kind == StepKind.Hold ? Say.It("Hold: {0}", step.Text) : step.Text;
 			foreach (var part in step.Recipe)
@@ -347,7 +337,9 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (!Play.Playing) return;
 			var job = Job;
-			if (_drawnStep != job.Step || _drawnWaiting != job.Waiting || _drawnGuided != Play.Guided) DrawSteps();
+			_devices.Update();
+			// The colleague speaks beside the phone, also on a narrow screen.
+			_speechCard.anchoredPosition = new Vector2(Mathf.Max(0f, _devices.Edge - (_root.rect.width - _speechCard.sizeDelta.x) / 2f), 36f);
 
 			// The dialog follows the job, never the other way round.
 			var asked = job.Asking ? job.Step : null;
@@ -424,7 +416,7 @@ namespace WebArtWork.CoffeeShop
 		void ShowMarkers()
 		{
 			var count = 0;
-			if (_question == null && !Job.Running && Play.Guided)
+			if (_question == null && !Play.OnPhone && !Job.Running && Play.Guided)
 				foreach (var target in Play.Targets())
 				{
 					if (target == Play.Focus) continue;
