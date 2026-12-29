@@ -502,7 +502,7 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 4. VRoom is the first tab of the interior. A second maker of interiors comes later. Interior, place and equipment stay.
 5. The page is on the phone or tablet of every role, not in the bar.
 6. The brand is on the devices of the owner, the manager and the marketing specialist, not in the bar.
-7. IT Kamianets (https://itkamianets.com) is the second program and has its own tab in the team, like VRoom in the interior. Employees, businesses and jobs are planned there, and it is not available yet.
+7. IT Kamianets (https://itkamianets.com) is the second program and has its own tab in the team, like VRoom in the interior. People are hired from its list of employees; businesses and jobs are described in the software.
 
 **Done:** all seven. `Subscription`, `Renovation`, `Brand` and `Investors` in `Business/`; `WorksCard`, `BrandPanel` and `InvestorsPanel` in `Screens/`; `WorksView` and `BrandView` in `Shop/`.
 
@@ -512,7 +512,7 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 **Traps:** a day begins with the first minute, so works and plans change there and not at the end of the day before. The room of VRoom that is in use is loaded in the version of the save; without its copy on the device the newest one comes.
 
-**Open:** what IT Kamianets will do in the game, and the second maker of interiors.
+**Open:** what the businesses and jobs of IT Kamianets will do in the game, and the second maker of interiors.
 
 ---
 

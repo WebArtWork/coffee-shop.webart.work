@@ -179,6 +179,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			}
 			screens.Open(GameScreens.Place.Team);
+			yield return Press("Team people");
 			foreach (var role in Catalog.Roles)
 			{
 				yield return Press("Role " + role.Id);
@@ -830,6 +831,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			AssertUkrainian("Group 3");
 
 			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Team);
+			yield return Press("Team people");
 			yield return Press("Role " + RoleIds.Accountant);
 			for (var i = 2; i >= 0; i--)
 			{
@@ -858,10 +860,22 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Team);
 			yield return null;
-			AssertUkrainian("People");
-			yield return Press("Team kamianets");
 			AssertUkrainian("IT Kamianets");
+			yield return Press("Team people");
+			AssertUkrainian("People");
 			yield return Press("Kamianets people");
+			yield return Press("Role " + RoleIds.Waiter);
+			// Both places are taken: the list says so, and a free place lets somebody in.
+			Assert.IsFalse(Find("Hire " + _game.Business.Candidates(RoleIds.Waiter)[0].Id).interactable);
+			AssertUkrainian("No free place");
+			_game.LetGo(_game.Business.State.Team.Find(e => e.RoleId == RoleIds.Waiter).Id);
+			yield return null;
+			yield return null;
+			var waiter = _game.Business.Candidates(RoleIds.Waiter)[0].Id;
+			yield return Press("Hire " + waiter);
+			Assert.IsTrue(_game.Business.State.Team.Exists(e => e.Id == waiter));
+			AssertUkrainian("Hired");
+			_game.LetGo(waiter);
 			yield return Press("Team week");
 			AssertUkrainian("Week");
 			var person = business.State.Team[0];

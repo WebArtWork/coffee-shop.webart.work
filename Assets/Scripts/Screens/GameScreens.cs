@@ -104,7 +104,7 @@ namespace WebArtWork.CoffeeShop
 
 			_kit.Clicked = () => Game.Sounds.Play(ShopSound.Click);
 			_page = new PagePanel(_kit, Game, PhotoBooth.Create(Game, Lens));
-			_panels = new Panels(_kit, Game, _page) { DeviceAsked = role => OpenDevice(role) };
+			_panels = new Panels(_kit, Game, _page) { DeviceAsked = role => OpenDevice(role), Go = Open };
 			BuildTop();
 			BuildPlaces(pad);
 			_signs = new ServiceSigns(_kit, Game);
@@ -373,7 +373,11 @@ namespace WebArtWork.CoffeeShop
 				var y = 64 + i * 60;
 				if (i == next)
 				{
-					_kit.Button(_goals, step.text, 18, y, 344, 52, UiKit.Look.Accent, () => Open(step.place), 25);
+					_kit.Button(_goals, step.text, 18, y, 344, 52, UiKit.Look.Accent, () =>
+					{
+						if (step.place == Place.Team) _panels.ShowHiring(RoleIds.Barista);
+						Open(step.place);
+					}, 25);
 					continue;
 				}
 				var dot = UiBuilder.Box("Dot", _goals, Vector2.up, Vector2.up, step.done ? Palette.Good : Palette.Disabled);

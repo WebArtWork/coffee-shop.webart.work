@@ -171,6 +171,7 @@ namespace WebArtWork.CoffeeShop
 			_screens.Open(GameScreens.Place.Work);
 			yield return Shot("s0-work");
 			_screens.Open(GameScreens.Place.Team);
+			Press("Team people");
 			yield return Shot("s0-team");
 			_screens.Open(GameScreens.Place.None);
 			var play = _game.Play;
@@ -283,9 +284,8 @@ namespace WebArtWork.CoffeeShop
 			yield return Shot("o3-brand-manager");
 			_screens.Open(GameScreens.Place.Team);
 			yield return Shot("o3-team");
-			Press("Team kamianets");
-			yield return Shot("o3-team-kamianets");
-			Press("Kamianets people");
+			Press("Team people");
+			yield return Shot("o3-team-people");
 			_screens.Open(GameScreens.Place.None);
 			yield return Shot("o4-sign", 2f);
 			_screens.Open(GameScreens.Place.Page);
@@ -453,6 +453,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < 20000 && _game.Business.Idle.Count == 0; i++) _game.Business.Advance(1);
 			yield return Shot("s1-idle", 3f);
 			_screens.Open(GameScreens.Place.Team);
+			Press("Team people");
 			yield return Shot("s2-team");
 			_screens.Open(GameScreens.Place.Page);
 			yield return Shot("s3-page");
@@ -852,6 +853,7 @@ namespace WebArtWork.CoffeeShop
 			baristas[0].DayWage = 800;
 			baristas[1].LeavingDay = business.Day + 9;
 			_screens.Open(GameScreens.Place.Team);
+			Press("Team people");
 			yield return Shot("t1-people");
 			Press("Role " + RoleIds.Manager);
 			yield return Shot("t2-manager");
@@ -898,6 +900,7 @@ namespace WebArtWork.CoffeeShop
 			yield return Shot("b4-advice");
 			business.State.Cash = 150000;
 			_screens.Open(GameScreens.Place.Team);
+			Press("Team people");
 			Press("Role " + RoleIds.Accountant);
 			yield return Shot("b5-contract");
 			Press("Contract 2");
@@ -1018,6 +1021,7 @@ namespace WebArtWork.CoffeeShop
 			foreach (var role in Catalog.Roles)
 				for (var i = 0; i < role.Limit; i++) Take(role.Id);
 			_screens.Open(GameScreens.Place.Team);
+			Press("Team people");
 			yield return Shot("07-team");
 			_screens.Open(GameScreens.Place.Shop);
 			yield return Shot("08-shop-panel");

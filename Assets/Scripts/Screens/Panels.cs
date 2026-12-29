@@ -43,6 +43,9 @@ namespace WebArtWork.CoffeeShop
 
 		public const int InvestorsTab = 4;
 		public void ShowReport(int tab) => _report = tab;
+		public void ShowHiring(string roleId) => _team.ShowHiring(roleId);
+		/// <summary>Goes to another panel.</summary>
+		public Action<GameScreens.Place> Go;
 
 		Business Business => _game.Business;
 
@@ -370,7 +373,7 @@ namespace WebArtWork.CoffeeShop
 
 		// ---- Software ----
 
-		static readonly string[] SoftwareTabs = { Catalog.ProgramName, "IT Kamianets", "More software" };
+		static readonly string[] SoftwareTabs = { Catalog.ProgramName, KamianetsPanel.Name, "More software" };
 
 		Action Software(RectTransform panel, Action rebuild)
 		{
@@ -387,7 +390,11 @@ namespace WebArtWork.CoffeeShop
 			}
 			if (_software == 2) return MoreSoftware(panel);
 			if (_software == 0) return WaiterCloud(panel);
-			KamianetsPanel.Fill(_kit, panel, Left, 168, Inner, null);
+			KamianetsPanel.Fill(_kit, panel, Left, 168, Inner, () =>
+			{
+				ShowHiring(RoleIds.Barista);
+				Go(GameScreens.Place.Team);
+			});
 			return null;
 		}
 
@@ -443,7 +450,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var soon = _kit.Card("Soon", panel, Left, 168, Inner, 150, Palette.Brand);
 			_kit.Text(soon, "More software is coming", 24, 14, Inner - 48, 44, 32, Palette.Cream, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(soon, "Waiter Cloud is the first program, IT Kamianets the next one. Others will follow, each for one job of the shop, and you will work with their screens too.", 24, 62, Inner - 48, 76, 23, Palette.Cream, TextAnchor.UpperLeft);
+			_kit.Text(soon, "Waiter Cloud runs the shop, IT Kamianets finds the people. Others will follow, each for one job of the shop, and you will work with their screens too.", 24, 62, Inner - 48, 76, 23, Palette.Cream, TextAnchor.UpperLeft);
 			_kit.Text(panel, "Waiter Cloud in your shop today", Left, 332, Inner, 40, 27, Palette.Brand, TextAnchor.MiddleLeft, true, false);
 			var rows = new[]
 			{
