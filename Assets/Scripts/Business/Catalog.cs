@@ -62,7 +62,7 @@ namespace WebArtWork.CoffeeShop
 		public bool Required;
 	}
 
-	public sealed class Interior
+	public class Interior
 	{
 		public string Id;
 		public string Name;

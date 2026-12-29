@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
+using ITKamianets.Engine.Graybox;
+using ITKamianets.Engine.VRoom;
+using UnityEngine;
+
+namespace WebArtWork.CoffeeShop
+{
+	/// <summary>
+	/// Interiors from VRoom by their project id. A template of the game and a room somebody made at home go the same way:
+	/// read the project, load its furniture, work out the places, tell the rules. Loading it again does exactly the same.
+	/// </summary>
+	public sealed class RoomLibrary : MonoBehaviour
+	{
+		/// <summary>Templates the VRoom team makes for everybody: small, medium and big. Without an id it is not shown yet.</summary>
+		public static readonly (string Name, string Project)[] Templates = { ("Small coffee shop", ""), ("Medium coffee shop", ""), ("Big coffee shop", "") };
+
+		/// <summary>The way the camera over the shop looks, from above.</summary>
+		public static readonly Vector2 View = new Vector2(0.616f, 0.788f);
+
+		/// <summary>Tests answer instead of the network.</summary>
+		public static Func<string, string, Task<VRoomClient.Answer>> Ask;
+
+		/// <summary>The project that is loading now; null when nothing is.</summary>
+		public string Loading { get; private set; }
+		/// <summary>What went wrong last time, in English; null when nothing did.</summary>
+		public string Problem { get; private set; }
+		public event Action Changed;
+
+		CoffeeShopGame _game;
+		VRoomClient _client;
+		int _turn;
+		/// <summary>A room that could not be loaded is not asked for again and again.</summary>
+		string _failed;
+
+		public static RoomLibrary Create(CoffeeShopGame game)
+		{
+			var library = game.gameObject.AddComponent<RoomLibrary>();
+			library._game = game;
+			library._client = new VRoomClient(Path.Combine(CoffeeShopGame.SaveDirectory ?? Application.persistentDataPath, "vroom"), Ask);
+			return library;
+		}
+
+		ShopLayout Find(string interiorId)
+		{
+			foreach (var layout in _game.Layouts)
+				if (layout.InteriorId == interiorId) return layout;
+			return null;
+		}
+
+		/// <summary>The interior can be shown now. If it comes from VRoom and is not there yet, it starts to load.</summary>
+		public bool IsHere(string interiorId)
+		{
+			var project = RoomInterior.ProjectOf(interiorId);
+			if (project == null || Find(interiorId) != null) return true;
+			if (Loading != project && _failed != project) Load(project, false);
+			return false;
+		}
+
+		/// <summary>Reads a project by its id or by a link that has it. <paramref name="fresh"/> asks VRoom even when there is a copy.</summary>
+		public async void Load(string text, bool fresh)
+		{
+			var id = VRoomProject.FindId(text);
+			var turn = ++_turn;
+			Problem = id == null ? "This is not a VRoom project id" : null;
+			Loading = id;
+			_failed = null;
+			Changed?.Invoke();
+			if (id == null) return;
+			string problem;
+			try { problem = await Read(id, fresh, turn); }
+			catch (Exception error)
+			{
+				Debug.LogException(error);
+				problem = "This room cannot be read";
+			}
+			if (this == null || turn != _turn) return;
+			Loading = null;
+			Problem = problem;
+			if (problem != null) _failed = id;
+			Changed?.Invoke();
+		}
+
+		async Task<string> Read(string id, bool fresh, int turn)
+		{
+			var (project, problem) = await _client.Project(id, fresh);
+			if (this == null || turn != _turn) return null;
+			switch (problem)
+			{
+				case VRoomProblem.NotFound: return "VRoom has no project with this id";
+				case VRoomProblem.Private: return "This project is private: share it by link in VRoom";
+				case VRoomProblem.Offline: return "VRoom does not answer. Check the internet and try again.";
+				case VRoomProblem.Unreadable: return "This room cannot be read";
+			}
+			if (VRoomGeometry.Outline(project).Count < 3 || VRoomGeometry.Area(project) < 6f) return "There is no room in this project yet";
+			if (!VRoomGeometry.Entrance(project, out _, out _)) return "The room needs a door in an outside wall";
+
+			// New templates come with new furniture.
+			var catalog = await _client.Catalog(fresh);
+			foreach (var piece in project.Pieces)
+			{
+				if (fresh || catalog.Find(piece.Url) != null) continue;
+				catalog = await _client.Catalog(true);
+				break;
+			}
+			await FinishCatalog.Prepare(VRoomRoom.FinishesOf(project));
+			if (this == null || turn != _turn) return null;
+
+			var shop = new GameObject("Shop " + id).AddComponent<ShopLayout>();
+			shop.InteriorId = RoomInterior.IdOf(id);
+			var placed = VRoomGeometry.FaceStreet(project, RoomPlan.Entrance);
+			var room = VRoomRoom.Build(placed, catalog, shop.transform, View, RoomTags.SizeOf);
+			// Under the ground until it is ready: what is switched off cannot load.
+			shop.transform.position = Vector3.down * 200f;
+			await room.Furnish(_client, catalog, Application.isMobilePlatform);
+			if (this == null || shop == null) return null;
+			if (turn != _turn)
+			{
+				Destroy(shop.gameObject);
+				return null;
+			}
+			shop.transform.position = Vector3.zero;
+			var facts = RoomLayout.Fill(shop, room, Find(InteriorIds.Cozy));
+			shop.gameObject.SetActive(false);
+			ForgetOthers(shop.InteriorId);
+			_game.RoomArrived(facts, shop);
+			return null;
+		}
+
+		/// <summary>One room at a time besides the one in use: models are big.</summary>
+		void ForgetOthers(string id)
+		{
+			foreach (var layout in _game.Layouts)
+				if (layout.VRoom != null && layout.InteriorId != id && layout != _game.Layout) _game.ReplaceLayout(layout.InteriorId, null);
+		}
+
+		// ---- What is around the shop ----
+
+		readonly List<GameObject> _hidden = new List<GameObject>();
+		GameObject _blocks;
+		bool _known;
+		Vector3 _focus;
+		Rect _bounds;
+		float _distance, _most;
+
+		/// <summary>Makes place on the street for this room and shows all of it from above.</summary>
+		public void Surround(ShopLayout layout)
+		{
+			var camera = _game.Play.Overhead;
+			if (!_known)
+			{
+				_known = true;
+				(_focus, _bounds, _distance, _most) = (camera.Focus, camera.Bounds, camera.Distance, camera.MaxDistance);
+				foreach (var root in gameObject.scene.GetRootGameObjects())
+					if (root.name == "Blocks") _blocks = root;
+			}
+			foreach (var hidden in _hidden)
+				if (hidden != null) hidden.SetActive(true);
+			_hidden.Clear();
+			var custom = layout != null && layout.VRoom != null;
+			if (_blocks != null) _blocks.SetActive(!custom);
+			if (!custom)
+			{
+				if (camera.Bounds == _bounds) return;
+				(camera.Focus, camera.Bounds, camera.Distance, camera.MaxDistance) = (_focus, _bounds, _distance, _most);
+			}
+			else
+			{
+				var area = layout.Plan.Area;
+				(camera.Focus, camera.Bounds) = (new Vector3(area.center.x + 0.6f, 0f, area.center.y - 0.2f), Rect.MinMaxRect(area.xMin - 2f, area.yMin - 3f, area.xMax + 2f, area.yMax + 2f));
+				var size = Mathf.Max(area.width / (ShopPlaces.HalfWidth * 2f), area.height / (ShopPlaces.HalfDepth * 2f));
+				camera.MaxDistance = Mathf.Max(_most, _distance * size * 1.2f);
+				camera.Distance = Mathf.Clamp(_distance * size, camera.MinDistance, camera.MaxDistance);
+				Hide(area);
+			}
+			if (camera.enabled) camera.Snap();
+		}
+
+		/// <summary>Trees and houses that would stand in the room.</summary>
+		void Hide(Rect area)
+		{
+			var world = _game.Places.Length > 0 ? _game.Places[0].transform.parent : null;
+			while (world != null && world.parent != null) world = world.parent;
+			if (world == null) return;
+			var wide = Rect.MinMaxRect(area.xMin - 0.7f, area.yMin + 0.1f, area.xMax + 0.7f, area.yMax + 0.7f);
+			foreach (var thing in world.GetComponentsInChildren<AssetIdTag>(true))
+			{
+				var at = thing.transform.position;
+				if (thing.GetComponentInParent<ShopLayout>(true) != null || thing.GetComponentInParent<PlaceView>(true) is PlaceView place && place.gameObject == thing.gameObject) continue;
+				if (at == Vector3.zero || !thing.gameObject.activeSelf || !wide.Contains(new Vector2(at.x, at.z))) continue;
+				thing.gameObject.SetActive(false);
+				_hidden.Add(thing.gameObject);
+			}
+		}
+	}
+}

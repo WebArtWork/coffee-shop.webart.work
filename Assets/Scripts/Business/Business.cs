@@ -114,7 +114,7 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		public bool HasSoftware(string id) => State.Software.Contains(id);
-		public Interior CurrentInterior => Catalog.Interior(State.InteriorId);
+		public Interior CurrentInterior => InteriorOf(State.InteriorId);
 		public bool CanOpen => CurrentInterior != null && HasSoftware(SoftwareIds.Pos) && (State.OpeningPaid || Spendable >= 0);
 
 		public int Count(string roleId)
@@ -158,6 +158,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>From the skill in each place; 0 means nobody is planned there and the owner does it.</summary>
 		double Capacity(double baristas, double cashiers, double manager, int people)
 		{
+			if (!CanSell) return 0;
 			if (!MenuIsReady) WorkOutMenu();
 			double capacity;
 			if (baristas == 0 && cashiers == 0) capacity = 5.8 * Alone(_baristaSpeed * _tillSpeed) / _effort;
@@ -227,7 +228,7 @@ namespace WebArtWork.CoffeeShop
 
 		public string WhyNotBuyInterior(string id)
 		{
-			var interior = Catalog.Interior(id);
+			var interior = InteriorOf(id);
 			if (interior == null) return "Unknown interior";
 			if (State.InteriorId == id) return "In use";
 			if (State.OwnedInteriors.Contains(id)) return null;
@@ -245,7 +246,7 @@ namespace WebArtWork.CoffeeShop
 			if (problem != null) return problem;
 			if (!State.OwnedInteriors.Contains(id))
 			{
-				State.Cash -= Catalog.Interior(id).Price;
+				State.Cash -= InteriorOf(id).Price;
 				State.OwnedInteriors.Add(id);
 			}
 			var isNew = State.InteriorId != null && State.InteriorId != id;
@@ -780,7 +781,7 @@ namespace WebArtWork.CoffeeShop
 			// Goods are money too: a big delivery alone never closes the shop.
 			if (Worth + (s.Loan?.Left ?? 0) < Overdraft && day.Profit < 0 && ProfitOfTheWeek < 0)
 			{
-				CloseByItself(OutOfMoney, day.Day, listener);
+				CloseByItself(CanSell ? OutOfMoney : NothingToSellAt, day.Day, listener);
 			}
 		}
 

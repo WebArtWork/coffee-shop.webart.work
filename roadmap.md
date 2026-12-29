@@ -18,6 +18,7 @@ Written 2026-12-28 from a review of version 0.1.0 on `master`. Status: see the t
 | 8 | [Outside events](#8-outside-events) | 1, 7 | Medium | [x] 2026-12-28 |
 | 9 | [Regular guests](#9-regular-guests) | 2, 5 | Medium | [x] 2026-12-28 |
 | 10 | [Goals, loans and a second shop](#10-goals-loans-and-a-second-shop) | 4, 6 | Large | [x] 2026-12-28 |
+| 11 | [Interiors from VRoom](#interiors-from-vroom) | | Large | [x] 2026-12-28 in the game; templates and access in VRoom are open |
 | Later | [Real software](#after-the-ten-phases-real-software) | 1, 2 | | [ ] |
 
 ## What the game does now
@@ -419,6 +420,30 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 - The save has payload version 2. A save of version 1 becomes a company with one shop. The limit of 100 000 characters is for each shop.
 - **A mistake of phase 3 is fixed here:** when there was not enough cash for all wages, nothing was paid, and the debt grew without an end while the shop went on. Now people get what is there.
 - Not done: the other shop has no picture on the screen, only its numbers, and people cannot move from one shop to the other.
+
+---
+
+## Interiors from VRoom
+
+The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project by its id. Templates and rooms of players go the same way.
+
+**Decisions of the owner (2026-12-28):** loading again works like the first time; a room without a till or a machine opens and goes bankrupt by itself; the three interiors of the game stay until the templates exist, then the templates replace them; the VRoom developer makes a small, a medium and a big template.
+
+**Done:**
+
+- `Interior`, then `VRoom`: paste a link or an id, see seats, appeal, price and what is missing, buy, and update after a change in VRoom.
+- The room is turned so its entrance looks at the street. Guests, team, all eight roles, the colleague and the page work in it. Ways are found around the furniture.
+- Project, catalog and models are kept on the device. Without a network and without a copy the empty room stands in, and the business goes on.
+- Numbers: price 9,000 + 1,800 for each seat, appeal 0.85 to 1.35 from seats and decoration, comfort from space for each seat and decoration. An update is free.
+
+**Open:**
+
+1. VRoom has to let the game read a shared project without a login. Real projects were not tested: only sample rooms (`Assets/Tests/Rooms~`) and real models of the catalog.
+2. The models with `coffee:` tags and the three templates. Their ids go into `RoomLibrary.Templates`; an empty id is not shown.
+3. Owner: is an update free also when it adds seats? Default: yes.
+4. Not tested on a phone. There the small model files are used.
+
+**Traps:** a full catalog model has 5 to 7 MB, so a room with 13 different ones loads 74 MB the first time. What hangs on a wall that is cut low for the camera stays in the air. The catalog has no till and no machine yet, so a room made today earns nothing.
 
 ---
 

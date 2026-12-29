@@ -149,7 +149,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			foreach (var sign in UnityEngine.Object.FindObjectsByType<TextMesh>()) texts.Add(sign.text);
 			foreach (var text in texts)
 			{
-				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|^X$", "");
+				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|VRoom|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|^X$", "");
 				Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(rest, "[A-Za-z]"), where + " still shows: " + text);
 			}
 		}
@@ -363,7 +363,7 @@ namespace WebArtWork.CoffeeShop.Tests
 								// Only the tables that are ever wiped.
 								if ((from.Id == Spot.Table && from.Index >= CleanerJob.Tables) || (to.Id == Spot.Table && to.Index >= CleanerJob.Tables)) continue;
 								var at = from.Stand;
-								foreach (var point in Mentor.Way(from.Stand, to.Stand))
+								foreach (var point in _game.Layout.Plan.Way(from.Stand, to.Stand))
 								{
 									for (var part = 0f; part <= 1f; part += 0.05f)
 										if (Physics.CheckCapsule(Vector3.Lerp(at, point, part) + Vector3.up * 0.3f, Vector3.Lerp(at, point, part) + Vector3.up * 1.2f, 0.12f)) bad.Add(interior.Id + ": " + from.name + " to " + to.name);

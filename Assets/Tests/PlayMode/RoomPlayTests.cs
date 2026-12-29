@@ -1,0 +1,432 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using ITKamianets.Engine.VRoom;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace WebArtWork.CoffeeShop.Tests
+{
+	/// <summary>Interiors from VRoom in the real scene. The network is the folder Rooms~, whose make.py draws the rooms.</summary>
+	public sealed class RoomPlayTests
+	{
+		const string Small = "00000000000000000000000000000001", Big = "00000000000000000000000000000002", Empty = "00000000000000000000000000000003";
+		static readonly Dictionary<string, string> Files = new Dictionary<string, string> { [Small] = "small", [Big] = "big", [Empty] = "empty" };
+		/// <summary>Set to a folder to get pictures of the rooms.</summary>
+		static readonly string Shots = Environment.GetEnvironmentVariable("ROOM_SHOTS");
+
+		string _directory;
+		long _now;
+		CoffeeShopGame _game;
+		bool _online;
+		string _otherwise;
+
+		static string Folder => Path.Combine(Application.dataPath, "Tests", "Rooms~");
+
+		[SetUp]
+		public void SetUp()
+		{
+			_directory = Path.Combine(Application.temporaryCachePath, "coffee-shop-rooms-" + Guid.NewGuid().ToString("N"));
+			_now = 1_800_000_000_000;
+			_online = true;
+			_otherwise = null;
+			CoffeeShopGame.SaveDirectory = _directory;
+			CoffeeShopGame.Now = () => _now;
+			CoffeeShopGame.NewSeed = () => 0;
+			Say.Fixed = Language.English;
+			RoomLibrary.Ask = Answer;
+		}
+
+		[TearDown]
+		public void TearDown()
+		{
+			if (_game != null) Leave();
+			RoomLibrary.Ask = null;
+			CoffeeShopGame.SaveDirectory = null;
+			Say.Fixed = null;
+			Say.Use(Language.English);
+			CoffeeShopGame.Now = CoffeeShopGame.RealNow;
+			Time.timeScale = 1f;
+			if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
+		}
+
+		async Task<VRoomClient.Answer> Answer(string address, string body)
+		{
+			await Task.Yield();
+			if (!_online) return new VRoomClient.Answer(0, null);
+			var name = address.Substring(address.LastIndexOf('/') + 1);
+			if (body != null) name = "catalog.json";
+			else if (Files.TryGetValue(name, out var room)) name = (_otherwise ?? room) + ".json";
+			var path = Path.Combine(Folder, name);
+			return File.Exists(path) ? new VRoomClient.Answer(200, File.ReadAllBytes(path)) : new VRoomClient.Answer(404, null);
+		}
+
+		IEnumerator Load()
+		{
+			yield return SceneManager.LoadSceneAsync("Main");
+			_game = UnityEngine.Object.FindAnyObjectByType<CoffeeShopGame>();
+			yield return null;
+			yield return null;
+			// The first message is read.
+			foreach (var button in UnityEngine.Object.FindObjectsByType<Button>())
+				if (button.transform.parent != null && button.transform.parent.name == "Card" && !button.name.StartsWith("Start ")) { button.onClick.Invoke(); break; }
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.None);
+			yield return null;
+		}
+
+		/// <summary>The game is closed: nobody walks on while the next scene loads.</summary>
+		void Leave()
+		{
+			_game.Crowd.enabled = false;
+			foreach (var person in PersonView.All.ToArray()) person.gameObject.SetActive(false);
+			UnityEngine.Object.DestroyImmediate(_game.gameObject);
+		}
+
+		IEnumerator Arrive()
+		{
+			for (var end = Time.realtimeSinceStartup + 30f; _game.Rooms.Loading != null && Time.realtimeSinceStartup < end;) yield return null;
+			Assert.IsNull(_game.Rooms.Loading, "Still loading");
+			yield return null;
+		}
+
+		IEnumerator Open(string project, params string[] team)
+		{
+			yield return Load();
+			_game.Business.State.Cash = 1_000_000;
+			_game.Rooms.Load(project, true);
+			yield return Arrive();
+			Assert.IsNull(_game.Rooms.Problem);
+			_game.UseInterior(RoomInterior.IdOf(project));
+			_game.BuySoftware(SoftwareIds.Pos);
+			foreach (var role in team) _game.Hire(_game.Business.Candidates(role)[0]);
+			_game.OpenShop();
+			yield return null;
+			Assert.AreEqual(RoomInterior.IdOf(project), _game.Layout.InteriorId);
+			Assert.IsTrue(_game.Business.State.Open);
+			Physics.SyncTransforms();
+		}
+
+		static Button Find(string name) => UnityEngine.Object.FindObjectsByType<Button>().FirstOrDefault(button => button.name == name);
+
+		static IEnumerator Press(string name)
+		{
+			var button = Find(name);
+			Assert.IsNotNull(button, "No button: " + name);
+			Assert.IsTrue(button.interactable, "Cannot press: " + name);
+			button.onClick.Invoke();
+			yield return null;
+			yield return null;
+		}
+
+		static void Shot(string name, Camera lens)
+		{
+			if (string.IsNullOrEmpty(Shots)) return;
+			Directory.CreateDirectory(Shots);
+			var target = new RenderTexture(1600, 900, 24) { antiAliasing = 4 };
+			// The screens as well: they are drawn by the same camera for this picture.
+			var screens = UnityEngine.Object.FindObjectsByType<Canvas>().Where(canvas => canvas.isRootCanvas && canvas.renderMode == RenderMode.ScreenSpaceOverlay).ToArray();
+			lens.targetTexture = target;
+			foreach (var canvas in screens)
+			{
+				canvas.renderMode = RenderMode.ScreenSpaceCamera;
+				canvas.worldCamera = lens;
+				canvas.planeDistance = lens.nearClipPlane + 0.05f;
+			}
+			Canvas.ForceUpdateCanvases();
+			lens.Render();
+			lens.targetTexture = null;
+			foreach (var canvas in screens) canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+			RenderTexture.active = target;
+			var picture = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+			picture.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+			RenderTexture.active = null;
+			File.WriteAllBytes(Path.Combine(Shots, name + ".png"), picture.EncodeToPNG());
+			UnityEngine.Object.Destroy(picture);
+			target.Release();
+		}
+
+		/// <summary>From the screen: paste a link, look at the numbers, buy, and guests come in, pay and sit down.</summary>
+		[UnityTest]
+		public IEnumerator Room_IsOpenedByItsIdAndServesPeople()
+		{
+			Say.Fixed = Language.Ukrainian;
+			yield return Load();
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			_game.Business.State.Cash = 120_000;
+			screens.Open(GameScreens.Place.Interior);
+			yield return Press("Tab vroom");
+			Assert.IsFalse(Find("Open room").interactable, "Nothing was typed yet");
+			UnityEngine.Object.FindAnyObjectByType<InputField>().text = "https://vroom.example/project/" + Small;
+			yield return new WaitForSecondsRealtime(0.4f);
+			yield return Press("Open room");
+			yield return Arrive();
+			var room = _game.Business.State.Rooms.Single();
+			Assert.AreEqual(6, room.Seats);
+			Assert.IsTrue(room.HasTill && room.HasMachine && room.HasStock && room.HasWorktop);
+			Assert.AreEqual(7, room.Revision);
+			Shot("small-screen", screens.Lens);
+			yield return Press("Use " + RoomInterior.IdOf(Small));
+			screens.Open(GameScreens.Place.None);
+			_game.BuySoftware(SoftwareIds.Pos);
+			foreach (var role in new[] { RoleIds.Barista, RoleIds.Cashier, RoleIds.Cleaner }) _game.Hire(_game.Business.Candidates(role)[0]);
+			_game.OpenShop();
+			yield return null;
+			Assert.AreEqual(6, _game.Layout.Seats.Length);
+			foreach (var thing in _game.Layout.VRoom.Things) Assert.IsTrue(thing.Loaded, thing.Piece.Title);
+
+			// Nobody walks through the furniture or a wall.
+			var bad = new HashSet<string>();
+			var sat = false;
+			Time.timeScale = 4f;
+			for (var end = Time.realtimeSinceStartup + 25f; Time.realtimeSinceStartup < end;)
+			{
+				_now += (long)(Time.unscaledDeltaTime * 16000);
+				yield return null;
+				Physics.SyncTransforms();
+				foreach (var person in PersonView.All)
+				{
+					if (!person.gameObject.activeInHierarchy) continue;
+					var at = person.transform.position;
+					if (Mathf.Abs(at.y) > 0.2f) continue;
+					sat |= !person.Moving && _game.Layout.Seats.Any(seat => new Vector2(seat.position.x - at.x, seat.position.z - at.z).magnitude < 0.05f);
+					if (!person.Moving || _game.Layout.Plan.Outside(at)) continue;
+					foreach (var hit in Physics.OverlapCapsule(at + Vector3.up * 0.3f, at + Vector3.up * 1.2f, 0.08f))
+						bad.Add(hit.transform.parent.name + " at " + at.ToString("0.0"));
+				}
+			}
+			Shot("small-busy", screens.Lens);
+			Assert.IsEmpty(bad, string.Join("\n", bad.Take(20)));
+			Assert.IsTrue(sat, "Somebody sits");
+			Assert.Greater(_game.Business.State.Total.Served, 5);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>Every place to work at exists in every room, somebody can stand there, and there is a way between all of them.</summary>
+		[UnityTest]
+		public IEnumerator EveryPlaceOfWork_CanBeReached([Values(Small, Big, Empty)] string project)
+		{
+			yield return Open(project);
+			var play = _game.Play;
+			_game.StartShift(RoleIds.Cleaner);
+			yield return null;
+			Physics.SyncTransforms();
+			var spots = _game.Layout.Spots.Concat(play.Stains).Concat(play.Guests).ToArray();
+			foreach (Spot id in Enum.GetValues(typeof(Spot))) Assert.IsTrue(spots.Any(spot => spot.Id == id), id.ToString());
+			Assert.AreEqual(CleanerJob.Tables, spots.Count(spot => spot.Id == Spot.Table));
+
+			var bad = new HashSet<string>();
+			bool Free(Vector3 at) => !Physics.CheckCapsule(at + Vector3.up * 0.3f, at + Vector3.up * 1.2f, 0.1f);
+			foreach (var from in spots)
+			{
+				if (!Free(from.Stand)) bad.Add("Nobody can stand at " + from.name + " " + from.Stand);
+				var reach = new Vector2(from.transform.position.x - from.Stand.x, from.transform.position.z - from.Stand.z).magnitude;
+				if (from.Id != Spot.Sign && reach > 1.7f) bad.Add(from.name + " is " + reach + " m away");
+				foreach (var to in spots)
+				{
+					var at = from.Stand;
+					foreach (var point in _game.Layout.Plan.Way(from.Stand, to.Stand))
+					{
+						for (var part = 0f; part <= 1f; part += 0.1f)
+						{
+							var step = Vector3.Lerp(at, point, part);
+							foreach (var hit in Physics.OverlapCapsule(step + Vector3.up * 0.3f, step + Vector3.up * 1.2f, 0.1f))
+								if (hit.name != "Player") bad.Add("Through " + hit.name + " of " + hit.transform.root.name + " at " + hit.bounds.center.ToString("0.0") + ", at " + step.ToString("0.0"));
+						}
+						at = point;
+					}
+				}
+			}
+			Assert.IsEmpty(bad, bad.Count + "\n" + string.Join("\n", bad.Take(25)));
+			_game.EndShift();
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		static string[] Roles => Catalog.Roles.Select(role => role.Id).ToArray();
+
+		[UnityTest]
+		public IEnumerator EveryRole_CanBePlayedInARoom([Values(Small, Big)] string project, [ValueSource(nameof(Roles))] string roleId)
+		{
+			yield return Open(project);
+			var desk = roleId == RoleIds.Accountant || roleId == RoleIds.Marketing;
+			if (project == Small && desk)
+			{
+				Assert.AreEqual("This interior has no desk", _game.Business.WhyNotWork(roleId));
+				yield break;
+			}
+			_game.Business.MarkShown(roleId);
+			_game.StartShift(roleId);
+			var play = _game.Play;
+			Assert.IsTrue(play.Playing);
+			Assert.IsTrue(_game.Layout.VRoom.Inside);
+			var end = Time.realtimeSinceStartup + 90f;
+			var steps = 0;
+			object last = null;
+			while (play.Job.Done < 2 && Time.realtimeSinceStartup < end)
+			{
+				if (play.Job.Step == null && _game.Business.MyOrder == null) _now += 1000;
+				AutoWorker.Work(play);
+				yield return null;
+				if (play.Job.Step == null || play.Job.Step == last || play.Focus == null) continue;
+				last = play.Job.Step;
+				if (steps++ < 6) Shot(Files[project] + "-" + roleId + "-" + steps, play.Lens);
+			}
+			Assert.AreEqual(2, play.Job.Done, roleId + " is stuck at: " + play.Job.Step?.Text + " " + play.Job.Waiting);
+			Assert.Greater(play.Job.AverageQuality, 0.7);
+			_game.EndShift();
+			yield return null;
+			Assert.IsFalse(_game.Layout.VRoom.Inside);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>The colleague shows the work in a room nobody has planned the ways for.</summary>
+		[UnityTest]
+		public IEnumerator Colleague_ShowsTheWorkInARoom()
+		{
+			yield return Open(Big, RoleIds.Barista, RoleIds.Cleaner);
+			foreach (var role in new[] { RoleIds.Cleaner, RoleIds.PastryCook })
+			{
+				_game.StartShift(role);
+				var play = _game.Play;
+				Assert.IsTrue(play.Mentor.Here);
+				Time.timeScale = 6f;
+				for (var end = Time.realtimeSinceStartup + 40f; (play.Job.Step == null || play.Job.Showing) && Time.realtimeSinceStartup < end;) yield return null;
+				Assert.IsFalse(play.Job.Showing, role);
+				Time.timeScale = 1f;
+				_game.EndShift();
+			}
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		[UnityTest]
+		public IEnumerator BigRoom_HasTheWholeTeamAndTheStreet()
+		{
+			var team = Catalog.Roles.Select(role => role.Id).Concat(new[] { RoleIds.Barista, RoleIds.Cashier }).ToArray();
+			yield return Open(Big, team);
+			Assert.AreEqual(16, _game.Layout.Seats.Length);
+			Assert.AreEqual(3, _game.Business.CurrentRoom.Desks);
+			// New people come with the next plan of shifts.
+			_now += 2 * Business.DayTicks * 1000L;
+			for (var i = 0; i < 400; i++)
+			{
+				_now += 600;
+				yield return null;
+			}
+			var places = PersonView.All.Where(person => person.gameObject.activeInHierarchy && person.transform.IsChildOf(_game.Staff.transform)).Select(person => person.transform.position).ToArray();
+			Assert.Greater(places.Length, 5, "The team is here");
+			for (var i = 0; i < places.Length; i++)
+				for (var j = 0; j < i; j++) Assert.Greater((places[i] - places[j]).magnitude, 0.3f, "Two of the team at one place");
+			Shot("big-busy", _game.Play.Lens);
+
+			// Back to an interior of the game: its street, walls and camera are as before.
+			_game.UseInterior(InteriorIds.Cozy);
+			yield return null;
+			Assert.IsNull(_game.Layout.VRoom);
+			Assert.AreEqual(31f, _game.Play.Overhead.Distance, 0.01f);
+			Assert.IsTrue(SceneManager.GetActiveScene().GetRootGameObjects().Single(root => root.name == "Blocks").activeSelf);
+			Shot("back-in-cozy", _game.Play.Lens);
+			_game.UseInterior(RoomInterior.IdOf(Big));
+			yield return null;
+			Assert.IsNotNull(_game.Layout.VRoom, "Still in the scene: nothing to load");
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>A room without a till may be opened. Guests come, get nothing and go.</summary>
+		[UnityTest]
+		public IEnumerator RoomWithoutATill_OpensAndSellsNothing()
+		{
+			yield return Open(Empty, RoleIds.Barista, RoleIds.Cashier);
+			Assert.IsFalse(_game.Business.CanSell);
+			for (var i = 0; i < 500; i++)
+			{
+				_now += 1000;
+				yield return null;
+			}
+			Shot("no-till", _game.Play.Lens);
+			Assert.AreEqual(0, _game.Business.State.Total.Served);
+			Assert.Greater(_game.Business.State.Total.Lost, 0);
+			_game.StartShift(RoleIds.Barista);
+			Assert.IsFalse(_game.Play.Playing);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>Loading again does the same as the first time: a till that was added in VRoom is there, for free.</summary>
+		[UnityTest]
+		public IEnumerator ChangedRoom_IsLoadedAgain()
+		{
+			yield return Open(Empty);
+			var cash = _game.Business.State.Cash;
+			_otherwise = "small";
+			_game.Rooms.Load(Empty, true);
+			yield return Arrive();
+			Assert.IsTrue(_game.Business.CanSell);
+			Assert.AreEqual(cash, _game.Business.State.Cash);
+			Assert.AreEqual(1, _game.Layouts.Count(layout => layout.VRoom != null));
+			Assert.IsTrue(_game.Layout.gameObject.activeInHierarchy);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		[UnityTest]
+		public IEnumerator WithoutANetwork_TheRoomOpensFromTheCopy()
+		{
+			yield return Open(Small);
+			_game.Save();
+			Leave();
+			_online = false;
+			_now += 5 * 60_000;
+			yield return Load();
+			yield return Arrive();
+			Assert.IsNull(_game.Rooms.Problem);
+			Assert.AreEqual(RoomInterior.IdOf(Small), _game.Layout.InteriorId);
+			Assert.IsTrue(_game.Layout.VRoom.Things.All(thing => thing.Loaded));
+
+			// What cannot be loaded says why and spoils nothing.
+			foreach (var (id, problem) in new[] { (Big, "VRoom does not answer. Check the internet and try again."), ("cafe", "This is not a VRoom project id") })
+			{
+				_game.Rooms.Load(id, true);
+				yield return Arrive();
+				Assert.AreEqual(problem, _game.Rooms.Problem);
+				Assert.IsNotNull(_game.Layout.VRoom);
+			}
+			_online = true;
+			_game.Rooms.Load("ffffffffffffffffffffffffffffffff", true);
+			yield return Arrive();
+			Assert.AreEqual("VRoom has no project with this id", _game.Rooms.Problem);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>The copy is gone and there is no network: the shop goes on with the numbers, and the empty room stands in.</summary>
+		[UnityTest]
+		public IEnumerator LostCopy_DoesNotStopTheBusiness()
+		{
+			yield return Open(Small, RoleIds.Barista, RoleIds.Cashier);
+			_game.Save();
+			Leave();
+			Directory.Delete(Path.Combine(_directory, "vroom"), true);
+			_online = false;
+			_now += 60 * 60_000;
+			yield return Load();
+			yield return Arrive();
+			Assert.AreEqual("", _game.Layout.InteriorId);
+			Assert.Greater(_game.Business.State.Total.Served, 10);
+			for (var i = 0; i < 100; i++)
+			{
+				_now += 1000;
+				yield return null;
+			}
+			_game.StartShift(RoleIds.Barista);
+			Assert.IsFalse(_game.Play.Playing);
+			_online = true;
+			_game.Rooms.Load(Small, false);
+			yield return Arrive();
+			Assert.IsNotNull(_game.Layout.VRoom);
+			LogAssert.NoUnexpectedReceived();
+		}
+	}
+}

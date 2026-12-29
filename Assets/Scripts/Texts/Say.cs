@@ -72,6 +72,7 @@ namespace WebArtWork.CoffeeShop
 				else if (day.Length > 0) break;
 			}
 			if (day.Length == 0) return It(saved);
+			if (saved == string.Format(Business.NothingToSellAt, day)) return It(Business.NothingToSellAt, day);
 			// The rent sentence has a number of its own before the day.
 			return saved == string.Format(Business.NoRent, LastNumber(saved)) ? It(Business.NoRent, LastNumber(saved)) : It(Business.OutOfMoney, day);
 		}

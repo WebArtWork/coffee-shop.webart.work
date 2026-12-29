@@ -10,7 +10,7 @@ Single player, for Windows and Android. Built with Unity 6000.7 on the [IT Kamia
 
 ## How it plays
 
-1. Choose an interior: Cozy Corner, City Loft or Green Garden.
+1. Choose an interior: Cozy Corner, City Loft or Green Garden, or open your own room from VRoom by its project id (`Interior`, then `VRoom`).
 2. Buy the till system. Nobody can pay without it.
 3. Open the door. You work alone at first: at the till and at the coffee machine.
 4. Hire people when the queue gets long. The roles, their duties and the subjects they learn come from EduDB: barista, cashier, manager, pastry cook, purchasing manager, accountant, marketing specialist and cleaner.
