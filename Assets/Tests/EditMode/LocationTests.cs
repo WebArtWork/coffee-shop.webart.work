@@ -13,7 +13,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = new Business(new BusinessState { Cash = 500000, LocationId = location });
 			business.UseInterior(interior);
-			foreach (var software in new[] { SoftwareIds.Pos, SoftwareIds.Stock }) business.BuySoftware(software);
+			business.ChoosePlan(PlanIds.Pro);
 			foreach (var role in roles) Crew.Hire(business, role);
 			Assert.IsTrue(business.OpenShop());
 			return business;
@@ -35,8 +35,8 @@ namespace WebArtWork.CoffeeShop.Tests
 			{
 				("alone", InteriorIds.Cozy, null, new string[0]),
 				("small team", InteriorIds.Cozy, null, new[] { RoleIds.Barista, RoleIds.Cashier }),
-				("small team, loyal guests", InteriorIds.Garden, b => b.BuySoftware(SoftwareIds.Loyalty), new[] { RoleIds.Barista, RoleIds.Cashier }),
-				("coffee to go", InteriorIds.Cozy, b => b.BuySoftware(SoftwareIds.OnlineOrders), new[] { RoleIds.Barista, RoleIds.Barista, RoleIds.Cashier, RoleIds.Cashier }),
+				("small team, loyal guests", InteriorIds.Garden, b => b.ChoosePlan(PlanIds.Start), new[] { RoleIds.Barista, RoleIds.Cashier }),
+				("coffee to go", InteriorIds.Cozy, b => b.ChoosePlan(PlanIds.Start), new[] { RoleIds.Barista, RoleIds.Barista, RoleIds.Cashier, RoleIds.Cashier }),
 				("fine and expensive", InteriorIds.Garden, b => { foreach (var line in b.Menu) b.SetPrice(line.Id, (int)(line.Price * 1.35)); }, new[] { RoleIds.Barista, RoleIds.Cashier, RoleIds.PastryCook }),
 				("full team", InteriorIds.Garden, null, full),
 			};

@@ -321,19 +321,12 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Money that disappeared where no program looks.</summary>
 		public double MissingFor(string app) => State.Unexplained.TryGetValue(app, out var money) ? money : 0;
 
-		/// <summary>The program that would explain the most missing money; null when nothing is missing.</summary>
-		public Software BlindSpot(out double missing)
+		/// <summary>The plan that would explain the missing money; null when nothing is missing.</summary>
+		public Plan BlindSpot(out double missing)
 		{
 			missing = 0;
-			Software worst = null;
-			foreach (var software in Catalog.SoftwareList)
-			{
-				var money = MissingFor(software.Id);
-				if (money <= missing) continue;
-				missing = money;
-				worst = software;
-			}
-			return worst;
+			foreach (var pair in State.Unexplained) missing += pair.Value;
+			return missing > 0 ? Catalog.Plan(PlanIds.Pro) : null;
 		}
 
 		/// <summary>What the owner can still do about a failure.</summary>

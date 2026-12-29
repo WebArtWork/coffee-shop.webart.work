@@ -188,8 +188,7 @@ namespace WebArtWork.CoffeeShop
 			Decide(Company.WhyNotMove(locationId) ?? Business.Move(locationId), ShopSound.Buy, true);
 		}
 
-		public void BuySoftware(string id) => Decide(Business.BuySoftware(id), ShopSound.Buy, false);
-		public void CancelSoftware(string id) => Decide(Business.CancelSoftware(id) ? null : "Cannot cancel", ShopSound.Click, false);
+		public void ChoosePlan(string id) => Decide(Business.ChoosePlan(id), ShopSound.Buy, false);
 		public void Hire(Employee candidate) => Decide(Business.Hire(candidate), ShopSound.Hire, false);
 		public void LetGo(string id) => Decide(Business.LetGo(id) ? null : "Not here", ShopSound.Click, false);
 

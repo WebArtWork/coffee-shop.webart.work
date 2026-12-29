@@ -11,7 +11,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		static Business NewShop(string interior = InteriorIds.Cozy)
 		{
 			var business = new Business(new BusinessState());
-			Assert.IsNull(business.BuySoftware(SoftwareIds.Pos));
+			Assert.IsNull(business.ChoosePlan(PlanIds.Start));
 			Assert.IsNull(business.UseInterior(interior));
 			Assert.IsTrue(business.OpenShop());
 			return business;
@@ -43,18 +43,30 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.IsFalse(business.OpenShop());
 			business.UseInterior(InteriorIds.Cozy);
 			Assert.IsFalse(business.OpenShop());
-			business.BuySoftware(SoftwareIds.Pos);
+			business.ChoosePlan(PlanIds.Start);
 			Assert.IsTrue(business.OpenShop());
+		}
+
+		[Test]
+		public void ASaveWithSinglePrograms_GetsThePlanThatHasThem()
+		{
+			Business Old(params string[] programs) => new Business(new BusinessState { Software = new List<string>(programs) });
+			Assert.AreEqual(PlanIds.Start, Old(SoftwareIds.Pos).State.ProgramPlan);
+			Assert.AreEqual(PlanIds.Start, Old(SoftwareIds.Pos, SoftwareIds.Loyalty).State.ProgramPlan);
+			var stock = Old(SoftwareIds.Pos, SoftwareIds.Stock);
+			Assert.AreEqual(PlanIds.Pro, stock.State.ProgramPlan);
+			Assert.IsTrue(stock.HasSoftware(SoftwareIds.Accounting));
+			Assert.AreEqual(1290.0 / 30, stock.SoftwarePerDay, 0.001);
+			Assert.IsNull(new Business(new BusinessState()).State.ProgramPlan);
 		}
 
 		[Test]
 		public void FirstPurchases_CannotMakeOpeningImpossible()
 		{
 			var business = new Business(new BusinessState { Cash = 45000 });
-			Assert.IsNotNull(business.UseInterior(InteriorIds.Loft), "42 000 would leave too little for the till");
-			Assert.IsNotNull(business.BuySoftware(SoftwareIds.OnlineOrders));
-			Assert.IsNull(business.UseInterior(InteriorIds.Cozy));
-			Assert.IsNull(business.BuySoftware(SoftwareIds.Pos));
+			Assert.IsNotNull(business.ChoosePlan(PlanIds.Free), "Without a till the shop cannot open");
+			Assert.IsNull(business.UseInterior(InteriorIds.Loft), "The plan costs nothing on the first day");
+			Assert.IsNull(business.ChoosePlan(PlanIds.Start));
 			Assert.IsTrue(business.OpenShop());
 		}
 
@@ -168,7 +180,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var full = NewShop();
 			small.State.Cash = full.State.Cash = 300000;
 			full.UseInterior(InteriorIds.Garden);
-			foreach (var software in Catalog.SoftwareList) full.BuySoftware(software.Id);
+			full.ChoosePlan(PlanIds.Pro);
 			HireFullTeam(full);
 			small.Advance(Business.DayTicks * 40);
 			full.Advance(Business.DayTicks * 40);
@@ -184,7 +196,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				var business = NewShop();
 				business.State.Cash = 1000000;
 				business.UseInterior(InteriorIds.Garden);
-				foreach (var software in Catalog.SoftwareList) business.BuySoftware(software.Id);
+				business.ChoosePlan(PlanIds.Pro);
 				HireFullTeam(business);
 				without(business);
 				business.Advance(Business.DayTicks * 60);
@@ -195,8 +207,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var useless = new List<string>();
 			foreach (var role in Catalog.Roles)
 				if (Profit(b => b.State.Team.RemoveAll(e => e.RoleId == role.Id)) >= all) useless.Add(role.Name);
-			foreach (var software in Catalog.SoftwareList)
-				if (!software.Required && Profit(b => b.CancelSoftware(software.Id)) >= all) useless.Add(software.Name);
+			if (Profit(b => b.ChoosePlan(PlanIds.Start)) >= all) useless.Add(PlanIds.Pro);
 			Assert.IsEmpty(useless, string.Join(", ", useless));
 		}
 

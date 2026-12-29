@@ -13,8 +13,8 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = new Business(new BusinessState { Cash = 300000 });
 			business.UseInterior(InteriorIds.Cozy);
-			business.BuySoftware(SoftwareIds.Pos);
-			if (allSoftware) foreach (var software in Catalog.SoftwareList) business.BuySoftware(software.Id);
+			business.ChoosePlan(PlanIds.Start);
+			if (allSoftware) business.ChoosePlan(PlanIds.Pro);
 			foreach (var role in roles) Crew.Hire(business, role);
 			business.OpenShop();
 			return business;

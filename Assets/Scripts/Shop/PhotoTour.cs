@@ -68,7 +68,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			CloseMessage();
 			_game.Business.State.Cash = 400000;
-			_game.BuySoftware(SoftwareIds.Pos);
+			_game.ChoosePlan(PlanIds.Start);
 			_game.UseInterior(InteriorIds.Cozy);
 			_game.OpenShop();
 			_screens.Open(GameScreens.Place.Work);
@@ -158,7 +158,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			CloseMessage();
 			_game.Business.State.Cash = 400000;
-			_game.BuySoftware(SoftwareIds.Pos);
+			_game.ChoosePlan(PlanIds.Start);
 			_game.UseInterior(InteriorIds.Cozy);
 			_game.OpenShop();
 			foreach (var role in Catalog.Roles)
@@ -206,9 +206,9 @@ namespace WebArtWork.CoffeeShop
 			CloseMessage();
 			var business = _game.Business;
 			business.State.Cash = 400000;
-			_game.BuySoftware(SoftwareIds.Pos);
+			_game.ChoosePlan(PlanIds.Start);
 			_game.UseInterior(InteriorIds.Cozy);
-			foreach (var id in new[] { SoftwareIds.Accounting, SoftwareIds.Shifts }) _game.BuySoftware(id);
+			_game.ChoosePlan(PlanIds.Pro);
 			_game.OpenShop();
 			Take(RoleIds.Barista);
 			Take(RoleIds.Cashier);
@@ -260,7 +260,7 @@ namespace WebArtWork.CoffeeShop
 			_screens.Open(GameScreens.Place.Reports);
 			Press("Report goals");
 			yield return Shot("n4-plan");
-			_game.BuySoftware(SoftwareIds.Pos);
+			_game.ChoosePlan(PlanIds.Start);
 			_game.OpenShop();
 			Take(RoleIds.Barista);
 			Take(RoleIds.Cashier);
@@ -299,7 +299,7 @@ namespace WebArtWork.CoffeeShop
 			CloseMessage();
 			var business = _game.Business;
 			business.State.Cash = 900000;
-			_game.BuySoftware(SoftwareIds.Pos);
+			_game.ChoosePlan(PlanIds.Start);
 			_game.UseInterior(InteriorIds.Garden);
 			_game.OpenShop();
 			foreach (var role in new[] { RoleIds.Barista, RoleIds.Barista, RoleIds.Cashier, RoleIds.Cleaner }) Take(role);
@@ -308,7 +308,7 @@ namespace WebArtWork.CoffeeShop
 			_screens.Open(GameScreens.Place.Page);
 			Press("Page people");
 			yield return Shot("g1-names");
-			_game.BuySoftware(SoftwareIds.Loyalty);
+			_game.ChoosePlan(PlanIds.Start);
 			business.Regulars[1].LastDay = business.Day - 8;
 			business.Regulars[2].LastDay = business.Day - 9;
 			business.Regulars[2].InvitedDay = business.Day - 1;
@@ -351,7 +351,7 @@ namespace WebArtWork.CoffeeShop
 			CloseMessage();
 			var business = _game.Business;
 			business.State.Cash = 900000;
-			_game.BuySoftware(SoftwareIds.Pos);
+			_game.ChoosePlan(PlanIds.Start);
 			_game.UseInterior(InteriorIds.Garden);
 			_game.OpenShop();
 			Take(RoleIds.Barista);
@@ -399,8 +399,8 @@ namespace WebArtWork.CoffeeShop
 			CloseMessage();
 			var business = _game.Business;
 			business.State.Cash = 900000;
-			_game.BuySoftware(SoftwareIds.Pos);
-			_game.BuySoftware(SoftwareIds.Stock);
+			_game.ChoosePlan(PlanIds.Start);
+			_game.ChoosePlan(PlanIds.Pro);
 			_game.UseInterior(InteriorIds.Garden);
 			_game.OpenShop();
 			Take(RoleIds.Barista);
@@ -439,7 +439,7 @@ namespace WebArtWork.CoffeeShop
 			CloseMessage();
 			var business = _game.Business;
 			business.State.Cash = 900000;
-			_game.BuySoftware(SoftwareIds.Pos);
+			_game.ChoosePlan(PlanIds.Start);
 			_game.UseInterior(InteriorIds.Loft);
 			_game.OpenShop();
 			Take(RoleIds.Barista);
@@ -474,7 +474,7 @@ namespace WebArtWork.CoffeeShop
 			CloseMessage();
 			var business = _game.Business;
 			business.State.Cash = 400000;
-			_game.BuySoftware(SoftwareIds.Pos);
+			_game.ChoosePlan(PlanIds.Start);
 			_game.UseInterior(InteriorIds.Cozy);
 			_game.OpenShop();
 			Take(RoleIds.Barista);
@@ -505,8 +505,8 @@ namespace WebArtWork.CoffeeShop
 			CloseMessage();
 			var business = _game.Business;
 			business.State.Cash = 400000;
-			_game.BuySoftware(SoftwareIds.Pos);
-			_game.BuySoftware(SoftwareIds.Stock);
+			_game.ChoosePlan(PlanIds.Start);
+			_game.ChoosePlan(PlanIds.Pro);
 			_game.UseInterior(InteriorIds.Cozy);
 			_game.OpenShop();
 			Take(RoleIds.Barista);
@@ -569,9 +569,9 @@ namespace WebArtWork.CoffeeShop
 			CloseMessage();
 			var business = _game.Business;
 			business.State.Cash = 400000;
-			_game.BuySoftware(SoftwareIds.Pos);
+			_game.ChoosePlan(PlanIds.Start);
 			_game.UseInterior(InteriorIds.Loft);
-			_game.BuySoftware(SoftwareIds.Shifts);
+			_game.ChoosePlan(PlanIds.Start);
 			_game.OpenShop();
 			foreach (var role in Catalog.Roles) Take(role.Id);
 			business.Advance(Business.DayTicks * 30 + 150);
@@ -608,9 +608,9 @@ namespace WebArtWork.CoffeeShop
 			CloseMessage();
 			var business = _game.Business;
 			business.State.Cash = 150000;
-			_game.BuySoftware(SoftwareIds.Pos);
+			_game.ChoosePlan(PlanIds.Start);
 			_game.UseInterior(InteriorIds.Garden);
-			_game.BuySoftware(SoftwareIds.Accounting);
+			_game.ChoosePlan(PlanIds.Pro);
 			_game.OpenShop();
 			foreach (var role in new[] { RoleIds.Barista, RoleIds.Cashier, RoleIds.Accountant, RoleIds.Marketing }) Take(role);
 			business.Advance(Business.DayTicks * 61 + 100);
@@ -724,7 +724,7 @@ namespace WebArtWork.CoffeeShop
 			_game.UseInterior(InteriorIds.Cozy);
 			_screens.Open(GameScreens.Place.Software);
 			yield return Shot("04-software");
-			foreach (var software in Catalog.SoftwareList) _game.BuySoftware(software.Id);
+			_game.ChoosePlan(PlanIds.Pro);
 			_screens.Open(GameScreens.Place.None);
 			yield return Shot("05-cozy-closed");
 			_game.OpenShop();

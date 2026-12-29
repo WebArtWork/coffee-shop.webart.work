@@ -14,7 +14,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var business = new Business(new BusinessState());
 			Assert.IsNull(business.ChooseStart(source, level));
 			Assert.IsNull(business.UseInterior(InteriorIds.Cozy), source + " " + level);
-			Assert.IsNull(business.BuySoftware(SoftwareIds.Pos), source + " " + level);
+			Assert.IsNull(business.ChoosePlan(PlanIds.Start), source + " " + level);
 			Assert.IsTrue(business.OpenShop(), source + " " + level);
 			foreach (var role in roles) Crew.Hire(business, role);
 			return business;
@@ -26,7 +26,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var chosen = NewShop();
 			var before = new Business(new BusinessState());
 			before.UseInterior(InteriorIds.Cozy);
-			before.BuySoftware(SoftwareIds.Pos);
+			before.ChoosePlan(PlanIds.Start);
 			before.OpenShop();
 			// Only the plan is written at the opening.
 			Assert.AreEqual(JsonConvert.SerializeObject(before.State), JsonConvert.SerializeObject(chosen.State));
@@ -43,7 +43,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.IsNotNull(business.UseInterior(InteriorIds.Loft + "x"));
 			Assert.IsNull(business.UseInterior(InteriorIds.Cozy));
 			Assert.IsNotNull(business.ChooseStart(SourceIds.Savings, LevelIds.Easy));
-			Assert.IsNull(business.BuySoftware(SoftwareIds.Pos));
+			Assert.IsNull(business.ChoosePlan(PlanIds.Start));
 			var worth = business.Worth;
 			Assert.IsTrue(business.OpenShop());
 			Assert.AreEqual(worth - 60000, business.Worth, 0.01);
@@ -108,7 +108,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.ChooseStart(SourceIds.Partner, LevelIds.Normal);
 			Assert.IsNotNull(business.BuyOut());
 			business.UseInterior(InteriorIds.Cozy);
-			business.BuySoftware(SoftwareIds.Pos);
+			business.ChoosePlan(PlanIds.Start);
 			Assert.IsTrue(business.OpenShop());
 		}
 
@@ -227,8 +227,7 @@ namespace WebArtWork.CoffeeShop.Tests
 					Crew.Hire(first, roles[next++]);
 				}
 				if (free > 60000) first.UseInterior(InteriorIds.Garden);
-				foreach (var software in new[] { SoftwareIds.Accounting, SoftwareIds.Stock, SoftwareIds.Loyalty })
-					if (next > 1 && free > 25000 && first.WhyNotBuySoftware(software) == null) { first.BuySoftware(software); break; }
+				if (next > 1 && free > 25000) first.ChoosePlan(PlanIds.Pro);
 				if (first.State.Loan != null && free > first.State.Loan.Left + 20000) first.RepayLoan();
 				if (first.State.PartnerMoney > 0 && free > first.State.PartnerMoney * Business.PartnerPrice + 20000) first.BuyOut();
 				var second = company.Other;
@@ -243,7 +242,7 @@ namespace WebArtWork.CoffeeShop.Tests
 					if (!second.State.Open) second.OpenShop();
 					if (second.State.Team.Count > 0) continue;
 					foreach (var role in new[] { RoleIds.Barista, RoleIds.Barista, RoleIds.Cashier, RoleIds.Cashier, RoleIds.Cleaner }) Crew.Hire(second, role);
-					foreach (var software in new[] { SoftwareIds.OnlineOrders, SoftwareIds.Accounting }) second.BuySoftware(software);
+					second.ChoosePlan(PlanIds.Pro);
 					second.BuyEquipment("machine-two");
 				}
 			}

@@ -14,7 +14,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = new Business(new BusinessState { Cash = 300000, LocationId = location, Tick = (day - 1) * Business.DayTicks });
 			business.UseInterior(InteriorIds.Cozy);
-			foreach (var software in new[] { SoftwareIds.Pos, SoftwareIds.Stock }) business.BuySoftware(software);
+			business.ChoosePlan(PlanIds.Pro);
 			foreach (var role in roles) Crew.Hire(business, role);
 			Assert.IsTrue(business.OpenShop());
 			return business;
@@ -133,7 +133,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				{
 					var shop = new Business(new BusinessState { Cash = 60000, Tick = (December - 30L) * Business.DayTicks, Seed = seed });
 					shop.UseInterior(InteriorIds.Cozy);
-					shop.BuySoftware(SoftwareIds.Pos);
+					shop.ChoosePlan(PlanIds.Start);
 					foreach (var role in roles) Crew.Hire(shop, role);
 					Assert.IsTrue(shop.OpenShop());
 					var before = shop.State.Total.Profit;
@@ -183,7 +183,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void WhatHappens_IsRecorded()
 		{
 			var business = NewShop(1, LocationIds.Estate, RoleIds.Barista, RoleIds.Cashier);
-			business.BuySoftware(SoftwareIds.Accounting);
+			business.ChoosePlan(PlanIds.Pro);
 			var kinds = new System.Collections.Generic.HashSet<string>();
 			for (var day = 0; day < 720; day++)
 			{

@@ -161,7 +161,7 @@ namespace WebArtWork.CoffeeShop
 			State.Shops.Add(new BusinessState
 			{
 				Branch = true, HasSister = true, OpeningPaid = true, LocationId = locationId, ReadyDay = first.Day + SecondShopDays, Tick = s.Tick, CalculatedToMs = s.CalculatedToMs,
-				Seed = s.Seed, PowerCuts = s.PowerCuts, InteriorId = s.InteriorId, OwnedInteriors = { s.InteriorId }, Rooms = s.Rooms.FindAll(room => room.Id == s.InteriorId), Software = { SoftwareIds.Pos }, TaxGroup = 3, Cash = s.Cash, Invested = PriceOf(locationId),
+				Seed = s.Seed, PowerCuts = s.PowerCuts, InteriorId = s.InteriorId, OwnedInteriors = { s.InteriorId }, Rooms = s.Rooms.FindAll(room => room.Id == s.InteriorId), ProgramPlan = PlanIds.Start, TaxGroup = 3, Cash = s.Cash, Invested = PriceOf(locationId),
 				Source = s.Source, Level = s.Level,
 			});
 			s.HasSister = true;

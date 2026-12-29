@@ -12,8 +12,8 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = new Business(new BusinessState { Cash = 500000 });
 			business.UseInterior(InteriorIds.Cozy);
-			business.BuySoftware(SoftwareIds.Pos);
-			business.BuySoftware(SoftwareIds.Stock);
+			business.ChoosePlan(PlanIds.Start);
+			business.ChoosePlan(PlanIds.Pro);
 			foreach (var role in roles) Crew.Hire(business, role);
 			Assert.IsTrue(business.OpenShop());
 			return business;

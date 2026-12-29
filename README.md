@@ -11,10 +11,10 @@ Single player, for Windows and Android. Built with Unity 6000.7 on the [IT Kamia
 ## How it plays
 
 1. Choose an interior: Cozy Corner, City Loft or Green Garden, or open your own room from VRoom by its project id (`Interior`, then `VRoom`).
-2. Buy the till system. Nobody can pay without it.
+2. Choose a plan of [Waiter Cloud](https://waiter.cloud), the software of Web Art Work: Start (690 hryvnias a month) has the till, and nobody can pay without it.
 3. Open the door. You work alone at first: at the till and at the coffee machine.
 4. Hire people when the queue gets long. The roles, their duties and the subjects they learn come from EduDB: barista, cashier, manager, pastry cook, purchasing manager, accountant, marketing specialist and cleaner.
-5. Buy more software: stock control, accounting, shift planner, loyalty cards and online orders.
+5. Take the plan Pro (1,290 a month) when the shop grows: it adds stock, money and reports with tax records.
 6. Work in the shop yourself: press Work, choose any of the eight roles and do its job in first person.
 7. Close the game. The shop goes on without you, with the same rules as when you watch.
 
@@ -41,9 +41,9 @@ One real second is one minute in the shop. A business day lasts 12 and a half re
 
 ## What goes wrong
 
-Every shop loses some money. Good people, a manager and the right programs make it less, and each program records the failures of its own part as negative activities (`Software`, then `Activities`). Without the program the money is still gone, and nobody knows why.
+Every shop loses some money. Good people, a manager and the right plan make it less, and each part of Waiter Cloud records its failures as negative activities (`Software`, then `Activities`). Stock and accounting come with Pro. Without them the money is still gone, and nobody knows why.
 
-| Program | Records |
+| Part | Records |
 | --- | --- |
 | Till system | A guest left without paying, money back for a bad drink, too much change given, a drawer that does not match in the evening |
 | Stock control | Desserts stolen, milk spoiled, a delivery that was too small, broken cups, goods out of date, what sold out |
@@ -52,7 +52,7 @@ Every shop loses some money. Good people, a manager and the right programs make 
 | Loyalty cards | A free coffee taken twice |
 | Online orders | An order nobody picked up |
 
-At closing time the programs also record the normal day: sales, ingredients, taxes, wages, deliveries, a count of the stock, and when the till was opened and closed. The owner can ask for some of the money back, or talk to the person. How often things go wrong and what they cost are game numbers, not statistics.
+At closing time the program also record the normal day: sales, ingredients, taxes, wages, deliveries, a count of the stock, and when the till was opened and closed. The owner can ask for some of the money back, or talk to the person. How often things go wrong and what they cost are game numbers, not statistics.
 
 **For the next version:** real software connects through `IActivitySink` of [3d-unity-journal](Packages/com.itkamianets.3d-unity-journal/README.md). Every activity has a stable id, a program, an amount and a person, and the outbox repeats what did not arrive. Nothing is sent anywhere yet.
 

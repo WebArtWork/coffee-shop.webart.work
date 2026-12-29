@@ -40,7 +40,7 @@ namespace WebArtWork.CoffeeShop
 			var journal = Business.State.Journal;
 			var content = new JournalContent { OnlyFailures = Say.It("Only failures"), Everything = Say.It("Everything"), Empty = Say.It("Nothing is recorded yet.") };
 			var blind = Business.BlindSpot(out var missing);
-			if (blind != null) content.Note = Say.It("{0} disappeared and no program knows why. This one would record it: {1}.", UiKit.Money(missing), Say.It(blind.Name));
+			if (blind != null) content.Note = Say.It("{0} disappeared and nobody knows why. This plan would record it: {1}.", UiKit.Money(missing), blind.FullName);
 			for (var i = journal.Latest.Count - 1; i >= 0; i--)
 			{
 				var activity = journal.Latest[i];

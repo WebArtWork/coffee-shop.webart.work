@@ -16,7 +16,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = new Business(new BusinessState { Cash = cash });
 			business.UseInterior(InteriorIds.Cozy);
-			business.BuySoftware(SoftwareIds.Pos);
+			business.ChoosePlan(PlanIds.Start);
 			foreach (var role in roles) Crew.Hire(business, role);
 			Assert.IsTrue(business.OpenShop());
 			return business;
@@ -26,7 +26,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void EachMonth_IsPaidOnce()
 		{
 			var business = NewShop(300000, RoleIds.Barista, RoleIds.Cashier);
-			business.BuySoftware(SoftwareIds.Accounting);
+			business.ChoosePlan(PlanIds.Pro);
 			business.Advance(1);
 			var seen = new Dictionary<long, Activity>();
 			List<Activity> Paid(string kind, string bill) => seen.Values.Where(a => a.Kind == kind && a.ItemId == bill).ToList();
@@ -48,7 +48,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void AMonthAway_IsPaidLikeAWatchedOne()
 		{
 			var watched = NewShop(120000, RoleIds.Barista, RoleIds.Cashier, RoleIds.Accountant);
-			watched.BuySoftware(SoftwareIds.Accounting);
+			watched.ChoosePlan(PlanIds.Pro);
 			watched.Advance(Business.DayTicks * 28 + 395);
 			var away = new Business(JsonConvert.DeserializeObject<BusinessState>(JsonConvert.SerializeObject(watched.State)));
 			away.Advance(Month * 2);
@@ -66,7 +66,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var sales = days.Sum(d => d.Sales);
 			var part = days.Sum(d => d.Profit) / sales;
 			TestContext.WriteLine($"{sales / days.Count:0} a day, {part:P1} stay");
-			Assert.That(sales / days.Count, Is.InRange(8000, 12500));
+			Assert.That(sales / days.Count, Is.InRange(8000, 12800), "Loyalty and shifts are in every plan with a till");
 			Assert.That(part, Is.InRange(0.10, 0.20));
 		}
 

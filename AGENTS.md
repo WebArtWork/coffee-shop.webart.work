@@ -58,7 +58,7 @@ The player can also **play any of the eight roles in first person** (`Work` at t
 - Views only show. They may lag or skip people, but never decide a sale.
 - A closed shop stands still: no sales and no costs. The owner alone earns a profit, so a player can always recover from debt.
 - **Every role and program must be worth its price** in a full business. A test checks it: run it after each change of a number in `Catalog` or `Business`.
-- The software list is static for now. The proper list comes later; keep ids stable, they are in saves.
+- **One program: Waiter Cloud** (https://waiter.cloud), our own product. Its logo is `Assets/Resources/waiter-cloud.png`; name, words, plans and prices stand in `Catalog` (`ProgramName`, `Plans`) and follow the public site: change them only when the site changes. A plan (`PlanIds`) opens parts (`SoftwareIds`), and the rules ask for a part with `HasSoftware`. Both kinds of ids are in saves. `State.Software` is filled from the plan, never by hand; a save from before the plans gets the smallest plan that has its programs.
 - Changing `BusinessState` in a way old saves cannot read needs a new payload version in `BusinessSave`.
 - Read input only through `3d-unity-input`. Engine packages are pinned to tags in `Packages/manifest.json`; changes to them go back to their own repositories.
 - Money is in hryvnia. Texts are short and plain, without em dashes.

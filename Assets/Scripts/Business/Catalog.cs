@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ITKamianets.Engine.Stock;
 
@@ -16,7 +17,7 @@ namespace WebArtWork.CoffeeShop
 		public const string Cleaner = "cleaner";
 	}
 
-	/// <summary>Stable ids of the software. They go into the save: never rename them.</summary>
+	/// <summary>Stable ids of the parts of the software. They go into the save and into activities: never rename them.</summary>
 	public static class SoftwareIds
 	{
 		public const string Pos = "pos";
@@ -25,6 +26,14 @@ namespace WebArtWork.CoffeeShop
 		public const string Shifts = "shifts";
 		public const string Loyalty = "loyalty";
 		public const string OnlineOrders = "online-orders";
+	}
+
+	/// <summary>Stable ids of the plans of Waiter Cloud. They go into the save: never rename them.</summary>
+	public static class PlanIds
+	{
+		public const string Free = "free";
+		public const string Start = "start";
+		public const string Pro = "pro";
 	}
 
 	/// <summary>Stable ids of the interiors. They go into the save: never rename them.</summary>
@@ -51,15 +60,24 @@ namespace WebArtWork.CoffeeShop
 		public bool FirstDay;
 	}
 
+	/// <summary>One part of the program: what records a kind of activity, and what a plan opens.</summary>
 	public sealed class Software
 	{
 		public string Id;
 		public string Name;
-		public string Does;
-		public string Effect;
-		public int Price;
-		public int DayFee;
-		public bool Required;
+	}
+
+	/// <summary>A plan of Waiter Cloud, paid every month for one shop.</summary>
+	public sealed class Plan
+	{
+		public string Id;
+		public string Name;
+		public string FullName => Catalog.ProgramName + " " + Name;
+		public string Adds;
+		public int MonthFee;
+		/// <summary>Ids of the parts it opens, with those of the plans before it.</summary>
+		public string[] Parts;
+		public bool HasTill => Array.IndexOf(Parts, SoftwareIds.Pos) >= 0;
 	}
 
 	public class Interior
@@ -187,14 +205,27 @@ namespace WebArtWork.CoffeeShop
 			new Role { Id = RoleIds.Cleaner, Name = "Cleaner", Limit = 1, DayWage = 600, Outside = 350, Duty = "Keeps the rooms clean and uses cleaning products safely.", Effect = "Keeps the shop clean when it gets busy.", Subjects = "Chemistry, Biology" },
 		};
 
+		/// <summary>The one program of the game: Waiter Cloud by Web Art Work. Name, words and prices are those of https://waiter.cloud (read on 2026-12-29).</summary>
+		public const string ProgramName = "Waiter Cloud";
+		public const string ProgramKind = "Cloud system for coffee shops and restaurants";
+		public const string ProgramAbout = "The till, fiscal receipts, QR menu, online orders, stock, staff and reports in one simple service.";
+
+		public static readonly IReadOnlyList<Plan> Plans = new[]
+		{
+			new Plan { Id = PlanIds.Free, Name = "Free", MonthFee = 0, Adds = "QR menu, website, online orders and the menu", Parts = new[] { SoftwareIds.OnlineOrders } },
+			new Plan { Id = PlanIds.Start, Name = "Start", MonthFee = 690, Adds = "Adds the till, shifts, receipts, dashboard and loyalty", Parts = new[] { SoftwareIds.OnlineOrders, SoftwareIds.Pos, SoftwareIds.Shifts, SoftwareIds.Loyalty } },
+			new Plan { Id = PlanIds.Pro, Name = "Pro", MonthFee = 1290, Adds = "Adds stock, money and reports with tax records", Parts = new[] { SoftwareIds.OnlineOrders, SoftwareIds.Pos, SoftwareIds.Shifts, SoftwareIds.Loyalty, SoftwareIds.Stock, SoftwareIds.Accounting } },
+		};
+
+		/// <summary>The parts of the program, as the activities name them.</summary>
 		public static readonly IReadOnlyList<Software> SoftwareList = new[]
 		{
-			new Software { Id = SoftwareIds.Pos, Name = "Till system (POS)", Price = 6000, DayFee = 60, Required = true, Does = "Orders and payments. Records who did not pay.", Effect = "Required to open the shop." },
-			new Software { Id = SoftwareIds.Stock, Name = "Stock control", Price = 4500, DayFee = 45, Does = "Counts the stock. Records theft and spoiled milk.", Effect = "Orders fit the need: less is thrown away." },
-			new Software { Id = SoftwareIds.Accounting, Name = "Accounting", Price = 5000, DayFee = 60, Does = "Taxes and salaries. Records missing and fake money.", Effect = "Reports on time and four of ten fines less." },
-			new Software { Id = SoftwareIds.Shifts, Name = "Shift planner", Price = 3500, DayFee = 50, Does = "Who works when. Records who comes late.", Effect = "No overtime in a normal week, fewer people late." },
-			new Software { Id = SoftwareIds.Loyalty, Name = "Loyalty cards", Price = 7000, DayFee = 120, Does = "Every tenth coffee free. Records misused cards.", Effect = "10% more customers." },
-			new Software { Id = SoftwareIds.OnlineOrders, Name = "Online orders", Price = 9000, DayFee = 180, Does = "Order from the phone. Records orders left behind.", Effect = "15% more customers." },
+			new Software { Id = SoftwareIds.Pos, Name = "Till system (POS)" },
+			new Software { Id = SoftwareIds.Stock, Name = "Stock control" },
+			new Software { Id = SoftwareIds.Accounting, Name = "Accounting" },
+			new Software { Id = SoftwareIds.Shifts, Name = "Shift planner" },
+			new Software { Id = SoftwareIds.Loyalty, Name = "Loyalty cards" },
+			new Software { Id = SoftwareIds.OnlineOrders, Name = "Online orders" },
 		};
 
 		public static readonly IReadOnlyList<Interior> Interiors = new[]
@@ -297,6 +328,14 @@ namespace WebArtWork.CoffeeShop
 		static readonly Dictionary<string, Interior> InteriorsById = ById(Interiors, i => i.Id);
 
 		public static Role Role(string id) => Find(RolesById, id);
+		/// <summary>Null for an unknown id and when no plan is chosen.</summary>
+		public static Plan Plan(string id)
+		{
+			foreach (var plan in Plans)
+				if (plan.Id == id) return plan;
+			return null;
+		}
+
 		public static Software Software(string id) => Find(SoftwareById, id);
 		public static GoodsSupplier Supplier(string id) => Find(SuppliersById, id);
 		public static Interior Interior(string id) => Find(InteriorsById, id);
