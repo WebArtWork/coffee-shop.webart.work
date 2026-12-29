@@ -127,12 +127,11 @@ namespace WebArtWork.CoffeeShop
 			if (!MenuIsReady) WorkOutMenu();
 			var receipt = 0.0;
 			for (var i = 0; i < AllDrinks.Length; i++) receipt += _drinkShares[i] * _menu[i].Price;
-			if (DessertOnMenu.On) receipt += DessertShare * DessertOnMenu.Price;
-			if (SandwichOnMenu.On) receipt += SandwichShare * SandwichOnMenu.Price;
+			foreach (var (kind, share) in SnackShares) receipt += share * SnackPriceOnMenu(kind);
 			return new OwnerPlan { Guests = Math.Round(Math.Min(CustomersPerDay, ServedPerHour * OpenHours * 0.8)), Receipt = Math.Round(receipt), Costs = Math.Round(FixedCostsPerDay + _taxOfDay + FinanceOfDay) };
 		}
 
-		double _taxOfDay => (State.Branch ? 0 : Taxes2026.OwnerSocial + (State.TaxGroup == 2 ? Taxes2026.Group2Tax + Taxes2026.Group2Levy : 0)) / MonthDays;
+		double _taxOfDay => (State.Branch ? 0 : Taxes2026.OwnerSocial + (State.TaxGroup == 2 ? Taxes2026.Group2Tax + Taxes2026.Group2Levy : 0)) / DaysInMonth(Day);
 		double FinanceOfDay => State.Loan == null ? 0 : State.Loan.Payment / MonthDays;
 
 		/// <summary>Before the opening the player guesses; later only a new plan from what is known.</summary>
@@ -261,7 +260,7 @@ namespace WebArtWork.CoffeeShop
 		void FinanceOfTheMonth(IBusinessListener listener)
 		{
 			var s = State;
-			var (profit, count) = (0.0, Math.Min(MonthDays, s.Days.Count));
+			var (profit, count) = (0.0, Math.Min(DaysInMonth(Day - 1), s.Days.Count));
 			for (var i = s.Days.Count - count; i < s.Days.Count; i++) profit += s.Days[i].Profit + s.Days[i].Finance;
 			if (s.PartnerMoney > 0 && profit > 0)
 			{

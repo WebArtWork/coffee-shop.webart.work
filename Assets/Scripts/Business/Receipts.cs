@@ -72,7 +72,7 @@ namespace WebArtWork.CoffeeShop
 			receipt.Inside = stays;
 			receipt.PersonId = personId;
 			receipt.Add(order.Drink.Id, order.Price);
-			var snack = order.Dessert ? DessertLine : order.Sandwich ? SandwichLine : null;
+			var snack = order.Dessert || order.Sandwich ? order.SnackId : null;
 			if (snack != null) receipt.Add(snack, order.SnackPrice);
 			var amount = receipt.Pay(unpaid ? PaymentKind.None : order.Card ? PaymentKind.Card : PaymentKind.Cash);
 
@@ -105,7 +105,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < latest.Count; i++)
 			{
 				var receipt = latest[(start + i) % latest.Count];
-				if (receipt.Payment == PaymentKind.Card && receipt.Refunded == 0) return receipt;
+				if (receipt.Payment == PaymentKind.Card && receipt.Refunded == 0 && receipt.Total > 0) return receipt;
 			}
 			return null;
 		}

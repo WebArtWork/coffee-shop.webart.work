@@ -50,7 +50,7 @@ namespace WebArtWork.CoffeeShop
 			var broken = business.IsBroken(_chosen);
 			if (model.Life > 0)
 			{
-				_kit.Text(panel, broken ? Say.It("Broken. It works again on day {0}.", owned.RepairedDay) : Say.It("Worn: {0}%", Math.Round(owned.Wear * 100)), left, y + 32, wide, 28, 20, broken ? Palette.Danger : Palette.Ink, TextAnchor.MiddleLeft, broken, false);
+				_kit.Text(panel, broken ? Say.It("Broken. It works again on {0}.", Business.Written(owned.RepairedDay)) : Say.It("Worn: {0}%", Math.Round(owned.Wear * 100)), left, y + 32, wide, 28, 20, broken ? Palette.Danger : Palette.Ink, TextAnchor.MiddleLeft, broken, false);
 				_kit.Card("Bar", panel, left, y + 63, wide, 14, Palette.Line, 0.3f);
 				if (owned.Wear > 0.01) _kit.Card("Wear", panel, left, y + 63, wide * (float)owned.Wear, 14, owned.Wear > 0.6 ? Palette.Danger : owned.Wear > 0.35 ? Palette.Amber : Palette.Good, 0.3f);
 			}

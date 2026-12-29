@@ -230,6 +230,7 @@ namespace WebArtWork.CoffeeShop
 			if (Chance.Of(State.CustomerNumber, 211) >= SuggestionWorks || !HasSnack(snack)) return false;
 			order.Dessert = snack == Snack.Dessert;
 			order.Sandwich = snack == Snack.Sandwich;
+			order.SnackId = SnackLine(snack).Id;
 			order.SnackPrice = SnackPriceNow(snack);
 			order.Amount += order.SnackPrice;
 			return true;
@@ -239,7 +240,11 @@ namespace WebArtWork.CoffeeShop
 
 		/// <summary>What the till asks for a drink in this hour.</summary>
 		public int DrinkPriceNow(string id) => PriceNow(OnMenu(id), HourNow);
-		public int SnackPriceNow(Snack snack) => SnackPriceNow(snack == Snack.Dessert ? DessertOnMenu : SandwichOnMenu, HourNow);
+		public int SnackPriceNow(Snack snack) => SnackPriceNow(SnackLine(snack), HourNow);
+
+		/// <summary>Anything on the menu, also what the player added.</summary>
+		public int PriceNow(string id) => IsDrink(id) ? DrinkPriceNow(id) : SnackPriceNow(OnMenu(id), HourNow);
+		public bool IsDrink(string id) => DrinkOf(id) != null;
 
 		/// <summary>It is on the menu and on the display.</summary>
 		public bool HasSnack(Snack snack)

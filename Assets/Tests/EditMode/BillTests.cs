@@ -30,14 +30,14 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.Advance(1);
 			var seen = new Dictionary<long, Activity>();
 			List<Activity> Paid(string kind, string bill) => seen.Values.Where(a => a.Kind == kind && a.ItemId == bill).ToList();
-			for (var day = 0; day < Business.MonthDays * 4; day++)
+			for (var day = 0; day < 122; day++)
 			{
 				business.Advance(Business.DayTicks);
 				foreach (var activity in business.State.Journal.Latest) seen[activity.Id] = activity;
 				foreach (var bill in business.State.Bills.GroupBy(b => b.Kind)) Assert.AreEqual(1, bill.Count(), bill.Key);
 			}
 			Assert.AreEqual(3, Paid(ActivityIds.BillPaid, BillIds.Rent).Count, "Three months are over and paid");
-			foreach (var bill in Paid(ActivityIds.BillPaid, BillIds.Rent)) Assert.AreEqual(-Catalog.DayRent * Business.MonthDays, bill.Money, 1);
+			foreach (var bill in Paid(ActivityIds.BillPaid, BillIds.Rent)) Assert.AreEqual(-Catalog.DayRent * Business.MonthDays, bill.Money, Catalog.DayRent * 1.1);
 			Assert.AreEqual(3, Paid(ActivityIds.TaxPaid, BillIds.Tax).Count);
 			Assert.AreEqual(3, Paid(ActivityIds.TaxPaid, BillIds.Social).Count);
 			foreach (var bill in Paid(ActivityIds.TaxPaid, BillIds.Tax)) Assert.AreEqual(-4496.44, bill.Money, 1);
@@ -102,9 +102,10 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(1, changes);
 			Assert.AreEqual("Only at the start of a year", business.ChooseTaxGroup(2));
 			// In group 3 a sale costs 6%.
+			var date = business.DateOn(business.Day);
 			var (sales, taxes) = (business.State.YearSales, business.State.Total.Taxes);
 			business.Advance(Business.DayTicks);
-			Assert.AreEqual(0.06, (business.State.Total.Taxes - taxes - Taxes2026.OwnerSocial / Business.MonthDays) / (business.State.YearSales - sales), 0.0001);
+			Assert.AreEqual(0.06, (business.State.Total.Taxes - taxes - Taxes2026.OwnerSocial / DateTime.DaysInMonth(date.Year, date.Month)) / (business.State.YearSales - sales), 0.0001);
 		}
 
 		[Test]

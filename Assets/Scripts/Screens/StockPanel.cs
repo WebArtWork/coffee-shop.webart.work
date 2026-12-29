@@ -57,11 +57,11 @@ namespace WebArtWork.CoffeeShop
 				rebuild();
 			}, 20);
 			row.name = "Goods " + id;
-			row.GetComponent<Image>().color = _chosen == id ? Palette.Amber : Palette.Oat;
+			row.GetComponent<Image>().color = _chosen == id ? CrmLook.Pale : Color.white;
 			var name = _kit.Text(row.transform, goods.Name, 14, 0, 190, high, small ? 18 : 22, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			const float barWidth = 130f;
 			_kit.Card("Back", row.transform, 206, high / 2 - 6, barWidth, 12, Palette.Line, 0.25f);
-			var bar = _kit.Card("Bar", row.transform, 206, high / 2 - 6, barWidth, 12, Palette.Good, 0.25f);
+			var bar = _kit.Card("Bar", row.transform, 206, high / 2 - 6, barWidth, 12, CrmLook.Primary, 0.25f);
 			var left = _kit.Text(row.transform, "", 346, 0, 100, high, small ? 17 : 20, Palette.Ink, TextAnchor.MiddleRight, false, false);
 			var days = _kit.Text(row.transform, "", 452, 0, 116, high, small ? 17 : 20, Palette.Ink, TextAnchor.MiddleRight, true, false);
 			var next = _kit.Text(row.transform, "", 574, 0, 150, high, small ? 16 : 18, Palette.Muted, TextAnchor.MiddleRight, false, false);
@@ -72,7 +72,7 @@ namespace WebArtWork.CoffeeShop
 				var lasts = used > 0 ? amount / used : 0;
 				var danger = amount == 0 && used > 0 || Business.RunsOutToday(id);
 				bar.sizeDelta = new Vector2(Mathf.Max(4f, barWidth * Mathf.Clamp01((float)(used > 0 ? lasts / Business.RuleOf(id).Days : amount > 0 ? 1 : 0))), 12f);
-				bar.GetComponent<Image>().color = danger ? Palette.Danger : Palette.Good;
+				bar.GetComponent<Image>().color = danger ? CrmLook.Danger : CrmLook.Primary;
 				name.color = danger ? Palette.Danger : Palette.Ink;
 				days.color = danger ? Palette.Danger : Palette.Ink;
 				UiBuilder.SetText(left, GoodsTexts.Amount(goods, amount));

@@ -3,16 +3,15 @@ namespace WebArtWork.CoffeeShop
 	/// <summary>The words for dates, weather and what comes next.</summary>
 	public static class OutsideTexts
 	{
-		static readonly string[] Months = { "{0} March", "{0} April", "{0} May", "{0} June", "{0} July", "{0} August", "{0} September", "{0} October", "{0} November", "{0} December", "{0} January", "{0} February" };
 		static readonly string[] Weekdays = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
 		static readonly string[] Skies = { "sun", "clouds", "rain", "snow" };
 
-		public static string Date(long day) => Say.It(Weekdays[Business.WeekdayOf(day)]) + ", " + Say.It(Months[Business.MonthIndex(day)], Business.DateOf(day));
+		public static string Weekday(Business business, long day) => Say.It(Weekdays[business.WeekdayOf(day)]);
 
 		public static string Sky(DayOutside day) => Say.It(Skies[(int)day.Weather]) + ", " + day.Degrees + "°";
 
-		/// <summary>The date and the weather of today.</summary>
-		public static string Today(Business business) => Date(business.Day) + ": " + Sky(business.Outside);
+		/// <summary>The day of the week and the weather of today.</summary>
+		public static string Today(Business business) => Weekday(business, business.Day) + ": " + Sky(business.Outside);
 
 		static string Hours(string text, int from, int to) => Say.It(text, Business.OpeningHour + from, Business.OpeningHour + to);
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ITKamianets.Engine.Service;
 
 namespace WebArtWork.CoffeeShop
@@ -87,6 +88,16 @@ namespace WebArtWork.CoffeeShop
 		public void EndVisit() => Visit = null;
 
 		bool IsVisitor(Waiter waiter) => Visit != null && Visit.State == VisitState.Waiting && waiter.Number == Visit.Number;
+
+		/// <summary>What a guest can choose from.</summary>
+		public IEnumerable<Drink> DrinksOnBoard
+		{
+			get
+			{
+				for (var i = 0; i < AllDrinks.Length; i++)
+					if (_menu[i].On) yield return AllDrinks[i];
+			}
+		}
 
 		Drink DrinkOf(string id) => id == null ? null : Array.Find(AllDrinks, d => d.Id == id);
 

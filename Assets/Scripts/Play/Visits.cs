@@ -93,7 +93,7 @@ namespace WebArtWork.CoffeeShop
 			}
 			Note = Say.It("You are a guest today");
 			_menu.Clear();
-			_menu.AddRange(Catalog.Drinks.Where(d => Business.OnMenu(d.Id).On));
+			_menu.AddRange(Business.DrinksOnBoard);
 			_wayStep = Choose(Spot.Phone, Say.It("Choose how to order"), Say.It("Order"), Say.It("How would you like to order?"), _ways.Select(WayName).ToArray());
 			_wayStep.Tip = Say.It("The owner decides which ways there are: in the settings of the service.");
 		}

@@ -31,8 +31,7 @@ namespace WebArtWork.CoffeeShop
 			const float left = 30f, step = 92f;
 			var business = _game.Business;
 			var inner = panel.sizeDelta.x - left * 2f;
-			_kit.Text(panel, "Service", left, 18, 600, 48, 38, Palette.Brand, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(panel, "How guests can order. You decide what your shop offers.", left, 66, Mathf.Min(660f, inner), 34, 23, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			CrmLook.Header(_kit, panel, panel.sizeDelta.x, left, "Service", "How guests can order. You decide what your shop offers.", Catalog.PersonName(RoleIds.Owner), 84f);
 			for (var i = 0; i < Rows.Length; i++)
 			{
 				var (option, name, about) = Rows[i];

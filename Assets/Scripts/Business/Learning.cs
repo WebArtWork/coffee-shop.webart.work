@@ -37,7 +37,15 @@ namespace WebArtWork.CoffeeShop
 		public bool KnowsAll(string roleId) => ToLearn(roleId).All(Knows);
 
 		/// <summary>A barista learns only what is on the menu.</summary>
-		public IEnumerable<Skill> ToLearn(string roleId) => roleId != RoleIds.Barista ? Learning.Of(roleId) : Learning.Of(roleId).Where((_, i) => _menu[i].On);
+		public IEnumerable<Skill> ToLearn(string roleId) => roleId != RoleIds.Barista ? Learning.Of(roleId) : Learning.Of(roleId).Where((_, i) => IsMade(i));
+
+		/// <summary>The drink is on the menu, or one of the player that is made like it.</summary>
+		bool IsMade(int at)
+		{
+			for (var i = 0; i < AllDrinks.Length; i++)
+				if (_menu[i].On && (i == at || AllDrinks[i].Like == AllDrinks[at])) return true;
+			return false;
+		}
 
 		/// <summary>0 to 1 for the whole role.</summary>
 		public double LearnedPart(string roleId) => ToLearn(roleId).Average(s => Learned(s) / (double)s.Needed);

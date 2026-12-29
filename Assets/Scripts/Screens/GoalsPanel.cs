@@ -47,7 +47,7 @@ namespace WebArtWork.CoffeeShop
 				dot.GetComponent<Image>().sprite = UiShapes.Circle(day > 0);
 				UiKit.Place(dot, x + 2, line + 7, 20, 20);
 				_kit.Text(panel, Name(id), x + 36, line, 380, 34, 22, day > 0 ? Palette.Good : Palette.Ink, TextAnchor.MiddleLeft, day > 0, false);
-				_kit.Text(panel, day > 0 ? Say.It("Day {0}", day) : Progress(first, id), x + 380, line, width - 380, 34, 20, Palette.Muted, TextAnchor.MiddleRight, false, false);
+				_kit.Text(panel, day > 0 ? first.Written(day) : Progress(first, id), x + 380, line, width - 380, 34, 20, Palette.Muted, TextAnchor.MiddleRight, false, false);
 				line += 35;
 			}
 

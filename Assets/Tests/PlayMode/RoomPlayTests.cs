@@ -40,6 +40,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			CoffeeShopGame.SaveDirectory = _directory;
 			CoffeeShopGame.Now = () => _now;
 			CoffeeShopGame.NewSeed = () => 0;
+			CoffeeShopGame.Today = () => new System.DateTime(2027, 3, 1);
 			Say.Fixed = Language.English;
 			RoomLibrary.Ask = Answer;
 		}

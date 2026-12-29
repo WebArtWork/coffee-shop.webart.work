@@ -209,9 +209,14 @@ namespace WebArtWork.CoffeeShop
 			_arrow = null;
 			_far = null;
 			if (_page != null) UnityEngine.Object.Destroy(_page.gameObject);
+			_kit.Crm(true, DrawPage);
+		}
+
+		void DrawPage()
+		{
 			if (_screen != null)
 			{
-				_page = _kit.Card("DevicePage", _screen.Page, 0, 0, Units.x, Units.y, Palette.Cream, 0.4f);
+				_page = _kit.Card("DevicePage", _screen.Page, 0, 0, Units.x, Units.y, CrmLook.Back, 0.4f);
 				_padVersion = _pad.Version;
 				if (Play.RoleId == RoleIds.Cashier)
 				{
@@ -225,7 +230,8 @@ namespace WebArtWork.CoffeeShop
 			var watch = kind == Kind.Watch;
 			var edge = watch ? Strap : kind == Kind.Tablet ? TabletEdge : PhoneEdge;
 			var size = _hand.sizeDelta - Vector2.one * edge * 2f;
-			_page = _kit.Card("DevicePage", _hand, edge, edge, size.x, size.y, watch ? Palette.BrandDark : Palette.Cream, watch ? 2.2f : kind == Kind.Tablet ? 0.8f : 1.9f);
+			_page = _kit.Card("DevicePage", _hand, edge, edge, size.x, size.y, watch ? CrmLook.Ink : CrmLook.Back);
+			_page.GetComponent<Image>().pixelsPerUnitMultiplier = 1f / (watch ? 2.2f : kind == Kind.Tablet ? 0.8f : 1.9f);
 			if (watch) Watch(_page, size.x);
 			else if (kind == Kind.Tablet)
 			{
@@ -250,10 +256,11 @@ namespace WebArtWork.CoffeeShop
 			var phone = Of(Play.RoleId) == Kind.Phone;
 			var above = phone ? 26f : 0f;
 			var bar = size * 2.2f;
-			var header = _kit.Card("Header", page, 0, 0, width, bar + above, Palette.Ink, phone ? 1.9f : 0.4f);
+			var header = _kit.Card("Header", page, 0, 0, width, bar + above, Color.white);
+			if (phone) header.GetComponent<Image>().pixelsPerUnitMultiplier = 1f / 1.9f;
 			_kit.Picture(header, "Logo", "waiter-cloud", phone ? 20 : 12, 7 + above, bar - 14);
-			_kit.Text(header, PageOf(Play.RoleId), bar + (phone ? 16 : 8), above, width * (phone ? 0.7f : 0.5f), bar, size, Palette.Cream, TextAnchor.MiddleLeft, true, false);
-			var corner = phone ? _kit.Text(header, "", 28, 4, 90, 28, 18, Palette.Cream, TextAnchor.MiddleLeft, true, false) : _kit.Text(header, "", width * 0.5f, 0, width * 0.5f - edge, bar, size - 3, Palette.Amber, TextAnchor.MiddleRight, true, false);
+			_kit.Text(header, PageOf(Play.RoleId), bar + (phone ? 16 : 8), above, width * (phone ? 0.7f : 0.5f), bar, size, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			var corner = phone ? _kit.Text(header, "", 28, 4, 90, 28, 18, Palette.Ink, TextAnchor.MiddleLeft, true, false) : _kit.Text(header, "", width * 0.5f, 0, width * 0.5f - edge, bar, size - 3, CrmLook.Primary, TextAnchor.MiddleRight, true, false);
 			var guests = Play.RoleId == RoleIds.Barista || Play.RoleId == RoleIds.Cashier;
 			_live.Add(() => UiBuilder.SetText(corner, guests ? Say.It("Queue: {0}", Business.State.Queue) : UiKit.Clock(Business.ClockHours)));
 
@@ -285,12 +292,12 @@ namespace WebArtWork.CoffeeShop
 				var done = i < Job.At;
 				var now = i == Job.At;
 				var top = y + i * line;
-				if (now) _kit.Card("Now", page, 10, top, width - 20, line, Palette.Oat, 0.4f);
-				var dot = UiBuilder.Box("Dot", page, Vector2.up, Vector2.up, done ? Palette.Good : now ? Palette.Amber : Palette.Disabled);
+				if (now) _kit.Card("Now", page, 10, top, width - 20, line, CrmLook.Pale);
+				var dot = UiBuilder.Box("Dot", page, Vector2.up, Vector2.up, done ? Palette.Good : now ? CrmLook.Primary : CrmLook.Border);
 				dot.GetComponent<Image>().sprite = UiShapes.Circle(done || now);
 				var round = Mathf.Min(20f, line - 8f);
 				UiKit.Place(dot, edge, top + (line - round) / 2f, round, round);
-				_kit.Text(page, steps[i].Text, edge + 32, top, inner - 32, line, size - 1, now ? Palette.Ink : Palette.Muted, TextAnchor.MiddleLeft, now, false);
+				_kit.Text(page, steps[i].Text, edge + 32, top, inner - 32, line, size - 1, now ? CrmLook.PrimaryDark : Palette.Muted, TextAnchor.MiddleLeft, now, false);
 			}
 			if (Play.RoleId == RoleIds.Client)
 			{
@@ -318,9 +325,8 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < rows.Length; i++)
 			{
 				var row = rows[i];
-				var top = y + i * size * 1.7f;
-				_kit.Text(page, row.Name, x, top, width * 0.62f, size * 1.6f, size, Palette.Muted, TextAnchor.MiddleLeft, false, false);
-				var value = _kit.Text(page, "", x + width * 0.5f, top, width * 0.5f, size * 1.6f, size + 2, Palette.Ink, TextAnchor.MiddleRight, true, false);
+				var half = (width - 10f) / 2f;
+				var value = CrmLook.Stat(_kit, page, row.Name, x + i % 2 * (half + 10f), y + i / 2 * (size * 3.7f + 10f), half, size * 3.7f);
 				_live.Add(() => UiBuilder.SetText(value, row.Value()));
 			}
 		}
@@ -328,14 +334,14 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Where the next work is: an arrow, the way in metres and one line.</summary>
 		void Watch(RectTransform page, float size)
 		{
-			var clock = _kit.Text(page, "", 0, 12, size, 34, 24, Palette.Amber, TextAnchor.MiddleCenter, true, false);
+			var clock = _kit.Text(page, "", 0, 12, size, 34, 24, CrmLook.Border, TextAnchor.MiddleCenter, true, false);
 			_live.Add(() => UiBuilder.SetText(clock, UiKit.Clock(Business.ClockHours)));
-			var arrow = _arrow = UiKit.Arrow(page, 92f, Palette.Amber);
+			var arrow = _arrow = UiKit.Arrow(page, 92f, Palette.Terracotta);
 			arrow.anchorMin = arrow.anchorMax = new Vector2(0.5f, 1f);
 			arrow.anchoredPosition = new Vector2(0f, -100f);
 			_far = _kit.Text(page, "", 0, 150, size, 40, 30, Palette.Cream, TextAnchor.MiddleCenter, true, false);
 			_kit.Text(page, Job.Step?.Text ?? Job.Waiting, 22, 190, size - 44, 62, 24, Palette.Cream, TextAnchor.MiddleCenter, true);
-			if (Job.Steps.Count > 0) _kit.Text(page, Say.It("{0} of {1}", Job.At + 1, Job.Steps.Count), 0, 254, size, 28, 20, Palette.Disabled, TextAnchor.MiddleCenter, false, false);
+			if (Job.Steps.Count > 0) _kit.Text(page, Say.It("{0} of {1}", Job.At + 1, Job.Steps.Count), 0, 254, size, 28, 20, CrmLook.Border, TextAnchor.MiddleCenter, false, false);
 		}
 
 		// ---- Every frame ----

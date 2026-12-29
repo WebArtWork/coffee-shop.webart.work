@@ -12,6 +12,8 @@ namespace WebArtWork.CoffeeShop
 		public Drink Drink;
 		public bool Dessert;
 		public bool Sandwich;
+		/// <summary>Which dessert or sandwich it is; null for none.</summary>
+		public string SnackId;
 		/// <summary>The guest does not drink cow milk.</summary>
 		public bool PlantMilk;
 		public bool WantsToStay;
@@ -42,7 +44,7 @@ namespace WebArtWork.CoffeeShop
 		public int Desserts;
 		/// <summary>What the goods cost that the player ordered.</summary>
 		public double Ordered;
-		/// <summary>Shop minutes added to the advertising, the watched stock or the books in order.</summary>
+		/// <summary>Shop minutes added to the watched stock or the books in order.</summary>
 		public int Minutes;
 		/// <summary>The drawer was counted; the next day less cash goes wrong.</summary>
 		public bool Counted;
@@ -63,6 +65,8 @@ namespace WebArtWork.CoffeeShop
 		public Activity Failure;
 		/// <summary>The new post on the page; only for marketing.</summary>
 		public SocialPost Post;
+		/// <summary>The day the new post waits for; 0 when it is online or there is none.</summary>
+		public long PostDay;
 		/// <summary>What the player got better at, and whether that was the last time somebody had to help.</summary>
 		public Skill Skill;
 		public bool Mastered;
@@ -85,7 +89,6 @@ namespace WebArtWork.CoffeeShop
 		public const int MostDesserts = 24;
 		public const int TaskMinutes = 120;
 		public const int TaskDesserts = 6;
-		public const double AdsFactor = 1.25;
 		/// <summary>The most a careful order by hand saves of the normal price.</summary>
 		public const double HandDiscount = 0.12;
 		public const double BooksFactor = 0.25;
@@ -243,8 +246,7 @@ namespace WebArtWork.CoffeeShop
 					if (next != null && Settle(next, null)) (result.PaidBill, result.Paid) = (next.Kind, next.Amount);
 					break;
 				case RoleIds.Marketing:
-					result.Minutes = Add(ref s.AdMinutes, quality);
-					if (Draft != null) result.Post = Publish(Draft, quality, OwnerId, null, null);
+					if (Draft != null) PostOrPlan(Draft, quality, result);
 					Draft = null;
 					break;
 				case RoleIds.Cleaner:
@@ -316,7 +318,6 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>One open minute less of everything prepared by hand.</summary>
 		void UseMinutes()
 		{
-			UseMinute(ref State.AdMinutes);
 			UseMinute(ref State.SupplyMinutes);
 			UseMinute(ref State.BookMinutes);
 		}

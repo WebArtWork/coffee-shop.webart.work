@@ -146,7 +146,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			State.Rivals.Clear();
 			foreach (var rival in _location.Rivals) State.Rivals.Add(new Rival { Name = rival.Name, Price = rival.Price, Rating = rival.Rating });
-			State.RivalsMonth = (Day - 1) / MonthDays;
+			State.RivalsMonth = MonthNumber(Day);
 		}
 
 		void WorkOutStay()
@@ -163,10 +163,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The shop moves, and the doors open on <see cref="BusinessState.ReadyDay"/>.</summary>
 		public bool Moving => Day < State.ReadyDay;
 
-		/// <summary>0 for March, the month the game begins with.</summary>
-		static int MonthOf(long day) => (int)((day - 1) / MonthDays % (YearDays / MonthDays));
-
-		static double StreetOn(Location location, long day) => ((day - 1) % 7 >= 5 ? location.Weekend : 1) * location.Months[MonthOf(day)];
+		double StreetOn(Location location, long day) => (WeekdayOf(day) >= 5 ? location.Weekend : 1) * location.Months[MonthIndex(day)];
 
 		/// <summary>Guests a day with this team, menu and interior in another place, on an average working day of the year and with its usual competitors.</summary>
 		public double GuestsAt(Location location) => Demand(false, location);
@@ -237,7 +234,7 @@ namespace WebArtWork.CoffeeShop
 
 		void RivalsMorning()
 		{
-			var month = (Day - 1) / MonthDays;
+			var month = MonthNumber(Day);
 			if (month == State.RivalsMonth) return;
 			State.RivalsMonth = month;
 			var rivals = State.Rivals;

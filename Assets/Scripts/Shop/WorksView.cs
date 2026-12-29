@@ -102,7 +102,7 @@ namespace WebArtWork.CoffeeShop
 			board.Put(door + Vector3.up * 0.95f, door + Vector3.back * 5f, -12f);
 			var face = _kit.Card("Face", board.Page, 0, 0, 640, 250, Palette.Amber, 0.1f);
 			_kit.Text(face, "Renovation", 20, 20, 600, 110, 88, Palette.Ink, TextAnchor.MiddleCenter, true, false);
-			_kit.Text(face, Say.It("We open on day {0}", works.Until), 20, 134, 600, 90, 58, Palette.Ink, TextAnchor.MiddleCenter, false, false);
+			_kit.Text(face, Say.It("We open on {0}", _game.Business.Written(works.Until)), 20, 134, 600, 90, 58, Palette.Ink, TextAnchor.MiddleCenter, false, false);
 		}
 
 		void Part(PrimitiveType shape, Vector3 at, Vector3 size, Color colour, Quaternion turn = default)

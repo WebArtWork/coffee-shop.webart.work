@@ -18,6 +18,23 @@ namespace WebArtWork.CoffeeShop
 			("office teams nearby", "Ten coffees for your meeting: order online by 10:00.", "One coffee, one friend, one evening.", "We like offices.", "Offer something a team needs."),
 		};
 
+		/// <summary>What the specialist writes between the offers: a page needs more than advertising.</summary>
+		public static readonly IReadOnlyList<string> Everyday = new[]
+		{
+			"Good morning! The first cup of the day is waiting for you.",
+			"Fresh desserts are in the display. Which one is yours?",
+			"Latte or cappuccino? Tell us in the comments.",
+			"How we steam milk: slowly, and never twice.",
+			"Our favourite table is free this afternoon.",
+			"Meet the team: ask us how we drink our own coffee.",
+			"A small tip: drink water before an espresso.",
+			"Bring a friend. Coffee tastes better for two.",
+			"No sugar? Try milk that is steamed well: it is sweet by itself.",
+			"Thank you for your kind words this week!",
+			"Coffee to go, and a minute to say hello.",
+			"Which music should we play tomorrow?",
+		};
+
 		static readonly string[] Unknown = { "It was all right." };
 
 		static readonly Dictionary<string, string[]> Reviews = new Dictionary<string, string[]>
@@ -43,6 +60,9 @@ namespace WebArtWork.CoffeeShop
 		static readonly string[] Loved = { "So cozy!", "I am coming today.", "This looks delicious.", "See you on Sunday!", "My favourite place." };
 		static readonly string[] Ignored = { "And?", "What is this about?", "Is this an advert?" };
 
+		/// <summary>Under one more post when there were too many already.</summary>
+		static readonly string[] Tired = { "Again? You were here this morning.", "So many posts lately.", "I will turn the sound off." };
+
 		public static string Of(Review review)
 		{
 			if (!Reviews.TryGetValue(review.Reason, out var texts)) texts = Unknown;
@@ -52,9 +72,9 @@ namespace WebArtWork.CoffeeShop
 		public static string Guest(int number) => Catalog.FirstNames[number % Catalog.FirstNames.Length];
 
 		/// <summary>What people write under a post of this quality.</summary>
-		public static string Comment(double quality, int number)
+		public static string Comment(double quality, int number, bool tired = false)
 		{
-			var texts = quality >= 0.5 ? Loved : Ignored;
+			var texts = tired ? Tired : quality >= 0.5 ? Loved : Ignored;
 			return texts[number % texts.Length];
 		}
 
@@ -69,8 +89,10 @@ namespace WebArtWork.CoffeeShop
 				foreach (var text in new[] { post.Who, post.Right, post.Wrong1, post.Wrong2, post.Why }) yield return text;
 			foreach (var texts in Reviews.Values)
 				foreach (var text in texts) yield return text;
+			foreach (var text in Everyday) yield return text;
 			foreach (var text in Loved) yield return text;
 			foreach (var text in Ignored) yield return text;
+			foreach (var text in Tired) yield return text;
 		}
 	}
 }

@@ -70,7 +70,7 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 15. Views only show. They never decide a sale.
 16. English and Ukrainian in the same change, no em dash, values through `Say.It("...", x)`. Add new files with texts to the list in `LanguageTests`.
 17. New steps of work by hand need a `Spot`, a `WorkSpot` in `ShopSceneBuilder.Work.cs`, a `Tip`, and a real time in `Timings` with its source in `README.md`.
-18. The bottom bar has eight buttons and is full. New things go into tabs of a panel that exists (as `Activities` in `Software`), not into a ninth button.
+18. The bottom bar has eight buttons and is full. New things go into tabs of a panel that exists (as `In your shop` in `CRM`), not into a ninth button.
 
 ### Programs and activities
 
@@ -232,7 +232,7 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 **Trap:** law and rates change every January. These are the rates of 2026. The draft for 2027 has a military levy of 954.60 and a social contribution of at least 2,100.12 [4], so read the final numbers before you build. Keep them in one place in `Catalog` with the year in the name.
 
 **Done 2026-12-28. What is different from the plan:**
-- The rates are in `Taxes2026.cs`, not in `Catalog`. A month has 30 days and a year 12 months. The tax of a month is paid until day 20 of the next one, also in group 3, where the law has quarters.
+- The rates are in `Taxes2026.cs`, not in `Catalog`. Months are real since 2026-12-30. The tax of a month is paid until day 20 of the next one, also in group 3, where the law has quarters.
 - At 90% of the limit the shop moves to group 3 by itself, at once. Sales above the limit cost 15%. The way back is open only when a year begins. An old save with more than 10 people starts in group 3.
 - Group 2 refuses the eleventh person. Somebody from outside does not count.
 - Half time does 60% of the work for half of the wage. Work from outside comes every day and does 60%.
@@ -513,6 +513,26 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 **Traps:** a day begins with the first minute, so works and plans change there and not at the end of the day before. The room of VRoom that is in use is loaded in the version of the save; without its copy on the device the newest one comes.
 
 **Open:** what the businesses and jobs of IT Kamianets will do in the game, and the second maker of interiors.
+
+---
+
+## Posts, dates, CRM
+
+**Decisions of the owner (2026-12-30):**
+
+1. The game never writes that a post brings more visitors. It works behind. Too many posts hurt, posts are planned for the next days, and half a week of a specialist is enough for one shop.
+2. Days are normal dates (30/12/2026). The game begins on the date the player starts it.
+3. `Software` is called `CRM`, and IT Kamianets is not in it. It stays the first tab of the team.
+4. The player can add things of their own to the menu; the common ones stay.
+5. The screens of the devices look like the real Waiter Cloud.
+
+**Done:** all five. `PostPlan`, `Calendar` and `OwnItems` in `Business/`; `PostsPanel`, `DashboardPanel`, `MenuPanel` and `CrmLook` in `Screens/`.
+
+- Four posts a week by default. Articles for small shops say three to five a week, steady, prepared once a week. That more than five costs followers is a number of the game: no article gives a limit.
+- An old save keeps its number of days; the date of its today becomes the date of the device.
+- The font of Waiter Cloud (Poppins) is not used: it has no Ukrainian letters.
+
+**Trap:** an own drink needs a barista who knows the common one (`Like`), and a menu can hold only own drinks.
 
 ---
 

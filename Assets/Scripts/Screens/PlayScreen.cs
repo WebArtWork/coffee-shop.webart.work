@@ -117,7 +117,7 @@ namespace WebArtWork.CoffeeShop
 			};
 			game.Play.Started += Open;
 			game.Play.Ended += summary => Close();
-			game.Play.TaskFinished += result => Tell(result.Shown ? null : Result(result), result.Failure == null);
+			game.Play.TaskFinished += result => Tell(result.Shown ? null : Result(result, game.Business), result.Failure == null);
 			Close();
 		}
 
@@ -306,8 +306,8 @@ namespace WebArtWork.CoffeeShop
 			var size = waiter ? new Vector2(560f, 650f) : new Vector2(1180f, 520f);
 			var edge = waiter ? 14f : 22f;
 			_question = Low("Question", Handheld.Shell(_kit, "Pad", _safe, size.x, size.y, waiter ? 2.4f : 1.6f, 4f), size.x, size.y);
-			var page = _kit.Card("PadPage", _question, edge, edge, size.x - edge * 2f, size.y - edge * 2f, Palette.Cream, waiter ? 1.4f : 0.8f);
-			_pad.Draw(page, size.x - edge * 2f, size.y - edge * 2f, waiter, true);
+			var page = _kit.Card("PadPage", _question, edge, edge, size.x - edge * 2f, size.y - edge * 2f, CrmLook.Back, waiter ? 1.4f : 0.8f);
+			_kit.Crm(true, () => _pad.Draw(page, size.x - edge * 2f, size.y - edge * 2f, waiter, true));
 		}
 
 		/// <summary>What the player can answer to somebody who speaks: only the answers, the question is in the bubble.</summary>
@@ -382,7 +382,7 @@ namespace WebArtWork.CoffeeShop
 			_wordBorn = Time.unscaledTime;
 		}
 
-		public static string Result(WorkResult result)
+		public static string Result(WorkResult result, Business business)
 		{
 			switch (result.Failure?.Kind)
 			{
@@ -404,7 +404,7 @@ namespace WebArtWork.CoffeeShop
 				case RoleIds.Purchasing: return result.Ordered > 0 ? Say.It("Ordered for {0}, cheaper than usual", UiKit.Money(result.Ordered)) : Say.It("Nothing is missing. Less goes bad for {0} min more", result.Minutes);
 				case RoleIds.Accountant when result.PaidBill != null: return Say.It("Paid: {0}, {1}. Papers in order for {2} min more", Say.It(BillsPanel.Name(result.PaidBill)), UiKit.Money(result.Paid), result.Minutes);
 				case RoleIds.Accountant: return Say.It("Almost no fines for {0} min more", result.Minutes);
-				case RoleIds.Marketing: return Say.It("Posted. 25% more guests for {0} min more", result.Minutes);
+				case RoleIds.Marketing: return result.PostDay == 0 ? Say.It("The post is online.") : Say.It("The post is ready. It goes out on {0} at 10:00.", business.Written(result.PostDay));
 				default: return Say.It("The shop is {0}% cleaner", System.Math.Round(result.Clean * 100));
 			}
 		}

@@ -32,8 +32,8 @@ namespace WebArtWork.CoffeeShop
 			void Number(int place, string name, string value)
 			{
 				var card = _kit.Card(name, panel, x + place * (part + 8f), y, part, 84, Palette.Oat);
-				_kit.Text(card, name, 8, 6, part - 16, 30, 19, Palette.Muted, TextAnchor.MiddleCenter, false, false);
-				_kit.Text(card, value, 8, 36, part - 16, 40, 27, Palette.Ink, TextAnchor.MiddleCenter, true, false);
+				_kit.Text(card, name, 14, 6, part - 20, 30, 19, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+				_kit.Text(card, value, 14, 36, part - 20, 40, 27, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			}
 			Number(0, "Average receipt", UiKit.Money(day.Served > 0 ? day.Sales / day.Served : 0));
 			Number(1, "Paid by card", (day.Sales > 0 ? Math.Round(100 * day.CardSales / day.Sales) : 0) + "%");
@@ -49,7 +49,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < hours.Length; i++)
 			{
 				var size = Mathf.Max(3f, 128f * hours[i] / top);
-				_kit.Card("Hour", chart, 12 + i * step, 144 - size, step - 6f, size, hours[i] == top ? Palette.Amber : Palette.Good, 0.15f);
+				_kit.Card("Hour", chart, 12 + i * step, 144 - size, step - 6f, size, hours[i] == 0 ? CrmLook.Border : CrmLook.Primary, 0.15f);
 				if (i % 3 == 0) _kit.Text(chart, UiKit.Clock(Business.OpeningHour + i), 6 + i * step, 146, 80, 28, 17, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 			}
 
@@ -60,7 +60,7 @@ namespace WebArtWork.CoffeeShop
 			var sellers = Business.BestSellers();
 			for (var i = 0; i < Math.Min(Best, sellers.Count); i++)
 			{
-				_kit.Text(best, GoodsTexts.Item(sellers[i].Key), 14, 6 + i * 33, rest - 110, 32, 21, Palette.Ink, TextAnchor.MiddleLeft, i == 0, false);
+				_kit.Text(best, Business.ItemName(sellers[i].Key), 14, 6 + i * 33, rest - 110, 32, 21, Palette.Ink, TextAnchor.MiddleLeft, i == 0, false);
 				_kit.Text(best, UiKit.Whole(sellers[i].Value), rest - 100, 6 + i * 33, 86, 32, 21, Palette.Ink, TextAnchor.MiddleRight, i == 0, false);
 			}
 
@@ -81,7 +81,7 @@ namespace WebArtWork.CoffeeShop
 			var minutes = Math.Min(receipt.Tick % Business.DayTicks, Business.OpenTicks);
 			_kit.Text(row, "№" + receipt.Number, 12, 0, 92, 34, 19, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 			_kit.Text(row, UiKit.Clock(Business.OpeningHour + minutes / 60.0), 106, 0, 66, 34, 19, Palette.Ink, TextAnchor.MiddleLeft, false, false);
-			_kit.Text(row, string.Join(", ", receipt.Lines.Select(l => GoodsTexts.Item(l.Id))), 176, 0, 238, 34, 19, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(row, string.Join(", ", receipt.Lines.Select(l => Business.ItemName(l.Id))), 176, 0, 238, 34, 19, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			var person = Business.PersonOn(receipt);
 			_kit.Text(row, person != null ? Say.It(person) : receipt.PersonId == Business.OwnerId ? Say.It("you") : "", 418, 0, 98, 34, 18, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 			var bad = receipt.Payment == PaymentKind.None || receipt.Refunded > 0;

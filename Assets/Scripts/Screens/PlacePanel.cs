@@ -94,7 +94,7 @@ namespace WebArtWork.CoffeeShop
 						UiKit.SetState(terrace, why == null, why == null ? UiKit.Look.Accent : UiKit.Look.Quiet, Say.It("Summer terrace  {0}", UiKit.Money(Business.TerracePrice)));
 					}
 				}
-				if (business.Moving) _kit.Text(panel, business.Renovating ? Say.It("The workers are building. The doors open on day {0}.", business.State.ReadyDay) : Say.It("You are moving. The doors open on day {0}.", business.State.ReadyDay), left, bottom, wide, 56, 21, Palette.Danger, TextAnchor.MiddleLeft, true);
+				if (business.Moving) _kit.Text(panel, business.Renovating ? Say.It("The workers are building. The doors open on {0}.", business.Written(business.State.ReadyDay)) : Say.It("You are moving. The doors open on {0}.", business.Written(business.State.ReadyDay)), left, bottom, wide, 56, 21, Palette.Danger, TextAnchor.MiddleLeft, true);
 				return null;
 			}
 			var problem = _game.Company.WhyNotMove(at.Id);

@@ -8,7 +8,8 @@ namespace WebArtWork.CoffeeShop.Tests
 {
 	public sealed class OutsideTests
 	{
-		const int December = 9 * Business.MonthDays;
+		/// <summary>The first of December of a business that began on 1 March.</summary>
+		const int December = 276;
 
 		static Business NewShop(long day = 1, string location = LocationIds.Estate, params string[] roles)
 		{
@@ -45,7 +46,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void AYear_HasAllSeasons()
 		{
 			var business = NewShop();
-			double Degrees(int month) => Enumerable.Range(1, 30).Average(d => business.OutsideOn(month * 30 + d).Degrees);
+			double Degrees(int month) => Enumerable.Range(1, 30).Average(d => business.OutsideOn((long)(month * 30.6) + d).Degrees);
 			Assert.Greater(Degrees(4), 15);
 			Assert.Less(Degrees(10), 2);
 			var year = Enumerable.Range(1, Business.YearDays).Select(d => business.OutsideOn(d)).ToList();
@@ -61,11 +62,13 @@ namespace WebArtWork.CoffeeShop.Tests
 		[Test]
 		public void TheCalendar_BeginsOnMondayTheFirstOfMarch()
 		{
-			Assert.AreEqual((1, 0, 0), (Business.DateOf(1), Business.MonthIndex(1), Business.WeekdayOf(1)));
-			Assert.AreEqual((1, 1), (Business.DateOf(31), Business.MonthIndex(31)));
 			var business = NewShop();
+			Assert.AreEqual(("01/03/2027", 0, 0), (business.Written(1), business.MonthIndex(1), business.WeekdayOf(1)));
+			Assert.AreEqual(("01/04/2027", 1), (business.Written(32), business.MonthIndex(32)));
 			Assert.AreEqual("Women's Day", business.OutsideOn(8).Holiday.Name);
-			Assert.AreEqual("New Year", business.OutsideOn(10 * 30 + 1).Holiday.Name);
+			Assert.AreEqual("01/01/2028", business.Written(307));
+			Assert.AreEqual("New Year", business.OutsideOn(307).Holiday.Name);
+			Assert.AreEqual("Easter", business.OutsideOn(63).Holiday.Name, "2 May 2027");
 		}
 
 		[Test]

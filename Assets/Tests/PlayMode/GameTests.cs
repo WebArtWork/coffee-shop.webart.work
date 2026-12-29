@@ -27,6 +27,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			CoffeeShopGame.SaveDirectory = _directory;
 			CoffeeShopGame.Now = () => _now;
 			CoffeeShopGame.NewSeed = () => 0;
+			CoffeeShopGame.Today = () => new System.DateTime(2027, 3, 1);
 			Say.Fixed = Language.English;
 		}
 
@@ -152,7 +153,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			foreach (var sign in UnityEngine.Object.FindObjectsByType<TextMesh>()) texts.Add(sign.text);
 			foreach (var text in texts)
 			{
-				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|VRoom|QR|IT Кам’янець|itkamianets\\.com|^(Start|Pro)(?= оплачено)|: (Start|Pro)\\.$|IT Кам’янець|IT Кам’янець|itkamianets\\.com|^(Start|Pro|Free)(?= оплачено)|Waiter Cloud( Pro)?|waiter\\.cloud|^Start$|^Pro$|тариф Pro|Тариф Pro|тарифом Pro|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|\\[V\\]|^X$", "");
+				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|CRM|VRoom|QR|IT Кам’янець|itkamianets\\.com|^(Start|Pro)(?= оплачено)|: (Start|Pro)\\.$|IT Кам’янець|IT Кам’янець|itkamianets\\.com|^(Start|Pro|Free)(?= оплачено)|Waiter Cloud( Pro)?|waiter\\.cloud|^Start$|^Pro$|тариф Pro|Тариф Pro|тарифом Pro|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|\\[V\\]|^X$", "");
 				Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(rest, "[A-Za-z]"), where + " still shows: " + text);
 			}
 		}
@@ -442,6 +443,8 @@ namespace WebArtWork.CoffeeShop.Tests
 				yield return null;
 			}
 			_game.EndShift();
+			// In the morning it waits for the time when people look.
+			if (_game.Business.State.Planned.Count > 0) _game.PostNow(_game.Business.State.Planned[0]);
 			var post = _game.Business.State.Page.Posts[_game.Business.State.Page.Posts.Count - 1];
 			Assert.AreEqual(6, post.View.Length);
 			_game.UseInterior(InteriorIds.Loft);
@@ -686,7 +689,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return Press("Terrace");
 			Assert.IsTrue(business.HasTerrace);
 			AssertUkrainian("Terrace");
-			yield return GoTo(Find(d => d.Weather == Weather.Sun && d.Degrees > 20 && Business.MonthIndex(d.Day) == 4), 0);
+			yield return GoTo(Find(d => d.Weather == Weather.Sun && d.Degrees > 20 && business.MonthIndex(d.Day) == 4), 0);
 			Assert.IsTrue(_game.Terrace.activeSelf);
 			screens.Open(GameScreens.Place.Menu);
 			yield return null;
@@ -786,7 +789,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			StringAssert.Contains((latte + 5).ToString(), board.text);
 			yield return Press("Menu tea");
 			Assert.IsFalse(business.OnMenu("tea").On);
-			StringAssert.DoesNotContain(GoodsTexts.Item("tea"), board.text);
+			StringAssert.DoesNotContain(business.ItemName("tea"), board.text);
 			foreach (var line in business.Menu)
 				if (!line.On) yield return Press("Menu " + line.Id);
 			AssertUkrainian("Everything on the menu");
@@ -794,6 +797,20 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return Press("Shop stock");
 			AssertUkrainian("Stock of everything");
 			yield return Press("Shop menu");
+			yield return Press("Add item");
+			AssertUkrainian("A new item");
+			UnityEngine.Object.FindObjectsByType<InputField>(FindObjectsSortMode.None).Single(f => f.name == "Item name").text = "Raf";
+			yield return Press("Like cappuccino");
+			yield return Press("Extra " + Extra.Syrup);
+			yield return new WaitForSecondsRealtime(0.4f);
+			yield return Press("Add to the menu");
+			var own = business.Menu.Single(m => m.Id.StartsWith("own-"));
+			Assert.AreEqual("Raf", business.ItemName(own.Id));
+			yield return Press("Menu page");
+			AssertUkrainian("The second page of the menu");
+			yield return Press("Menu page");
+			yield return Press("Remove " + own.Id);
+			Assert.IsFalse(business.Menu.Any(m => m.Id == own.Id));
 			yield return Press("Combo");
 			yield return Press("Happy hour");
 			Assert.IsTrue(business.State.Combo && business.State.HappyHour);
@@ -816,7 +833,8 @@ namespace WebArtWork.CoffeeShop.Tests
 				candidate.StartDay = business.Day;
 				_game.Hire(candidate);
 			}
-			business.Advance(Business.DayTicks * 30 + 60);
+			// March is over.
+			business.Advance(Business.DayTicks * 31 + 60);
 			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Reports);
 			yield return null;
 			AssertUkrainian("Money");
@@ -953,8 +971,8 @@ namespace WebArtWork.CoffeeShop.Tests
 			screens.Open(GameScreens.Place.Software);
 			yield return null;
 			AssertUkrainian("Programs");
-			yield return Press("More software");
-			AssertUkrainian("More software");
+			yield return Press("In your shop");
+			AssertUkrainian("In your shop");
 			screens.OpenDevice(RoleIds.Manager, GameScreens.Place.Alerts);
 			yield return null;
 			yield return null;
@@ -975,6 +993,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		[UnityTest]
 		public IEnumerator Devices_HoldWhatTheBarDoesNot()
 		{
+			Say.Fixed = Language.Ukrainian;
 			yield return Load();
 			yield return StartBusiness();
 			Assert.IsNull(Find("Shop"));
@@ -983,6 +1002,9 @@ namespace WebArtWork.CoffeeShop.Tests
 			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
 			screens.Open(GameScreens.Place.Work);
 			yield return Press("Tablet " + RoleIds.Manager);
+			Assert.AreEqual(GameScreens.Place.Dashboard, screens.Current);
+			AssertUkrainian("Dashboard of the manager");
+			yield return Press("Open the stock");
 			Assert.AreEqual(GameScreens.Place.Shop, screens.Current);
 			Assert.IsNull(Find("App Reports"), "Only the owner sees the reports");
 			yield return Press("App Brand");
@@ -992,7 +1014,8 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(GameScreens.Place.None, screens.Current);
 			yield return Press("Work");
 			yield return Press("Tablet " + RoleIds.Owner);
-			Assert.AreEqual(GameScreens.Place.Reports, screens.Current);
+			Assert.AreEqual(GameScreens.Place.Dashboard, screens.Current);
+			AssertUkrainian("Dashboard of the owner");
 			Assert.IsNull(Find("App Shop"));
 			yield return Press("Put away");
 

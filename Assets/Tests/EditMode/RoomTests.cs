@@ -51,7 +51,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			for (var day = 0; day < 150 && business.State.Open; day++) business.Advance(Business.DayTicks);
 			Assert.IsFalse(business.State.Open, "It closes by itself");
 			Say.Use(Language.Ukrainian);
-			StringAssert.StartsWith("У цьому інтер’єрі", Say.Reason(business.State.ClosedReason));
+			StringAssert.StartsWith("У цьому інтер’єрі", Say.Reason(business.State.ClosedReason, business));
 			Say.Use(Language.English);
 		}
 

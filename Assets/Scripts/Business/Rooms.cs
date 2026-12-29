@@ -35,7 +35,7 @@ namespace WebArtWork.CoffeeShop
 
 	public sealed partial class Business
 	{
-		public const string NothingToSellAt = "This interior has no place to sell coffee, so there was no income. On day {0} the money ran out and the shop closed.";
+		public const string NothingToSellAt = "This interior has no place to sell coffee, so there was no income. On {0} the money ran out and the shop closed.";
 
 		/// <summary>Asked for in every step: it allocates nothing.</summary>
 		public Interior InteriorOf(string id)

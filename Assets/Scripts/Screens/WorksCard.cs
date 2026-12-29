@@ -107,7 +107,7 @@ namespace WebArtWork.CoffeeShop
 		public void Update()
 		{
 			if (_build == null || _shown == null) return;
-			UiBuilder.SetText(_state, Business.State.Open ? Say.It("The doors open on day {0}", _shown.Until) : Say.It("The work waits: the shop is closed"));
+			UiBuilder.SetText(_state, Business.State.Open ? Say.It("The doors open on {0}", Business.Written(_shown.Until)) : Say.It("The work waits: the shop is closed"));
 			_bar.sizeDelta = new Vector2(Mathf.Max(16f, 332f * (float)Business.WorksDone), 16f);
 		}
 	}

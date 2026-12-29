@@ -14,7 +14,7 @@ namespace WebArtWork.CoffeeShop
 	public sealed class Holiday
 	{
 		public string Name;
-		/// <summary>0 for March, and the days of the month from 1.</summary>
+		/// <summary>0 for March, -1 for Easter, which moves; and the days of the month from 1.</summary>
 		public int Month, From, To;
 		public double[] Guests;
 	}
@@ -40,7 +40,7 @@ namespace WebArtWork.CoffeeShop
 
 	/// <summary>
 	/// Weather, holidays, power cuts and rarer things. Everything follows from the number of the day and the seed of the shop,
-	/// so the same day is always the same. The game begins on Monday, 1 March; a month has 30 days. Random numbers 270 to 279
+	/// so the same day is always the same. Random numbers 270 to 279
 	/// belong to this file.
 	/// </summary>
 	public sealed partial class Business
@@ -56,7 +56,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			new Holiday { Name = "Women's Day", Month = 0, From = 8, To = 8, Guests = new[] { 1.15, 1.10, 1.25, 1.25, 1.10 } },
 			new Holiday { Name = "School break", Month = 0, From = 25, To = 30, Guests = new[] { 1.05, 0.95, 1.15, 1.05, 0.95 } },
-			new Holiday { Name = "Easter", Month = 2, From = 2, To = 2, Guests = new[] { 0.75, 0.30, 0.60, 1.10, 0.70 } },
+			new Holiday { Name = "Easter", Month = -1, Guests = new[] { 0.75, 0.30, 0.60, 1.10, 0.70 } },
 			new Holiday { Name = "Constitution Day", Month = 3, From = 28, To = 28, Guests = new[] { 1.05, 0.70, 1.10, 1.20, 0.90 } },
 			new Holiday { Name = "Independence Day", Month = 5, From = 24, To = 24, Guests = new[] { 1.10, 0.60, 1.10, 1.35, 0.90 } },
 			new Holiday { Name = "Coffee Day", Month = 7, From = 1, To = 1, Guests = new[] { 1.15, 1.20, 1.15, 1.15, 1.15 } },
@@ -90,29 +90,22 @@ namespace WebArtWork.CoffeeShop
 		bool _outsideReady;
 		Supply _supply;
 
-		// ---- The calendar ----
-
-		public static int DateOf(long day) => (int)((day - 1) % MonthDays) + 1;
-		/// <summary>0 for March.</summary>
-		public static int MonthIndex(long day) => MonthOf(day);
-		/// <summary>0 for Monday.</summary>
-		public static int WeekdayOf(long day) => (int)((day - 1) % 7);
-
 		double Luck(long day, ulong kind) => Chance.Of(day + State.Seed * 100003, kind);
 
-		static Holiday HolidayOf(long day)
+		static Holiday HolidayOf(DateTime date)
 		{
-			var (month, date) = (MonthOf(day), DateOf(day));
+			var month = MonthIndex(date);
 			foreach (var holiday in Holidays)
-				if (holiday.Month == month && date >= holiday.From && date <= holiday.To) return holiday;
+				if (holiday.Month < 0 ? date.Month >= 4 && date.Month <= 5 && date == EasterOf(date.Year) : holiday.Month == month && date.Day >= holiday.From && date.Day <= holiday.To) return holiday;
 			return null;
 		}
 
 		/// <summary>Any day, also one that has not come yet. The game shows only the weather of tomorrow and the power plan of today.</summary>
 		public DayOutside OutsideOn(long day)
 		{
-			var month = MonthOf(day);
-			var here = new DayOutside { Day = day, Holiday = HolidayOf(day) };
+			var date = DateOn(day);
+			var month = MonthIndex(date);
+			var here = new DayOutside { Day = day, Holiday = HolidayOf(date) };
 			// Two days in a row are often alike.
 			var warm = (Luck(day / 3, 270) + Luck(day, 271)) / 2;
 			here.Degrees = (int)Math.Round(MonthDegrees[month] + (warm - 0.5) * 16);
@@ -194,13 +187,13 @@ namespace WebArtWork.CoffeeShop
 
 		public bool HasTerrace => State.Terraces.Contains(State.LocationId);
 		public bool TerraceIsOpen => HasTerrace && TerraceOn(Outside);
-		static bool TerraceOn(DayOutside day) => MonthOf(day.Day) >= 1 && MonthOf(day.Day) <= 6 && day.Degrees >= 14 && (day.Weather == Weather.Sun || day.Weather == Weather.Clouds);
+		bool TerraceOn(DayOutside day) => MonthIndex(day.Day) >= 1 && MonthIndex(day.Day) <= 6 && day.Degrees >= 14 && (day.Weather == Weather.Sun || day.Weather == Weather.Clouds);
 
 		/// <summary>People read about the shop.</summary>
 		public bool IsFamous => Day < State.FameUntil;
 
 		/// <summary>Beans are more expensive in this month.</summary>
-		public bool BeansAreExpensive => (Day - 1) / MonthDays > 0 && Luck((Day - 1) / MonthDays, 278) < 0.10;
+		public bool BeansAreExpensive => Day > DayOfMonth && Luck(MonthNumber(Day), 278) < 0.10;
 
 		/// <summary>What one unit of the goods costs now at normal prices.</summary>
 		public double GoodsPrice(int goods) => Catalog.Ingredients[goods].UnitPrice * (Catalog.Ingredients[goods].Id == GoodsIds.Beans && BeansAreExpensive ? BeanJump : 1);
@@ -291,7 +284,7 @@ namespace WebArtWork.CoffeeShop
 				}
 				Happen(SoftwareIds.Accounting, ActivityIds.Inspection, -fine, 0, fine > 0, listener);
 			}
-			else if (DateOf(Day) == 1 && BeansAreExpensive) Happen(SoftwareIds.Stock, ActivityIds.BeansJump, 0, (int)Math.Round((BeanJump - 1) * 100), true, listener);
+			else if (DayOfMonth == 1 && BeansAreExpensive) Happen(SoftwareIds.Stock, ActivityIds.BeansJump, 0, (int)Math.Round((BeanJump - 1) * 100), true, listener);
 		}
 
 		void Happen(string app, string kind, double money, int count, bool negative, IBusinessListener listener)

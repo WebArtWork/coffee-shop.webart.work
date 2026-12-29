@@ -27,7 +27,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>What the page depends on: draw it again when this changes.</summary>
 		public int Version => Job == null ? 0 : Job.At * 100 + Job.Entered.Count + (Business.MyOrder != null ? 50 : 0);
 
-		public static string NameOf(string id)
+		string NameOf(string id)
 		{
 			switch (id)
 			{
@@ -36,7 +36,7 @@ namespace WebArtWork.CoffeeShop
 				case TillKeys.Sandwich: return Say.It("Sandwich");
 				case TillKeys.Here: return Say.It("Here");
 				case TillKeys.ToGo: return Say.It("To go");
-				default: return GoodsTexts.Item(id);
+				default: return Business.ItemName(id);
 			}
 		}
 
@@ -47,9 +47,9 @@ namespace WebArtWork.CoffeeShop
 				case TillKeys.PlantMilk:
 				case TillKeys.Here:
 				case TillKeys.ToGo: return 0;
-				case TillKeys.Dessert: return Business.SnackPriceNow(Snack.Dessert);
-				case TillKeys.Sandwich: return Business.SnackPriceNow(Snack.Sandwich);
-				default: return Business.DrinkPriceNow(id);
+				case TillKeys.Dessert: return Business.PriceNow(CoffeeShop.Business.DessertLine);
+				case TillKeys.Sandwich: return Business.PriceNow(CoffeeShop.Business.SandwichLine);
+				default: return Business.PriceNow(id);
 			}
 		}
 
@@ -68,10 +68,10 @@ namespace WebArtWork.CoffeeShop
 		{
 			var bar = waiter ? 58f : height * 0.105f;
 			var letters = Mathf.RoundToInt(bar * 0.46f);
-			var header = _kit.Card("Header", page, 0, 0, width, bar, Palette.Ink, 0.4f);
+			var header = _kit.Card("Header", page, 0, 0, width, bar, Color.white);
 			_kit.Picture(header, "Logo", "waiter-cloud", 12, 7, bar - 14);
-			_kit.Text(header, waiter ? "Order at the table" : "Till", bar + 8, 0, width * 0.6f, bar, letters, Palette.Cream, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(header, UiKit.Clock(Business.ClockHours), width * 0.6f, 0, width * 0.4f - 18, bar, letters, Palette.Amber, TextAnchor.MiddleRight, true, false);
+			_kit.Text(header, waiter ? "Order at the table" : "Till", bar + 8, 0, width * 0.6f, bar, letters, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(header, UiKit.Clock(Business.ClockHours), width * 0.6f, 0, width * 0.4f - 18, bar, letters, CrmLook.Primary, TextAnchor.MiddleRight, true, false);
 
 			var entering = Job?.Step?.Kind == StepKind.Enter;
 			var strip = pressed ? 0f : height * 0.11f;
@@ -84,8 +84,9 @@ namespace WebArtWork.CoffeeShop
 
 			// ---- The menu ----
 			var drinks = new List<string>();
-			foreach (var drink in Catalog.Drinks)
-				if (Business.OnMenu(drink.Id).On) drinks.Add(drink.Id);
+			// Drinks first, then the snacks the player added; the common ones stand below.
+			foreach (var line in Business.Menu)
+				if (line.On && !TillKeys.IsCommon(line.Id)) drinks.Add(line.Id);
 			var extras = new List<string> { TillKeys.PlantMilk };
 			if (Business.OnMenu(CoffeeShop.Business.DessertLine).On) extras.Add(TillKeys.Dessert);
 			if (Business.OnMenu(CoffeeShop.Business.SandwichLine).On) extras.Add(TillKeys.Sandwich);
@@ -106,32 +107,32 @@ namespace WebArtWork.CoffeeShop
 			var paper = waiter ? _kit.Card("Receipt", page, left, height - strip - list, width - left * 2f, list - gap, Color.white, 0.4f) : _kit.Card("Receipt", page, width - side, top, side - left, height - top - strip - gap, Color.white, 0.4f);
 			var size = paper.sizeDelta;
 			var lines = Lines(entering, out var total);
-			var line = waiter ? 30f : Mathf.Min(size.y * 0.105f, 52f);
-			var small = Mathf.RoundToInt(line * 0.56f);
-			_kit.Text(paper, "Order", 14, 6, size.x - 28, line, small + 2, Palette.Muted, TextAnchor.MiddleLeft, true, false);
+			var row = waiter ? 30f : Mathf.Min(size.y * 0.105f, 52f);
+			var small = Mathf.RoundToInt(row * 0.56f);
+			_kit.Text(paper, "Order", 14, 6, size.x - 28, row, small + 2, Palette.Muted, TextAnchor.MiddleLeft, true, false);
 			for (var i = 0; i < lines.Count && i < 5; i++)
 			{
 				var id = lines[i];
-				var y = 6 + line * (i + 1);
-				if (pressed) _kit.Button(paper, "X", 8, y + 3, line - 6, line - 6, UiKit.Look.Quiet, () => Job.TakeBack(id), small).name = "Remove " + id;
-				_kit.Text(paper, NameOf(id), pressed ? line + 10 : 14, y, size.x * 0.6f, line, small, Palette.Ink, TextAnchor.MiddleLeft, false, false);
-				if (PriceOf(id) > 0) _kit.Text(paper, UiKit.Money(PriceOf(id)), size.x * 0.6f, y, size.x * 0.4f - 14, line, small, Palette.Ink, TextAnchor.MiddleRight, false, false);
+				var y = 6 + row * (i + 1);
+				if (pressed) _kit.Button(paper, "X", 8, y + 3, row - 6, row - 6, UiKit.Look.Quiet, () => Job.TakeBack(id), small).name = "Remove " + id;
+				_kit.Text(paper, NameOf(id), pressed ? row + 10 : 14, y, size.x * 0.6f, row, small, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+				if (PriceOf(id) > 0) _kit.Text(paper, UiKit.Money(PriceOf(id)), size.x * 0.6f, y, size.x * 0.4f - 14, row, small, Palette.Ink, TextAnchor.MiddleRight, false, false);
 			}
 			var foot = pressed ? waiter ? 60f : 82f : 0f;
 			if (waiter)
 			{
-				_kit.Text(paper, UiKit.Money(total), size.x - 160, size.y - foot - 2, 146, foot - 4, 32, Palette.Brand, TextAnchor.MiddleRight, true, false);
+				_kit.Text(paper, UiKit.Money(total), size.x - 160, size.y - foot - 2, 146, foot - 4, 32, CrmLook.Primary, TextAnchor.MiddleRight, true, false);
 				if (pressed) _kit.Button(paper, "To the bar", 8, size.y - foot - 2, size.x - 180, foot - 6, UiKit.Look.Primary, () => Job.ConfirmEntered(), 26).name = "Confirm order";
 			}
 			else
 			{
-				_kit.Text(paper, "Total", 14, size.y - foot - line * 1.5f, size.x * 0.5f, line * 1.3f, small + 4, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-				_kit.Text(paper, UiKit.Money(total), size.x * 0.4f, size.y - foot - line * 1.5f, size.x * 0.6f - 14, line * 1.3f, small + 10, Palette.Brand, TextAnchor.MiddleRight, true, false);
+				_kit.Text(paper, "Total", 14, size.y - foot - row * 1.5f, size.x * 0.5f, row * 1.3f, small + 4, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+				_kit.Text(paper, UiKit.Money(total), size.x * 0.4f, size.y - foot - row * 1.5f, size.x * 0.6f - 14, row * 1.3f, small + 10, CrmLook.Primary, TextAnchor.MiddleRight, true, false);
 				if (pressed) _kit.Button(paper, "Take the order", 10, size.y - foot, size.x - 20, foot - 10, UiKit.Look.Primary, () => Job.ConfirmEntered(), 28).name = "Confirm order";
 			}
 			if (strip <= 0f) return;
 			// What to do now, for whoever still learns.
-			var now = _kit.Card("Now", page, 0, height - strip, width, strip, Palette.Oat, 0.3f);
+			var now = _kit.Card("Now", page, 0, height - strip, width, strip, CrmLook.Pale);
 			var text = Job == null ? "" : Job.Step == null ? Job.Waiting : Job.Help == Help.Alone && !_game.Play.Guided ? "" : Job.Step.Text;
 			_kit.Text(now, text, 18, 0, width - 36, strip, Mathf.RoundToInt(strip * 0.5f), Palette.Ink, TextAnchor.MiddleLeft, true, false);
 		}
@@ -166,8 +167,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				lines.Add(order.Drink.Id);
 				if (order.PlantMilk) lines.Add(TillKeys.PlantMilk);
-				if (order.Dessert) lines.Add(TillKeys.Dessert);
-				if (order.Sandwich) lines.Add(TillKeys.Sandwich);
+				if (order.SnackId != null) lines.Add(TillKeys.Of(order.SnackId));
 				total = order.Amount;
 				return lines;
 			}

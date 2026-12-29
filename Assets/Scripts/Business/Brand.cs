@@ -170,6 +170,8 @@ namespace WebArtWork.CoffeeShop
 		{
 			var s = State;
 			if (s.Brand.Cups) PayForBrand(s.Today.Served * PrintedCup);
+			s.Buzz *= BuzzKept;
+			s.Page.EndDay(s.Tick, DayTicks);
 			s.Popularity += (PopularityGoal - s.Popularity) * PopularityStep;
 			var campaign = Campaign;
 			if (campaign != null)

@@ -75,6 +75,9 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The weather of a new shop. Tests and pictures always use the same.</summary>
 		public static Func<long> NewSeed = () => 1 + RealNow() / 1000 % 9973;
 
+		/// <summary>The date a business begins on.</summary>
+		public static Func<DateTime> Today = () => DateTime.Today;
+
 		public static long RealNow() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
 		void Awake()
@@ -82,7 +85,11 @@ namespace WebArtWork.CoffeeShop
 			Application.targetFrameRate = 60;
 			Say.Load();
 			_save = new BusinessSave(SaveDirectory);
-			Company = new Company(_save.LoadOrNew());
+			var saved = _save.LoadOrNew();
+			// Both shops of a company have the same dates.
+			var first = Business.FirstDateOf(saved.Shops[0], Today());
+			foreach (var shop in saved.Shops) Business.BeginOn(shop, first);
+			Company = new Company(saved);
 			var state = Business.State;
 			IsNew = state.CalculatedToMs == 0;
 			if (IsNew) state.Seed = NewSeed();
@@ -257,6 +264,27 @@ namespace WebArtWork.CoffeeShop
 			Decide(null, ShopSound.Click, false);
 		}
 
+		public string AddItem(string name, string like, Extra extra, int price)
+		{
+			var problem = Business.AddItem(name, like, extra, price);
+			Decide(problem, ShopSound.Good, false);
+			return problem;
+		}
+		public void RemoveItem(string id) => Decide(Business.RemoveItem(id) ? null : "One drink has to stay", ShopSound.Click, false);
+
+		// The plan draws itself again when it changed; everything else on the screen stays.
+		public void SetPostsAWeek(int posts) => ChangePosts(() => Business.SetPostsAWeek(posts));
+		public void MovePost(PlannedPost post, bool later) => ChangePosts(() => Business.MovePost(post, later));
+		public void PostNow(PlannedPost post) => ChangePosts(() => Business.PostNow(post, this));
+		public void DropPost(PlannedPost post) => ChangePosts(() => Business.DropPost(post));
+
+		void ChangePosts(Action change)
+		{
+			change();
+			Save();
+			Changed?.Invoke();
+		}
+
 		public void AnswerReview(long id) => Decide(Business.Answer(id) ? null : "Answered", ShopSound.Good, false);
 
 		/// <summary>Asks for the money of a failure, or talks to the person behind it.</summary>
@@ -347,7 +375,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			Preview = null;
 			Play.End();
-			Company = new Company(new BusinessState { CalculatedToMs = Now(), Seed = NewSeed() });
+			Company = new Company(new BusinessState { StartDate = Business.NumberOf(Today()), CalculatedToMs = Now(), Seed = NewSeed() });
 			Decide(null, ShopSound.Click, true);
 			Restarted?.Invoke();
 		}

@@ -68,7 +68,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				case BillIds.Rent: return Say.It("rent");
 				case BillIds.Power: return Say.It("electricity");
-				case BillIds.Software: return Say.It("software");
+				case BillIds.Software: return Say.It("CRM");
 				case BillIds.Tax: return Say.It("taxes");
 				case BillIds.Social: return Say.It("social tax");
 				case BillIds.Fine: return Say.It("fine");

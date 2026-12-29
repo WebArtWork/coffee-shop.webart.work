@@ -86,7 +86,7 @@ namespace WebArtWork.CoffeeShop
 				live.Add(() =>
 				{
 					var problem = Business.WhyNotCampaign(item.Id);
-					if (brand.Campaign == item.Id) UiKit.SetState(start, false, UiKit.Look.Quiet, Say.It("Until day {0}", brand.CampaignUntil));
+					if (brand.Campaign == item.Id) UiKit.SetState(start, false, UiKit.Look.Quiet, Say.It("Until {0}", Business.Written(brand.CampaignUntil)));
 					else Panels.Offer(start, problem, item.Price);
 				});
 			}
@@ -96,15 +96,15 @@ namespace WebArtWork.CoffeeShop
 		void Known(RectTransform card, float width, bool phone, List<Action> live)
 		{
 			var known = _kit.Text(card, "", 20, 8, width - 40, 40, 29, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-			_kit.Card("Way", card, 20, 52, width - 40, 22, Palette.Cream, 0.3f);
+			_kit.Card("Way", card, 20, 52, width - 40, 22, _kit.IsCrm ? Palette.Line : Palette.Cream, 0.3f);
 			var bar = _kit.Card("Part", card, 20, 52, 22, 22, Palette.Brand, 0.3f);
 			var goal = _kit.Card("Goal", card, 20, 48, 5, 30, Palette.Terracotta, 0.1f);
 			var effect = _kit.Text(card, "", 20, 80, width - 40, 30, 20, Palette.Ink, TextAnchor.MiddleLeft, false, false);
-			var names = new[] { "Rating", "Our page", "Brand" };
+			var names = new[] { "Rating", "Brand" };
 			var parts = new UnityEngine.UI.Text[names.Length];
 			var third = (width - 40f) / names.Length;
 			for (var i = 0; i < names.Length; i++) parts[i] = _kit.Text(card, "", 20 + i * third, 112, third, 28, 20, Palette.Good, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(card, "The red line is where it goes by itself. Good reviews, posts and a brand move it to the right.", 20, 140, width - 40, phone ? 46 : 28, 18, Palette.Muted, TextAnchor.MiddleLeft, false, phone);
+			_kit.Text(card, "The red line is where it goes by itself. Good reviews and a brand move it to the right.", 20, 140, width - 40, phone ? 46 : 28, 18, Palette.Muted, TextAnchor.MiddleLeft, false, phone);
 			live.Add(() =>
 			{
 				var business = Business;
@@ -114,7 +114,7 @@ namespace WebArtWork.CoffeeShop
 				var more = Math.Round((business.PopularityFactor - 1) * 100);
 				UiBuilder.SetText(effect, more >= 0 ? Say.It("{0}% more guests than usual, because people know you.", more) : Say.It("{0}% fewer guests than usual: not everybody knows you yet.", -more));
 				effect.color = more >= 0 ? Palette.Good : Palette.Danger;
-				var values = new[] { business.KnownByRating, business.KnownByPage, business.KnownByBrand };
+				var values = new[] { business.KnownByRating, business.KnownByBrand };
 				for (var i = 0; i < names.Length; i++) UiBuilder.SetText(parts[i], Say.It(names[i]) + ": +" + Math.Round(values[i] * 100) + "%");
 			});
 		}

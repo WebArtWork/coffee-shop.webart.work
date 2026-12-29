@@ -52,12 +52,9 @@ namespace WebArtWork.CoffeeShop
 		const double UntaxedShare = 0.040;
 
 		/// <summary>Why the shop closed by itself; {0} is the day.</summary>
-		public const string NoRent = "The rent was not paid for 30 days, and the landlord closed the shop on day {0}. Cut the costs and open again.";
+		public const string NoRent = "The rent was not paid for 30 days, and the landlord closed the shop on {0}. Cut the costs and open again.";
 
 		double _rentPerHour, _softwarePerHour, _powerPerHour, _taxPerHour, _socialPerHour, _untaxedChance;
-
-		/// <summary>The day of the month, from 1.</summary>
-		public int DayOfMonth => (int)((Day - 1) % MonthDays) + 1;
 
 		/// <summary>Costs of this month that have no bill yet.</summary>
 		double Growing => State.UntaxedSales * Taxes2026.UntaxedFine + State.InterestOwed + (State.Loan?.Left ?? 0) + State.EquipmentOwed + State.RentOwed + State.PowerOwed + State.SoftwareOwed + State.TaxOwed + State.SocialOwed;
@@ -148,7 +145,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var s = State;
 			s.BillsDay = Day;
-			var month = (Day - 1) / MonthDays;
+			var month = MonthNumber(Day);
 			if (s.BilledMonth < 0) s.BilledMonth = month;
 			else if (month > s.BilledMonth)
 			{
@@ -160,7 +157,7 @@ namespace WebArtWork.CoffeeShop
 				Report();
 				Send(BillIds.Tax, ref s.TaxOwed, 20);
 				Send(BillIds.Social, ref s.SocialOwed, 20);
-				if (month % (YearDays / MonthDays) == 0) NewYear();
+				if (month % 12 == 0) NewYear();
 				_ratesReady = false;
 			}
 			PlanMorning(listener);
@@ -332,8 +329,10 @@ namespace WebArtWork.CoffeeShop
 			var s = State;
 			var list = new List<Payment>();
 			foreach (var bill in s.Bills) list.Add(new Payment { Kind = bill.Kind, Day = bill.Due, Amount = -bill.Amount, Late = bill.Late });
-			var next = Day - DayOfMonth + 1 + MonthDays;
-			var whole = MonthDays / Math.Max(1.0, DayOfMonth - 1 + Math.Min(1, TickOfDay / (double)OpenTicks));
+			var next = Day - DayOfMonth + 1 + DaysInMonth(Day);
+			// The first month of a shop is shorter.
+			var counted = Math.Max(1.0, Math.Min(DayOfMonth, Day) - 1 + Math.Min(1, TickOfDay / (double)OpenTicks));
+			var whole = (Math.Min(DayOfMonth, Day) - 1 + next - Day) / counted;
 			void Expect(string kind, double owed, int due)
 			{
 				if (owed >= 1 && next + due - 1 <= Day + MonthDays) list.Add(new Payment { Kind = kind, Day = next + due - 1, Amount = -owed * whole, Guess = true });

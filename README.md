@@ -22,6 +22,8 @@ Single player, for Windows and Android. Built with Unity 6000.7 on the [IT Kamia
 
 **The shop has its own page** (press Page): your posts with the photos you took, followers and likes, and what guests write. You can answer each review. It lives only inside the game.
 
+**Posts are planned.** `Posts` on the tablets of the manager and the owner and on the phone of the marketing specialist shows the next ten days. A post goes out at 10:00 of its day; move it, post it now or throw it away. The specialist makes four a week by default, as much as advice for small shops says ([Buffer](https://buffer.com/resources/social-media-frequency-guide/) and [Shopify](https://www.shopify.com/blog/how-often-post-instagram): three to five a week). More than five a week tires the followers. A single shop needs only a few hours of this work a week, so half a week of a specialist is enough.
+
 A new player is not alone. The person you hired for the role (or a trainer) shows the first task, then tells you what to do, then only checks. After ten good lattes you make a latte by heart: no colleague, no markers, no list. Every drink and dessert is learned by itself.
 
 **Everybody has a device with Waiter Cloud**, and the work stands there, not in a corner of the screen:
@@ -32,8 +34,8 @@ A new player is not alone. The person you hired for the role (or a trainer) show
 | Cashier | The till beside the guest | The order, the payment and the queue |
 | Pastry cook | The tablet on the wall | The recipe |
 | Cleaner | A watch | An arrow to the next place, how far it is and what to do |
-| Manager | A tablet | Tasks and new alerts, with the apps Shop (doors, menu, stock), Alerts and Page |
-| Owner | A tablet | The day in numbers and what to do next, with the apps Reports, Alerts and Page |
+| Manager | A tablet | Tasks and new alerts, with the apps Dashboard, Shop (doors, menu, stock), Brand, Posts, Alerts and Page |
+| Owner | A tablet | The day in numbers and what to do next, with the apps Dashboard, Reports, Brand, Posts, Alerts, Service and Page |
 | Everybody else | A phone | Tasks |
 
 Every role can take out the phone or the tablet (its button, or V) and look at the page of the shop. Only the owner sees the reports. From above, open the two tablets with `Tablet` next to Manager and Owner in `Work`.
@@ -48,7 +50,7 @@ Every role can take out the phone or the tablet (its button, or V) and look at t
 | Pastry cook | Follow the recipe, mix, bake, fill the display | Fresh desserts, more dessert sales |
 | Purchasing manager | Count the real stock, choose the best offer | A real order of what is missing, cheaper, and less waste for a while |
 | Accountant | Take the papers, sort them, work out the profit | The next bill is paid, fewer fines for a while |
-| Marketing specialist | Photograph the shop, write and publish a post | More guests for a while |
+| Marketing specialist | Photograph the shop, write a post and plan it | A page with a steady rhythm |
 | Cleaner | Choose a safe product, mop, wipe a table | A cleaner shop |
 
 One real second is one minute in the shop. A business day lasts 12 and a half real minutes. Closing the shop (not the game) stops the clock.
@@ -94,10 +96,10 @@ The plan is made by itself every Monday, a colleague steps in for the ill, raise
 
 ## Menu, place and machines
 
-- **Menu.** 13 drinks, desserts and sandwiches, each with its own price. Guests choose by taste, the hour, the season, the weather and the price. A combo and cheap hours are on the tablet of the manager, in `Shop`, then `Menu`.
+- **Menu.** 13 drinks, desserts and sandwiches, each with its own price. Guests choose by taste, the hour, the season, the weather and the price. A combo and cheap hours are on the tablet of the manager, in `Shop`, then `Menu`. Add up to 8 things of your own there: a name, the common one it is made like, something added (syrup, more coffee, more milk) and a price.
 - **Place.** Five places with their own rent, hours, guests and competitors: a housing estate, an office district, a shopping centre, an old town and a kiosk at the station.
 - **Machines.** Used and new machines, with wear, service and breakdowns. A machine that is cleaned every evening lives twice as long.
-- **Outside.** The game begins on 1 March 2027. There are seasons, holidays, festivals, days without water and power cuts, which can be turned off in the menu. A gas burner, a battery or a generator helps.
+- **Outside.** The game begins on the date of the day you start it. From there the days have real dates and real months, they only pass faster. There are seasons, holidays, festivals, days without water and power cuts, which can be turned off in the menu. A gas burner, a battery or a generator helps.
 - **Regular guests.** Up to 40 people with invented names, a favourite drink and trust. Good service makes them bring friends, bad service sends them to a competitor. The page on a phone or tablet, then `Guests`.
 - **Start, goals and a second shop.** Own savings, a loan or a partner, and an easy, normal or hard start. A plan against the fact, five goals, and a second shop with the same account. `Reports`, then `Goals`.
 

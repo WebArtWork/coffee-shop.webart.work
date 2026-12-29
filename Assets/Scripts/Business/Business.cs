@@ -199,10 +199,9 @@ namespace WebArtWork.CoffeeShop
 			customers *= MenuDemand(location);
 			if (!now) customers *= HappyDay(location);
 			customers *= 1 + 0.35 * (now ? Skill(RoleIds.Marketing, true) : Planned(RoleIds.Marketing));
-			customers *= FollowersFactor * PopularityFactor;
+			customers *= FollowersFactor * PopularityFactor * BuzzFactor;
 			if (HasSoftware(SoftwareIds.Loyalty)) customers *= 1 + 0.03 * location.Talk;
 			customers *= ServiceDemand(now, location);
-			if (State.AdMinutes > 0) customers *= AdsFactor;
 			return customers;
 		}
 
@@ -223,7 +222,7 @@ namespace WebArtWork.CoffeeShop
 		const string KeepForOpening = "Keep the money for the opening";
 
 		/// <summary>Why the shop closed by itself; {0} is the day.</summary>
-		public const string OutOfMoney = "The shop ran out of money on day {0} and closed. Cut the costs and open again: working alone always pays the rent.";
+		public const string OutOfMoney = "The shop ran out of money on {0} and closed. Cut the costs and open again: working alone always pays the rent.";
 
 		// ---- The player's decisions. Each returns null when done, or why it cannot be done. ----
 
@@ -243,6 +242,8 @@ namespace WebArtWork.CoffeeShop
 					StartDay = i == 0 && Count(roleId) == 0 ? Day : Day + 1 + (long)(Chance.Unit(Chance.Mix(seed + 5)) * 5),
 					Name = FreeName(Chance.Hash(roleId) + (State.Branch ? 11UL : 0) + (ulong)Day * 5 + (ulong)i * 7, list),
 					Skill = Math.Round(0.80 + 0.45 * Chance.Unit(seed), 2),
+					// The page of one shop is not a whole job.
+					Contract = roleId == RoleIds.Marketing ? Contract.HalfTime : Contract.FullTime,
 				};
 				// Better people ask for more, but some are a bargain.
 				var ask = role.DayWage * (0.35 + 0.65 * candidate.Skill) * (0.92 + 0.16 * Chance.Unit(Chance.Mix(seed)));
@@ -380,7 +381,7 @@ namespace WebArtWork.CoffeeShop
 		int QuietMinutes(int tick, long most)
 		{
 			var s = State;
-			if (s.Queue > 0 || !_dayReady || !_ratesReady || !_arrivalsReady || ShiftRole != null || WantsOrder || VisitGoesOn || (s.AdMinutes | s.SupplyMinutes | s.BookMinutes) != 0) return 0;
+			if (s.Queue > 0 || !_dayReady || !_ratesReady || !_arrivalsReady || ShiftRole != null || WantsOrder || VisitGoesOn || (s.SupplyMinutes | s.BookMinutes) != 0) return 0;
 			var inHour = tick % HourTicks;
 			// The first and the last minute of an hour have their own work.
 			if (inHour == 0) return 0;
@@ -452,7 +453,7 @@ namespace WebArtWork.CoffeeShop
 			// The morning may have changed the plan: this hour already belongs to the new one.
 			if (!_ratesReady) WorkOutRates(tick / HourTicks);
 			if (s.Tick >= _nextDelivery) Deliveries(listener);
-			if (tick == PostTick) PostOfTheDay(listener);
+			if (tick == PostTick) PostsOfTheDay(listener);
 			if (tick >= _nextFailure) FailuresOfTheDay(tick, listener);
 
 			if (tick % HourTicks == 0)
@@ -513,7 +514,7 @@ namespace WebArtWork.CoffeeShop
 				}
 			}
 
-			if ((s.AdMinutes | s.SupplyMinutes | s.BookMinutes) != 0) UseMinutes();
+			if ((s.SupplyMinutes | s.BookMinutes) != 0) UseMinutes();
 			s.Tick++;
 			if ((tick + 1) % HourTicks == 0) EndHour();
 			if (tick + 1 == OpenTicks) EndDay(listener);
@@ -657,7 +658,10 @@ namespace WebArtWork.CoffeeShop
 			order.WantsToStay = stays;
 			order.Sandwich = sandwich;
 			order.Price = PriceNow(_menu[line], hour);
-			order.SnackPrice = dessert ? SnackPriceNow(DessertOnMenu, hour) : sandwich ? SnackPriceNow(SandwichOnMenu, hour) : 0;
+			// A guest who was told the price gets exactly that one.
+			var snack = !dessert && !sandwich ? null : _wanted >= 0 ? SnackLine(dessert ? Snack.Dessert : Snack.Sandwich) : SnackLine(dessert ? Snack.Dessert : Snack.Sandwich, Chance.Of(s.CustomerNumber, 241));
+			order.SnackId = snack?.Id;
+			order.SnackPrice = snack != null ? SnackPriceNow(snack, hour) : 0;
 			order.Amount = order.Price + order.SnackPrice;
 			order.FullPrice = (int)order.Price;
 			order.Regular = _guest;

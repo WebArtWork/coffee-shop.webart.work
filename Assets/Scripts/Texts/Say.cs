@@ -55,26 +55,15 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>A text with places for values: <c>Say.It("Day {0}", 4)</c>.</summary>
 		public static string It(string english, params object[] values) => string.Format(It(english), values);
 
-		static string LastNumber(string text)
+		/// <summary>Why the shop closed by itself. The save keeps the English sentence with the number of the day; the player reads the date.</summary>
+		public static string Reason(string saved, Business business)
 		{
-			var all = System.Text.RegularExpressions.Regex.Matches(text, "\\d+");
-			return all.Count > 0 ? all[all.Count - 1].Value : "";
-		}
-
-		/// <summary>Why the shop closed by itself. The save keeps the English sentence, so only its day is taken from it.</summary>
-		public static string Reason(string saved)
-		{
-			if (saved == null) return null;
-			var day = "";
-			foreach (var letter in saved)
-			{
-				if (char.IsDigit(letter)) day += letter;
-				else if (day.Length > 0) break;
-			}
-			if (day.Length == 0) return It(saved);
-			if (saved == string.Format(Business.NothingToSellAt, day)) return It(Business.NothingToSellAt, day);
-			// The rent sentence has a number of its own before the day.
-			return saved == string.Format(Business.NoRent, LastNumber(saved)) ? It(Business.NoRent, LastNumber(saved)) : It(Business.OutOfMoney, day);
+			var numbers = System.Text.RegularExpressions.Regex.Matches(saved ?? "", "\\d+");
+			// The number of the day is the last one.
+			if (numbers.Count == 0) return saved == null ? null : It(saved);
+			var date = business.Written(long.Parse(numbers[numbers.Count - 1].Value));
+			var text = saved.StartsWith("This interior") ? Business.NothingToSellAt : saved.StartsWith("The rent") ? Business.NoRent : Business.OutOfMoney;
+			return It(text, date);
 		}
 	}
 }

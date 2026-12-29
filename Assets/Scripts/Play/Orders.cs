@@ -8,6 +8,10 @@ namespace WebArtWork.CoffeeShop
 	public static class TillKeys
 	{
 		public const string PlantMilk = "key-plant-milk", Dessert = "key-dessert", Sandwich = "key-sandwich", Here = "key-here", ToGo = "key-to-go";
+
+		/// <summary>The common dessert and sandwich have buttons of their own; what the player added has its id.</summary>
+		public static string Of(string snackId) => snackId == Business.DessertLine ? Dessert : snackId == Business.SandwichLine ? Sandwich : snackId;
+		public static bool IsCommon(string snackId) => snackId == Business.DessertLine || snackId == Business.SandwichLine;
 	}
 
 	/// <summary>Whoever takes an order, at the till or at a table: hears the guest, enters it and suggests what suits them.</summary>
@@ -35,11 +39,12 @@ namespace WebArtWork.CoffeeShop
 		protected override void OnAnswer(int option, bool right) => _right = right;
 
 		/// <summary>The words of the guest: everything the player has to enter is in them.</summary>
-		public static string Words(Order order, bool where)
+		public static string Words(Order order, bool where, string snack = null)
 		{
 			var what = Say.It(order.Drink.Name);
 			if (order.PlantMilk) what = Say.It("{0} with plant milk", what);
-			if (order.Dessert) what = Say.It("{0} and a dessert", what);
+			if (order.SnackId != null && !TillKeys.IsCommon(order.SnackId)) what = Say.It("{0} and {1}", what, snack);
+			else if (order.Dessert) what = Say.It("{0} and a dessert", what);
 			else if (order.Sandwich) what = Say.It("{0} and a sandwich", what);
 			var words = order.Regular != null ? Say.It("It is me, {0}! {1}, please.", Say.It(order.Regular.Name), what) : Say.It("Hello! {0}, please.", what);
 			return where ? words + " " + Say.It(order.WantsToStay ? "I will drink it here." : "To go, please.") : words;
@@ -56,11 +61,10 @@ namespace WebArtWork.CoffeeShop
 			_order = order;
 			_right = false;
 			var where = spot == Spot.Till && Business.SellsToGo && Business.Seats > 0;
-			var words = Words(order, where);
+			var words = Words(order, where, order.SnackId == null ? null : Business.ItemName(order.SnackId));
 			var wanted = new List<string> { order.Drink.Id };
 			if (order.PlantMilk) wanted.Add(TillKeys.PlantMilk);
-			if (order.Dessert) wanted.Add(TillKeys.Dessert);
-			if (order.Sandwich) wanted.Add(TillKeys.Sandwich);
+			if (order.SnackId != null) wanted.Add(TillKeys.Of(order.SnackId));
 			if (where) wanted.Add(order.WantsToStay ? TillKeys.Here : TillKeys.ToGo);
 			var enter = Add(StepKind.Enter, spot, Say.It("Enter the order"));
 			enter.Index = index;

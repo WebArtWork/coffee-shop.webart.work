@@ -36,14 +36,18 @@ namespace WebArtWork.CoffeeShop
 		readonly ServicePanel _service;
 		readonly BrandPanel _brand;
 		readonly InvestorsPanel _investors;
+		readonly PostsPanel _posts;
+		readonly DashboardPanel _dashboard;
 		/// <summary>The open tab of the interior: VRoom, interior, place, equipment.</summary>
 		int _interior;
-		/// <summary>The open tab of the software: Waiter Cloud, IT Kamianets, what comes later.</summary>
+		/// <summary>The open tab of the CRM: Waiter Cloud, and who works with it.</summary>
 		int _software;
 
 		public const int InvestorsTab = 4;
 		public void ShowReport(int tab) => _report = tab;
 		public void ShowHiring(string roleId) => _team.ShowHiring(roleId);
+		/// <summary>Whose device it is; null for a panel on none.</summary>
+		public string Holder;
 		/// <summary>Goes to another panel.</summary>
 		public Action<GameScreens.Place> Go;
 
@@ -67,6 +71,8 @@ namespace WebArtWork.CoffeeShop
 			_service = new ServicePanel(kit, game);
 			_brand = new BrandPanel(kit, game);
 			_investors = new InvestorsPanel(kit, game);
+			_posts = new PostsPanel(kit, game);
+			_dashboard = new DashboardPanel(kit, game);
 		}
 
 		public Action Fill(GameScreens.Place place, RectTransform panel, Action rebuild)
@@ -75,6 +81,14 @@ namespace WebArtWork.CoffeeShop
 			switch (place)
 			{
 				case GameScreens.Place.Work: return Work(panel);
+				case GameScreens.Place.Dashboard:
+					Title(panel, "Dashboard", BrandView.NameOf(Business) + ", " + Business.Written(Business.Day));
+					var owner = Holder == RoleIds.Owner;
+					return _dashboard.Fill(panel, Left, 112, Inner, owner, rebuild, owner ? null : (Action)(() =>
+					{
+						_shop = 2;
+						Go?.Invoke(GameScreens.Place.Shop);
+					}));
 				case GameScreens.Place.Shop: return Shop(panel, rebuild);
 				case GameScreens.Place.Page: return _page.Fill(panel, rebuild);
 				case GameScreens.Place.Team: return _team.Fill(panel, rebuild);
@@ -88,6 +102,10 @@ namespace WebArtWork.CoffeeShop
 					// The phone of the marketing specialist is narrow.
 					var edge = panel.sizeDelta.x < Width ? 20f : Left;
 					return _brand.Fill(panel, edge, 108, panel.sizeDelta.x - edge * 2f, rebuild);
+				case GameScreens.Place.Posts:
+					Title(panel, "Posts", "What goes online in the next days, at 10:00.");
+					var side = panel.sizeDelta.x < Width ? 20f : Left;
+					return _posts.Fill(panel, side, 112, panel.sizeDelta.x - side * 2f, rebuild);
 				case GameScreens.Place.Service: return _service.Fill(panel, rebuild);
 				default: return Menu(panel, rebuild);
 			}
@@ -95,6 +113,13 @@ namespace WebArtWork.CoffeeShop
 
 		void Title(RectTransform panel, string title, string text)
 		{
+			if (_kit.IsCrm)
+			{
+				// The cross to close stands on the right of a tablet.
+				var phone = panel.sizeDelta.x < Width;
+				CrmLook.Header(_kit, panel, panel.sizeDelta.x, phone ? 20f : Left, title, text, Holder == null ? null : Catalog.PersonName(Holder), phone ? 20f : 84f);
+				return;
+			}
 			_kit.Text(panel, title, Left, 18, 640, 48, 38, Palette.Brand, TextAnchor.MiddleLeft, true, false);
 			_kit.Text(panel, text, Left, 66, Mathf.Min(660f, panel.sizeDelta.x - Left * 2f), 34, 23, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 		}
@@ -243,7 +268,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < rows.Count; i++)
 			{
 				var y = 280 + i * 58;
-				if (i % 2 == 0) _kit.Card("Stripe", panel, Left - 10, y, wide + 20, 54, Palette.Oat, 0.5f);
+				if (i % 2 == 0) _kit.Stripe(panel, Left - 10, y, wide + 20, 54);
 				_kit.Text(panel, rows[i].Name, Left + 8, y, wide * 0.55f, 54, 26, Palette.Ink, TextAnchor.MiddleLeft, false, false);
 				_kit.Text(panel, rows[i].Value, Left + wide * 0.55f, y, wide * 0.45f - 8, 54, 26, rows[i].Good < 0.4 ? Palette.Danger : Palette.Ink, TextAnchor.MiddleRight, true, false);
 			}
@@ -272,7 +297,7 @@ namespace WebArtWork.CoffeeShop
 			void Mark() => UiKit.SetState(tabs[2], true, _shop == 2 ? UiKit.Look.Primary : Business.SomethingRunsOut ? UiKit.Look.Danger : UiKit.Look.Quiet, Business.SomethingRunsOut ? "Stock (!)" : "Stock");
 			if (_shop > 0)
 			{
-				var goods = _shop == 1 ? _menu.Fill(panel, Left, 164, Inner) : _stock.Fill(panel, Left, 168, Inner, rebuild);
+				var goods = _shop == 1 ? _menu.Fill(panel, Left, 164, Inner, rebuild) : _stock.Fill(panel, Left, 168, Inner, rebuild);
 				return () =>
 				{
 					Mark();
@@ -290,7 +315,7 @@ namespace WebArtWork.CoffeeShop
 			var want = Row(panel, "Customers who want to come, a day", 294);
 			var can = Row(panel, "Customers the team can serve, an hour", 336);
 			var wages = Row(panel, "Wages, a day", 378);
-			var fixedCosts = Row(panel, "Rent, wages and software, a day", 420);
+			var fixedCosts = Row(panel, "Rent, wages and CRM, a day", 420);
 			var menu = Row(panel, "On the menu", 462);
 			var prices = Row(panel, "Prices against the usual ones", 504);
 
@@ -349,22 +374,22 @@ namespace WebArtWork.CoffeeShop
 			if (trouble != null) return Say.It("Guests complain about one person: {0}. Talk to them, or find somebody else.", Say.It(trouble.Name));
 			if (state.TaxGroup == 2 && state.YearSales > Taxes2026.Group2Limit * 0.8) return "Sales come close to the limit of tax group 2. Then group 3 begins: 6% of all sales.";
 			var leaving = state.Team.Find(e => e.LeavingDay > 0);
-			if (leaving != null) return Say.It("{0} leaves on day {1}. People stay when they are paid well and have days off.", Say.It(leaving.Name), leaving.LeavingDay);
+			if (leaving != null) return Say.It("{0} leaves on {1}. People stay when they are paid well and have days off.", Say.It(leaving.Name), business.Written(leaving.LeavingDay));
 			foreach (var role in new[] { RoleIds.Barista, RoleIds.Cashier })
 				if (business.Count(role) == 1 && business.EmptyShifts(role) > 0) return Say.It("{0}: {1} shifts of the week are empty and you stand there yourself. A second person would take them.", Say.It(Catalog.Role(role).Name), business.EmptyShifts(role));
 			var blind = business.BlindSpot(out var missing);
 			if (missing > 300 && state.Cash > 3000) return Say.It("{0} disappeared and nobody knows why. This plan would record it: {1}.", UiKit.Money(missing), blind.FullName);
 			if (last != null && last.Waste > 150 && last.Waste > last.Ingredients * 0.1 && !business.HasSoftware(SoftwareIds.Stock)) return Say.It("Goods for {0} were thrown away yesterday. With the plan Pro you order only what you need.", UiKit.Money(last.Waste));
-			if (!business.ProgramPlan.HasTill && state.Cash > 3000) return "Receipts are written by hand, and the queue is slow. The plan Start of Waiter Cloud has a till: look into Software.";
+			if (!business.ProgramPlan.HasTill && state.Cash > 3000) return "Receipts are written by hand, and the queue is slow. The plan Start of Waiter Cloud has a till: look into CRM.";
 			if (state.Popularity < 0.3 && state.Cash > 12000 && !business.HasBrand(BrandIds.Logo)) return "Few people know your shop. Give it a name and a logo: Brand, on the tablet of the owner.";
 			if (state.Cleanliness < 0.5) return "The shop is dirty and the rating suffers. Hire a cleaner.";
 			if (last != null && last.Profit < 0) return "You lost money yesterday. Do you need everybody on the team already?";
 			if (business.Count(RoleIds.PastryCook) == 0 && state.Cash > 15000 && business.CustomersPerDay > 110) return "Many guests, no cakes of your own. A pastry cook would pay off.";
-			if (business.Count(RoleIds.Marketing) == 0 && state.Cash > 15000) return "The team has time for more guests. A marketing specialist would bring them.";
+			if (business.Count(RoleIds.Marketing) == 0 && state.Cash > 15000) return "The team has time for more guests. A marketing specialist for half a day would tell people about you.";
 			if (business.IsBroken(EquipmentKinds.Machine)) return "The coffee machine is broken: there is only tea and filter coffee until it is repaired.";
 			if (business.PriceOfMenu > 1.2) return "Prices are far above the usual ones, and people tell each other. Look into the tablet of the manager: Shop, Menu.";
 			if (business.MenuLength < 10 && state.Total.Served > 1000 && business.Count(RoleIds.Barista) > 0) return "The menu is short. Two or three new drinks bring more guests: tablet of the manager, Shop, Menu.";
-			if (business.State.ProgramPlan != PlanIds.Pro && state.Cash > 20000) return "The shop has grown. The plan Pro of Waiter Cloud adds stock and tax records: look into Software.";
+			if (business.State.ProgramPlan != PlanIds.Pro && state.Cash > 20000) return "The shop has grown. The plan Pro of Waiter Cloud adds stock and tax records: look into CRM.";
 			if (state.Cash > 20000 && !business.HasBrand(BrandIds.Sign)) return "People walk past and do not see you. A sign at the street helps: Brand, on the tablet of the owner.";
 			foreach (var interior in Catalog.Interiors)
 				if (!state.OwnedInteriors.Contains(interior.Id) && state.Cash > interior.Price * 1.3 && interior.Appeal > business.CurrentInterior.Appeal) return Say.It("Time for a nicer place? {0} has {1} seats.", Say.It(interior.Name), interior.Seats);
@@ -373,12 +398,12 @@ namespace WebArtWork.CoffeeShop
 
 		// ---- Software ----
 
-		static readonly string[] SoftwareTabs = { Catalog.ProgramName, KamianetsPanel.Name, "More software" };
+		static readonly string[] SoftwareTabs = { Catalog.ProgramName, "In your shop" };
 
 		Action Software(RectTransform panel, Action rebuild)
 		{
-			Title(panel, "Software", _software == 0 ? "Paid a month ahead, like a real subscription." : _software == 1 ? "People, businesses and jobs of the city in one place." : "Where people of the shop see it, and what comes next.");
-			var part = (Inner - 16f) / 3f;
+			Title(panel, "CRM", _software == 0 ? "Paid a month ahead, like a real subscription." : "Where people of the shop see it, and what comes next.");
+			var part = (Inner - 8f) / 2f;
 			for (var i = 0; i < SoftwareTabs.Length; i++)
 			{
 				var tab = i;
@@ -388,14 +413,7 @@ namespace WebArtWork.CoffeeShop
 					rebuild();
 				}, 23).name = i == 0 ? "Programs" : SoftwareTabs[i];
 			}
-			if (_software == 2) return MoreSoftware(panel);
-			if (_software == 0) return WaiterCloud(panel);
-			KamianetsPanel.Fill(_kit, panel, Left, 168, Inner, () =>
-			{
-				ShowHiring(RoleIds.Barista);
-				Go(GameScreens.Place.Team);
-			});
-			return null;
+			return _software == 1 ? MoreSoftware(panel) : WaiterCloud(panel);
 		}
 
 		Action WaiterCloud(RectTransform panel)
@@ -421,7 +439,7 @@ namespace WebArtWork.CoffeeShop
 					var state = Business.State;
 					var problem = Business.WhyNotChoosePlan(plan.Id);
 					if (problem == "Your plan") UiKit.SetState(button, false, UiKit.Look.Quiet, "Your plan");
-					else if (problem == "Chosen" || problem == null && Business.PlanWaits(plan.Id)) UiKit.SetState(button, problem == null, UiKit.Look.Quiet, Say.It("From day {0}", state.ProgramUntil));
+					else if (problem == "Chosen" || problem == null && Business.PlanWaits(plan.Id)) UiKit.SetState(button, problem == null, UiKit.Look.Quiet, Say.It("From {0}", Business.Written(state.ProgramUntil)));
 					else if (problem == null && state.ProgramPlan == plan.Id && !Business.PlanIsLate) UiKit.SetState(button, true, UiKit.Look.Accent, "Keep this plan");
 					else
 					{
@@ -438,9 +456,9 @@ namespace WebArtWork.CoffeeShop
 				now.color = Business.PlanIsLate ? Palette.Danger : Palette.Ink;
 				UiBuilder.SetText(now, plan == null ? Say.It("The month begins on the day you pay.")
 					: plan.MonthFee == 0 ? Say.It("The free plan costs nothing. Without a till the queue is slower, and nobody records what goes wrong.")
-					: Business.PlanIsLate ? Say.It("Not paid. On day {0} only the free plan stays.", Business.PlanStopsOn)
-					: Business.PlanAfter != null ? Say.It("{0} is paid until day {1}. From day {2}: {3}.", plan.Name, state.ProgramUntil - 1, state.ProgramUntil, Say.It(Business.PlanAfter.Name))
-					: Say.It("{0} is paid until day {1}. Then the next month is paid by itself.", plan.Name, state.ProgramUntil - 1));
+					: Business.PlanIsLate ? Say.It("Not paid. On {0} only the free plan stays.", Business.Written(Business.PlanStopsOn))
+					: Business.PlanAfter != null ? Say.It("{0} is paid until {1}. From {2}: {3}.", plan.Name, Business.Written(state.ProgramUntil - 1), Business.Written(state.ProgramUntil), Say.It(Business.PlanAfter.Name))
+					: Say.It("{0} is paid until {1}. Then the next month is paid by itself.", plan.Name, Business.Written(state.ProgramUntil - 1)));
 			});
 			return () => { foreach (var action in live) action(); };
 		}
@@ -449,8 +467,8 @@ namespace WebArtWork.CoffeeShop
 		Action MoreSoftware(RectTransform panel)
 		{
 			var soon = _kit.Card("Soon", panel, Left, 168, Inner, 150, Palette.Brand);
-			_kit.Text(soon, "More software is coming", 24, 14, Inner - 48, 44, 32, Palette.Cream, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(soon, "Waiter Cloud runs the shop, IT Kamianets finds the people. Others will follow, each for one job of the shop, and you will work with their screens too.", 24, 62, Inner - 48, 76, 23, Palette.Cream, TextAnchor.UpperLeft);
+			_kit.Text(soon, "More programs are coming", 24, 14, Inner - 48, 44, 32, Palette.Cream, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(soon, "Waiter Cloud is the first program. Others will follow, each for one job of the shop, and you will work with their screens too.", 24, 62, Inner - 48, 76, 23, Palette.Cream, TextAnchor.UpperLeft);
 			_kit.Text(panel, "Waiter Cloud in your shop today", Left, 332, Inner, 40, 27, Palette.Brand, TextAnchor.MiddleLeft, true, false);
 			var rows = new[]
 			{
@@ -465,7 +483,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < rows.Length; i++)
 			{
 				var y = 376 + i * 57;
-				if (i % 2 == 0) _kit.Card("Stripe", panel, Left - 10, y, Inner + 20, 54, Palette.Oat, 0.5f);
+				if (i % 2 == 0) _kit.Stripe(panel, Left - 10, y, Inner + 20, 54);
 				_kit.Text(panel, rows[i].Item1, Left + 4, y, 170, 54, 24, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 				_kit.Text(panel, rows[i].Item2, Left + 184, y, Inner - 190, 54, 22, Palette.Ink, TextAnchor.MiddleLeft, false, false);
 			}
@@ -565,7 +583,7 @@ namespace WebArtWork.CoffeeShop
 			if (_report == 3) return _goals.Fill(panel, Left, 162, Inner, rebuild);
 			if (_report == InvestorsTab) return _investors.Fill(panel, Left, 162, Inner, rebuild);
 			if (_report == 2) return _bills.Fill(panel, Left, 160, Inner, rebuild);
-			var names = new[] { "Served", "Left without coffee", "Sales", "Ingredients", "Thrown away", "Wages", "Social tax for the team", "Rent", "Electricity", "Software", "Taxes", "Fines", "Machines and service", "Card fees", "Failures and theft", "Interest and partner", "Brand and ads", "Profit" };
+			var names = new[] { "Served", "Left without coffee", "Sales", "Ingredients", "Thrown away", "Wages", "Social tax for the team", "Rent", "Electricity", "CRM", "Taxes", "Fines", "Machines and service", "Card fees", "Failures and theft", "Interest and partner", "Brand and ads", "Profit" };
 			const float line = 22.6f;
 			var heads = new[] { "Today", "Yesterday", "All time" };
 			var cells = new Text[names.Length, heads.Length];
@@ -574,7 +592,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				var y = 186 + r * line;
 				var last = r == names.Length - 1;
-				if (r % 2 == 0) _kit.Card("Stripe", panel, Left - 10, y, Inner + 20, line, Palette.Oat, 0.4f);
+				if (r % 2 == 0) _kit.Stripe(panel, Left - 10, y, Inner + 20, line);
 				_kit.Text(panel, names[r], Left, y, 260, line, 20, Palette.Ink, TextAnchor.MiddleLeft, last, false);
 				for (var c = 0; c < heads.Length; c++) cells[r, c] = _kit.Text(panel, "", 292 + c * 158, y, 148, line, 20, Palette.Ink, TextAnchor.MiddleRight, last, false);
 			}

@@ -98,7 +98,7 @@ namespace WebArtWork.CoffeeShop
 				_kit.Text(card, person.Name, 18, 8, 210, 36, 26, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 				_kit.Text(card, Say.It("Skill {0}%", Math.Round(person.Skill * 100)), 230, 8, 160, 36, 22, person.Skill >= 1.05 ? Palette.Good : person.Skill < 0.9 ? Palette.Danger : Palette.Ink, TextAnchor.MiddleLeft, true, false);
 				_kit.Text(card, Say.It("{0} a day", UiKit.Money(Business.PriceOf(person))), 18, 44, 210, 30, 21, Palette.Ink, TextAnchor.MiddleLeft, false, false);
-				_kit.Text(card, person.StartDay <= Business.Day ? Say.It("Starts today") : Say.It("Starts on day {0}", person.StartDay), 230, 44, 170, 30, 19, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+				_kit.Text(card, person.StartDay <= Business.Day ? Say.It("Starts today") : Say.It("Starts on {0}", Business.Written(person.StartDay)), 230, 44, 170, 30, 19, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 				_kit.Text(card, Say.It("Learns: {0}", Say.It(role.Subjects)), 18, 78, width - 170, 28, 17, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 				var button = _kit.Button(card, "Hire", width - 142, 30, 126, 56, UiKit.Look.Primary, () => _game.Hire(person), 25);
 				button.name = "Hire " + person.Id;
@@ -217,9 +217,9 @@ namespace WebArtWork.CoffeeShop
 		{
 			var business = Business;
 			if (business.IsIdle(person)) return (Say.It("On the phone"), true);
-			if (person.LeavingDay > 0) return (Say.It("Leaves on day {0}", person.LeavingDay), true);
-			if (person.StartDay > business.Day) return (Say.It("Starts on day {0}", person.StartDay), false);
-			if (person.SickUntil >= business.Day) return (Say.It("Ill until day {0}", person.SickUntil), true);
+			if (person.LeavingDay > 0) return (Say.It("Leaves on {0}", business.Written(person.LeavingDay)), true);
+			if (person.StartDay > business.Day) return (Say.It("Starts on {0}", business.Written(person.StartDay)), false);
+			if (person.SickUntil >= business.Day) return (Say.It("Ill until {0}", business.Written(person.SickUntil)), true);
 			if (Business.WantsRaise(person)) return (Say.It("Wants {0} a day", UiKit.Money(Business.FairWage(person))), true);
 			if (person.Contract == Contract.Outsourced) return (Say.It("Works from outside"), false);
 			if (!business.IsHere(person)) return (Say.It("Has time off"), false);
@@ -241,7 +241,7 @@ namespace WebArtWork.CoffeeShop
 			var pages = Math.Max(1, (team.Count + Rows - 1) / Rows);
 			_page %= pages;
 
-			var today = (int)((Business.Day - 1) % 7);
+			var today = Business.WeekdayOf(Business.Day);
 			for (var day = 0; day < 7; day++)
 				_kit.Text(panel, Days[day], Left + names + day * dayWidth, 160, cell * 2, 28, 19, day == today ? Palette.Brand : Palette.Muted, TextAnchor.MiddleCenter, day == today, false);
 			_kit.Text(panel, "Hours", Left + names + 7 * dayWidth, 160, Inner - names - 7 * dayWidth, 28, 18, Palette.Muted, TextAnchor.MiddleRight, false, false);
@@ -267,7 +267,7 @@ namespace WebArtWork.CoffeeShop
 			return () =>
 			{
 				if (Business.Day != day0 || Business.IdleVersion != version) { rebuild(); return; }
-				UiBuilder.SetText(wages, Say.It("Earned and not paid yet: {0}. Pay day: {1}.", UiKit.Money(Business.State.WagesOwed), Business.NextPayDay));
+				UiBuilder.SetText(wages, Say.It("Earned and not paid yet: {0}. Pay day: {1}.", UiKit.Money(Business.State.WagesOwed), Business.Written(Business.NextPayDay)));
 			};
 		}
 

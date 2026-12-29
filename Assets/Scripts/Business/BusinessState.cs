@@ -192,6 +192,8 @@ namespace WebArtWork.CoffeeShop
 	public sealed class BusinessState
 	{
 		public double Cash = Catalog.StartingCash;
+		/// <summary>The date of the first day, in days since 1 January 1970; 0 before it was given one.</summary>
+		public long StartDate;
 		public bool Open;
 		/// <summary>Why the shop was closed by the game (out of money); null otherwise.</summary>
 		public string ClosedReason;
@@ -221,6 +223,9 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The last price for the whole menu. A save from before the menu has only this.</summary>
 		public int PriceLevel = 1;
 		public List<MenuLine> Menu = new List<MenuLine>();
+		/// <summary>What the player added to the common menu.</summary>
+		public List<OwnItem> OwnItems = new List<OwnItem>();
+		public int LastOwnItem;
 		/// <summary>A drink with a dessert or a sandwich is cheaper; everything is cheaper in the quiet hours.</summary>
 		public bool Combo;
 		public bool HappyHour;
@@ -326,11 +331,15 @@ namespace WebArtWork.CoffeeShop
 		public int HourServed;
 		public int HourLost;
 
-		/// <summary>What the player's own work prepared: desserts in the display, and open minutes of advertising, a watched stock and books in order.</summary>
+		/// <summary>Posts that wait for their day, how many the owner wants a week, and how people talk about the page: from -1, tired of it, to 1.</summary>
+		public List<PlannedPost> Planned = new List<PlannedPost>();
+		public int PostsAWeek = 4;
+		public double Buzz;
+
+		/// <summary>What the player's own work prepared: desserts in the display, and open minutes of a watched stock and books in order.</summary>
 		public int FreshDesserts;
 		/// <summary>What the flour, eggs and butter in them had cost.</summary>
 		public double FreshDessertsValue;
-		public int AdMinutes;
 		public int SupplyMinutes;
 		public int BookMinutes;
 

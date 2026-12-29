@@ -167,7 +167,10 @@ namespace WebArtWork.CoffeeShop.Tests
 					{
 						business.WantsOrder = works;
 						business.Advance(1);
-						if (works && i % 25 == 24) business.FinishWork(1);
+						if (!works || i % 25 != 24) continue;
+						// One post a day; the rest of the time nobody makes more of them.
+						if (role.Id == RoleIds.Marketing && i % Business.DayTicks == 124) business.Draft = new PostDraft { Subject = "Display", Text = SocialTexts.Posts[0].Right };
+						business.FinishWork(1);
 					}
 					return business.Worth;
 				}
@@ -194,20 +197,20 @@ namespace WebArtWork.CoffeeShop.Tests
 			}
 			var away = Prepared();
 			var watched = Prepared();
-			Assert.Greater(away.State.AdMinutes, 0);
+			Assert.Greater(away.State.SupplyMinutes, 0);
 			away.Advance(1700);
 			for (var i = 0; i < 1700; i++) watched.Advance(1);
 			Assert.AreEqual(JsonConvert.SerializeObject(watched.State), JsonConvert.SerializeObject(away.State));
-			Assert.AreEqual(0, away.State.AdMinutes);
+			Assert.AreEqual(0, away.State.SupplyMinutes);
 		}
 
 		[Test]
 		public void PreparedWork_HasALimit()
 		{
 			var business = NewShop();
-			business.StartShift(RoleIds.Marketing);
+			business.StartShift(RoleIds.Purchasing);
 			for (var i = 0; i < 50; i++) business.FinishWork(1);
-			Assert.AreEqual(Business.MostMinutes, business.State.AdMinutes);
+			Assert.AreEqual(Business.MostMinutes, business.State.SupplyMinutes);
 			business.StartShift(RoleIds.PastryCook);
 			for (var i = 0; i < 50; i++) business.FinishWork(1);
 			Assert.AreEqual(Business.MostDesserts, business.State.FreshDesserts);
@@ -241,7 +244,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var json = Newtonsoft.Json.Linq.JObject.FromObject(NewShop().State);
 			foreach (var name in new[] { "FreshDesserts", "AdMinutes", "SupplyMinutes", "BookMinutes", "Learned", "Shown" }) json.Remove(name);
 			var state = json.ToObject<BusinessState>();
-			Assert.AreEqual(0, state.AdMinutes);
+			Assert.AreEqual(0, state.SupplyMinutes);
 			Assert.IsFalse(new Business(state).WasShown(RoleIds.Barista));
 			Assert.IsTrue(state.Open);
 		}

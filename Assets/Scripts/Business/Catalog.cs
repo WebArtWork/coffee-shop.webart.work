@@ -151,6 +151,8 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>On receipts and in saves: never rename it.</summary>
 		public string Id;
 		public string Name;
+		/// <summary>The common drink that one of the player is made like; null for a common one.</summary>
+		public Drink Like;
 		public int Price;
 		/// <summary>How many of a hundred guests want it, and how that changes over the day. Game numbers.</summary>
 		public double Taste, Morning = 1, Noon = 1, Evening = 1;
@@ -162,7 +164,7 @@ namespace WebArtWork.CoffeeShop
 		public Part[] Recipe;
 
 		/// <summary>Made with the coffee machine or its steam, and with ground coffee.</summary>
-		public bool Machine => Id != "tea" && Id != "filter" && Id != "lemonade";
+		public bool Machine => Like != null ? Like.Machine : Id != "tea" && Id != "filter" && Id != "lemonade";
 		public bool Beans
 		{
 			get
@@ -206,7 +208,7 @@ namespace WebArtWork.CoffeeShop
 			new Role { Id = RoleIds.PastryCook, Name = "Pastry cook", Limit = 1, DayWage = 1300, Outside = 800, Duty = "Makes desserts, sandwiches and pastries for the display.", Effect = "Desserts cost less to make and sell almost twice as often.", Subjects = "Cooking, Chemistry, Maths" },
 			new Role { Id = RoleIds.Purchasing, Name = "Purchasing manager", Limit = 1, DayWage = 1000, Outside = 450, Duty = "Orders beans, milk and cups, and watches stock and expiry dates.", Effect = "Buys straight from the makers: about 15% cheaper.", Subjects = "Maths, Business" },
 			new Role { Id = RoleIds.Accountant, Name = "Accountant", Limit = 1, DayWage = 700, Outside = 50, Duty = "Keeps the records, pays taxes and salaries, and files reports on time.", Effect = "Almost no fines, and reports are never late.", Subjects = "Maths, Business, Informatics" },
-			new Role { Id = RoleIds.Marketing, Name = "Marketing specialist", Limit = 1, DayWage = 1100, Outside = 600, Duty = "Runs social networks and advertising, and finds out what brings customers.", Effect = "About 35% more people walk in.", Subjects = "Business, Ukrainian language, Informatics" },
+			new Role { Id = RoleIds.Marketing, Name = "Marketing specialist", Limit = 1, DayWage = 1100, Outside = 600, Duty = "Runs social networks and advertising, and finds out what brings customers.", Effect = "Keeps the page alive and the shop known. Half a day is enough for one shop.", Subjects = "Business, Ukrainian language, Informatics" },
 			new Role { Id = RoleIds.Cleaner, Name = "Cleaner", Limit = 1, DayWage = 600, Outside = 350, Duty = "Keeps the rooms clean and uses cleaning products safely.", Effect = "Keeps the shop clean when it gets busy.", Subjects = "Chemistry, Biology" },
 			// EduDB does not list this one: the owner of the game asked for it on 2026-12-29.
 			new Role { Id = RoleIds.Waiter, Name = "Waiter", Limit = 1, DayWage = 700, Duty = "Takes orders at the tables, brings them and clears the tables.", Effect = "Guests at the tables order dessert more often, and tables get clean sooner.", Subjects = "Ukrainian language, English language, Maths" },

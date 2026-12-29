@@ -101,21 +101,23 @@ namespace WebArtWork.CoffeeShop
 
 		protected override void Plan(Order order)
 		{
-			var name = order.Drink.Name;
+			// A drink of the player is made like the common one, with something added.
+			var name = (order.Drink.Like ?? order.Drink).Name;
+			var called = order.Drink.Name;
 			var guest = order.Regular;
 			var usual = guest != null && guest.Drink == order.Drink.Id;
-			Note = usual && guest.Known ? Say.It("{0} is here: the usual!", Say.It(guest.Name)) : guest != null ? Say.It("{0} orders: {1}", Say.It(guest.Name), Say.It(name)) : Say.It("Order: {0}", Say.It(name));
+			Note = usual && guest.Known ? Say.It("{0} is here: the usual!", Say.It(guest.Name)) : guest != null ? Say.It("{0} orders: {1}", Say.It(guest.Name), Say.It(called)) : Say.It("Order: {0}", Say.It(called));
 			Skill = Learning.Find(RoleIds.Barista, name);
 			if (usual && guest.Known)
 			{
-				var options = new List<string> { Say.It(name) };
+				var options = new List<string> { Say.It(called) };
 				var first = Random.Next(Catalog.Drinks.Count);
 				for (var i = 0; options.Count < 3; i++)
 				{
 					var other = Catalog.Drinks[(first + i) % Catalog.Drinks.Count];
 					if (other.Id != order.Drink.Id && Business.OnMenu(other.Id).On || i > Catalog.Drinks.Count) options.Add(Say.It(other.Name));
 				}
-				Ask(Spot.HandOver, Say.It("The usual?"), Say.It(guest.Name), Say.It("Hello! The usual, please. What does this guest drink?"), Say.It("It is always: {0}.", Say.It(name)), Item.None, options.ToArray());
+				Ask(Spot.HandOver, Say.It("The usual?"), Say.It(guest.Name), Say.It("Hello! The usual, please. What does this guest drink?"), Say.It("It is always: {0}.", Say.It(called)), Item.None, options.ToArray());
 			}
 			Add(StepKind.Do, Spot.Cups, Say.It("Take a cup")).Tip = Say.It("Every drink starts with a clean cup. They are by the grinder.");
 			// These two need no coffee.
@@ -146,7 +148,7 @@ namespace WebArtWork.CoffeeShop
 			// The more foam a drink has, the longer the milk is steamed.
 			if (name == "Flat white") Add(StepKind.Timing, Spot.Steamer, Say.It("Steam the milk: almost no foam"), Timings.FlatWhiteMilk, Item.Coffee, ShopSound.Pour).Tip = Say.It("A flat white has almost no foam. Stop at 15 to 19 seconds.");
 			if (name == "Iced latte") Add(StepKind.Do, Spot.Milk, Say.It("Add ice and cold milk"), Item.Coffee, ShopSound.Pour).Tip = Say.It("Ice first, then cold milk from the fridge. Nothing is steamed.");
-			if (name == "Seasonal latte") Add(StepKind.Do, Spot.Cups, Say.It("Add the syrup of the season"), Item.Coffee, ShopSound.Pour).Tip = Say.It("One pump of syrup, before the milk. Then it mixes by itself.");
+			if (Array.Exists(order.Drink.Recipe, p => Catalog.Ingredients[p.Goods].Id == GoodsIds.Syrup)) Add(StepKind.Do, Spot.Cups, Say.It("Add the syrup of the season"), Item.Coffee, ShopSound.Pour).Tip = Say.It("One pump of syrup, before the milk. Then it mixes by itself.");
 			if (name == "Latte" || name == "Cocoa" || name == "Matcha latte" || name == "Seasonal latte") Add(StepKind.Timing, Spot.Steamer, Say.It("Steam the milk: a little foam"), Timings.LatteMilk, Item.Coffee, ShopSound.Pour).Tip = Say.It("A latte has a little foam. Stop at 20 to 24 seconds.");
 			if (name == "Cappuccino") Add(StepKind.Timing, Spot.Steamer, Say.It("Steam the milk: a lot of foam"), Timings.CappuccinoMilk, Item.Coffee, ShopSound.Pour).Tip = Say.It("A cappuccino needs a lot of foam: 25 to 30 seconds. Longer burns the milk.");
 			Add(StepKind.Do, Spot.HandOver, Say.It("Hand over the drink"), Item.Coffee, ShopSound.Coin).Tip = Say.It("Put it on the green tray, look at the guest and smile.");

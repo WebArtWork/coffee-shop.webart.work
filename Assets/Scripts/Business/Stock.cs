@@ -92,6 +92,19 @@ namespace WebArtWork.CoffeeShop
 			return need > 0 && Left(id) < need * (OpenTicks - TickOfDay) / OpenTicks * 0.9;
 		}
 
+		/// <summary>Goods below the rule they are ordered by, the shortest first.</summary>
+		public List<Ingredient> RunsLow()
+		{
+			var low = new List<Ingredient>();
+			foreach (var goods in Catalog.Ingredients)
+			{
+				var used = UsedPerDay(goods.Id);
+				if (used > 0 && (RunsOutToday(goods.Id) || Left(goods.Id) < used * RuleOf(goods.Id).Level)) low.Add(goods);
+			}
+			low.Sort((a, b) => (Left(a.Id) / UsedPerDay(a.Id)).CompareTo(Left(b.Id) / UsedPerDay(b.Id)));
+			return low;
+		}
+
 		public bool SomethingRunsOut
 		{
 			get
@@ -325,7 +338,7 @@ namespace WebArtWork.CoffeeShop
 			// About two of three guests sit down, and those take a dessert more often.
 			var desserts = DessertShare * (1 + 0.8 * Best(RoleIds.PastryCook)) * _dessertTaste * ServiceDesserts;
 			// Also before the first ones have come.
-			_perGuest[Sandwiches] += SandwichShare * SnackTaste(SandwichOnMenu, Catalog.SandwichPrice);
+			_perGuest[Sandwiches] += SandwichShare * SnackTaste(Snack.Sandwich, false);
 			if (Best(RoleIds.PastryCook) == 0) _perGuest[ReadyDesserts] += desserts;
 			else foreach (var part in Catalog.DessertRecipe) _perGuest[part.Goods] += part.Amount * desserts;
 		}

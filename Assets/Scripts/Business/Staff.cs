@@ -34,8 +34,8 @@ namespace WebArtWork.CoffeeShop
 		const int FirstDays = 5;
 
 		/// <summary>The team changes at the change of the shift.</summary>
-		int SlotNow => (int)((Day - 1) % 7) * 2 + (TickOfDay < HalfTicks ? 0 : 1);
-		long Week => (Day - 1) / 7;
+		int SlotNow => WeekdayOf(Day) * 2 + (TickOfDay < HalfTicks ? 0 : 1);
+		long Week => (Day - 1 + WeekdayOf(1)) / 7;
 
 		static readonly string[] InHalves = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(Catalog.Roles, r => r.FirstDay), r => r.Id));
 
@@ -93,13 +93,13 @@ namespace WebArtWork.CoffeeShop
 			return empty;
 		}
 
-		const double HalfTimeEffect = 0.65, OutsideEffect = 0.60;
+		const double HalfTimeEffect = 0.65, HalfTimeMarketing = 0.90, OutsideEffect = 0.60;
 
 		/// <summary>New people are slower in their first days, and who comes for half a day or from outside does less.</summary>
 		static double Able(Employee employee)
 		{
 			var skill = employee.HiredDay >= 0 && employee.DaysWorked < FirstDays && employee.Contract != Contract.Outsourced ? employee.Skill * (0.8 + 0.04 * employee.DaysWorked) : employee.Skill;
-			return employee.Contract == Contract.FullTime ? skill : skill * (employee.Contract == Contract.HalfTime ? HalfTimeEffect : OutsideEffect);
+			return employee.Contract == Contract.FullTime ? skill : skill * (employee.Contract == Contract.Outsourced ? OutsideEffect : employee.RoleId == RoleIds.Marketing ? HalfTimeMarketing : HalfTimeEffect);
 		}
 
 		/// <summary>The skill of the role over a whole week, as it is planned.</summary>
@@ -245,12 +245,12 @@ namespace WebArtWork.CoffeeShop
 			var halves = WorksInHalves(sick.RoleId);
 			for (var slot = SlotNow / 2 * 2; slot < WeekSlots; slot++)
 			{
-				if ((sick.Week >> slot & 1) == 0 || Day + slot / 2 - (Day - 1) % 7 > sick.SickUntil) continue;
+				if ((sick.Week >> slot & 1) == 0 || Day + slot / 2 - WeekdayOf(Day) > sick.SickUntil) continue;
 				sick.Week &= ~(1 << slot);
 				Employee best = null;
 				foreach (var other in State.Team)
 				{
-					if (other == sick || other.RoleId != sick.RoleId || (other.Week >> slot & 1) != 0 || !CanWork(other, Day + slot / 2 - (Day - 1) % 7)) continue;
+					if (other == sick || other.RoleId != sick.RoleId || (other.Week >> slot & 1) != 0 || !CanWork(other, Day + slot / 2 - WeekdayOf(Day))) continue;
 					if (Bits(other.Week) >= (halves ? HalvesOfAWeek + 2 : (DaysOfAWeek + 1) * 2)) continue;
 					if (best == null || Bits(other.Week) < Bits(best.Week)) best = other;
 				}
@@ -275,7 +275,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < s.Team.Count; i++)
 			{
 				var employee = s.Team[i];
-				if (employee.Contract == Contract.Outsourced || !CanWork(employee, Day) || (employee.Week >> (int)((Day - 1) % 7) * 2 & 3) == 0) continue;
+				if (employee.Contract == Contract.Outsourced || !CanWork(employee, Day) || (employee.Week >> WeekdayOf(Day) * 2 & 3) == 0) continue;
 				// Tired people are ill more often.
 				if (Chance.Of(NumberOf(employee, Day), 220) >= 0.008 * (1.7 - employee.Mood)) continue;
 				employee.SickUntil = Day + 1 + (int)(Chance.Of(NumberOf(employee, Day), 221) * 4);
@@ -294,7 +294,7 @@ namespace WebArtWork.CoffeeShop
 			var lost = guests == 0 ? 0 : day.Lost / (double)guests;
 			var manager = Here(RoleIds.Manager) > 0;
 			var worked = 0;
-			var today = (int)((Day - 1) % 7) * 2;
+			var today = WeekdayOf(Day) * 2;
 			foreach (var employee in s.Team)
 			{
 				if (employee.StartDay > Day || employee.Contract == Contract.Outsourced) continue;
@@ -315,7 +315,7 @@ namespace WebArtWork.CoffeeShop
 			}
 			if (worked > 0) RecordNormal(SoftwareIds.Shifts, ActivityIds.ShiftWorked, 0, worked);
 			WhoLeaves();
-			if ((Day - 1) % 7 == 6)
+			if (WeekdayOf(Day) == 6)
 				foreach (var employee in s.Team)
 				{
 					var hours = OvertimeOf(employee);
