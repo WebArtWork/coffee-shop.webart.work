@@ -115,6 +115,7 @@ namespace WebArtWork.CoffeeShop
 			var kitchen = new List<VRoomThing>(Reachable(RoomTags.Worktop));
 			kitchen.AddRange(Reachable(RoomTags.Oven));
 			PastryCook = StandAt(kitchen, 0, Flat(Baristas[0].At));
+			Chef = StandAt(kitchen, 1, Flat(PastryCook.At));
 			var desks = Reachable(RoomTags.Desk);
 			Desks = new Stand[3];
 			for (var i = 0; i < 3; i++) Desks[i] = StandAt(desks, i, Flat(PastryCook.At));
@@ -124,6 +125,8 @@ namespace WebArtWork.CoffeeShop
 			// ---- The side of the guests ----
 			var displays = All(RoomTags.Display);
 			Display = Up((displays.Count > 0 ? InFront(displays[0], 1f) : null) ?? Free(guest, 0.6f, InHall));
+			Pickup = PickupAt(guest);
+			PickupInside = Up(StandNear(Flat(Pickup.At) + _toStaff * 0.8f));
 			var manager = Take(Free(guest - _toStaff * 0.6f, 1.3f, InHall));
 			Manager = new Stand(Up(manager), Look(manager, _counter));
 			var owner = Take(Free(_inside, 1.1f, InHall));
@@ -182,6 +185,22 @@ namespace WebArtWork.CoffeeShop
 				map.BlockBox(thing.Floor, new Vector2(thing.Size.x, thing.Size.z), thing.Piece.Angle, RoomTags.Of(thing.Model) == RoomTags.Seat ? 0.08f : Person);
 			}
 			return map;
+		}
+
+		/// <summary>On the piece of the counter that is far enough from the till; without one, next to the till.</summary>
+		SpotPlace PickupAt(Vector2 guest)
+		{
+			VRoomThing best = null;
+			var nearest = float.MaxValue;
+			foreach (var counter in All(RoomTags.Counter))
+			{
+				if (!(InFront(counter, 1f) is Vector2 stand) || !InHall(stand)) continue;
+				var far = (stand - guest).magnitude;
+				if (far < 0.9f || far >= nearest) continue;
+				(best, nearest) = (counter, far);
+			}
+			if (best == null) return new SpotPlace(Up(guest + _toStaff * 0.55f + new Vector2(_toStaff.y, -_toStaff.x) * 0.45f, 1.08f), BesideTill);
+			return new SpotPlace(Up(best.Floor + best.Front * Mathf.Max(0f, best.Size.z / 2f - 0.18f), best.Top + 0.01f), Up(InFront(best, 1f).Value));
 		}
 
 		// ---- Finding places ----
@@ -389,6 +408,7 @@ namespace WebArtWork.CoffeeShop
 				case RoleIds.Barista: return Baristas[0].At;
 				case RoleIds.Cashier: return Cashiers[0].At;
 				case RoleIds.PastryCook: return PastryCook.At;
+				case RoleIds.Chef: return Chef.At;
 				case RoleIds.Manager: return Manager.At;
 				case RoleIds.Accountant: return Desks[0].At;
 				case RoleIds.Marketing: return Desks[1].At;

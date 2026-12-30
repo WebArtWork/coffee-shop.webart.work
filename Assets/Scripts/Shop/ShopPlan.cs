@@ -32,7 +32,11 @@ namespace WebArtWork.CoffeeShop
 		public Vector3 Display;
 		public Vector3 StreetLeft = ShopPlaces.StreetLeft, StreetRight = ShopPlaces.StreetRight;
 		public Stand[] Cashiers, Baristas, Desks;
-		public Stand PastryCook, Manager, OwnerFree;
+		public Stand PastryCook, Chef, Manager, OwnerFree;
+		/// <summary>The shelf for orders from the phone, on the counter, and where a guest stands to take one.</summary>
+		public SpotPlace Pickup;
+		/// <summary>And where the team stands to put one there.</summary>
+		public Vector3 PickupInside;
 		public Vector3[] CleanerStops;
 		/// <summary>Where a colleague waits who only watches.</summary>
 		public Vector3 Rest;
@@ -94,8 +98,12 @@ namespace WebArtWork.CoffeeShop
 			Baristas = Facing(ShopPlaces.Baristas);
 			Desks = Facing(ShopPlaces.Desks);
 			PastryCook = new Stand(ShopPlaces.PastryCook, 180f);
+			Chef = new Stand(ShopPlaces.Chef, 0f);
 			Manager = new Stand(ShopPlaces.Manager, 235f);
 			OwnerFree = new Stand(ShopPlaces.OwnerFree, 60f);
+			// Between the cups and the desserts, where the counter is free and the queue does not stand.
+			Pickup = new SpotPlace(new Vector3(4.05f, 1.07f, 2.44f), new Vector3(4.05f, 0f, 1.6f));
+			PickupInside = new Vector3(4.05f, 0f, ShopPlaces.StaffZ);
 			// Behind the counter, next to the way out, where nobody works.
 			Rest = new Vector3(-1.3f, 0f, 3.6f);
 			CleanerStops = new[]
@@ -152,7 +160,7 @@ namespace WebArtWork.CoffeeShop
 
 		public override Vector3 Aside(string roleId, Vector3 start)
 		{
-			if (start.z > 3f && start.x > -1f) return roleId == RoleIds.PastryCook ? new Vector3(start.x, 0f, 3.25f) : new Vector3(start.x - 0.55f, 0f, 4.1f);
+			if (start.z > 3f && start.x > -1f) return roleId == RoleIds.PastryCook || roleId == RoleIds.Chef ? new Vector3(start.x, 0f, 3.25f) : new Vector3(start.x - 0.55f, 0f, 4.1f);
 			return roleId == RoleIds.Cleaner ? new Vector3(-2.4f, 0f, 2.6f) : start;
 		}
 

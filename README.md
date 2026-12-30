@@ -13,51 +13,58 @@ Single player, for Windows and Android. Built with Unity 6000.7 on the [IT Kamia
 1. Choose an interior: Cozy Corner, City Loft or Green Garden, or open your own room from VRoom by its project id (`Interior`, then `VRoom`).
 2. Choose a plan of [Waiter Cloud](https://waiter.cloud), the software of Web Art Work: Start (690 hryvnias a month) has the till, and nobody can pay without it.
 3. Open the door. You work alone at first: at the till and at the coffee machine.
-4. Hire people when the queue gets long. The roles, their duties and the subjects they learn come from EduDB: barista, cashier, manager, pastry cook, purchasing manager, accountant, marketing specialist and cleaner.
+4. Hire people when the queue gets long. The roles, their duties and the subjects they learn come from EduDB: barista, cashier, manager, pastry cook, purchasing manager, accountant, marketing specialist and cleaner. We added the waiter and the chef, because many coffee shops have them and EduDB does not list them yet.
 5. Take the plan Pro (1,290 a month) when the shop grows: it adds stock, money and reports with tax records.
-6. Work in the shop yourself: press Work, choose any of the eight roles and do its job in first person. Or go in as the owner, or as a client.
+6. Work in the shop yourself: press Work, choose any of the ten roles and do its job in first person. Or go in as the owner, or as a client.
 7. Close the game. The shop goes on without you, with the same rules as when you watch.
 
 **Guests do not wait for ever.** Each one has their own patience. If you stand still in a shift, or somebody of the team sits in the phone, guests leave, and bad reviews name the person they are about. Talk to that person, or let them go. Good service brings good reviews.
 
 **The shop has its own page** (press Page): your posts with the photos you took, followers and likes, and what guests write. You can answer each review. It lives only inside the game.
 
-A new player is not alone. The person you hired for the role (or a trainer) shows the first task, then tells you what to do, then only checks. After ten good lattes you make a latte by heart: no colleague, no markers, no list. Every drink and dessert is learned by itself.
+**Posts are planned.** `Posts` on the tablets of the manager and the owner and on the phone of the marketing specialist shows the next ten days. A post goes out at 10:00 of its day; move it, post it now or throw it away. The specialist makes four a week by default, as much as advice for small shops says ([Buffer](https://buffer.com/resources/social-media-frequency-guide/) and [Shopify](https://www.shopify.com/blog/how-often-post-instagram): three to five a week). More than five a week tires the followers. A single shop needs only a few hours of this work a week, so half a week of a specialist is enough.
 
-**Everybody has a device with Waiter Cloud**, and the work stands there, not in a corner of the screen:
+A new player is not alone. The person you hired for the role (or a trainer) shows the first task, then tells you what to do, then only checks. After ten good lattes you make a latte by heart: no colleague and no markers. Every drink and dessert is learned by itself.
+
+**Everybody has a device with Waiter Cloud.** It shows what the business needs: what to make, where to put it, what is missing. How to do it is never written there. While you learn, a colleague tells you, and later you know it yourself:
 
 | Who | Device | What it shows |
 | --- | --- | --- |
-| Barista | The order screen over the coffee machine | The order, step by step, and the queue |
+| Barista | The order screen over the coffee machine | What to make now and where to put it: the queue, online orders or a table |
 | Cashier | The till beside the guest | The order, the payment and the queue |
-| Pastry cook | The tablet on the wall | The recipe |
-| Cleaner | A watch | An arrow to the next place, how far it is and what to do |
-| Manager | A phone | Tasks and new alerts, with the apps Shop (doors, menu, stock), Alerts and Page |
-| Owner | A phone | The day in numbers and what to do next, with the apps Reports, Alerts and Page |
-| Everybody else | A phone | Tasks |
+| Pastry cook | The tablet on the wall | What the display needs next and how much is in stock |
+| Chef | The screen in the kitchen | What to cook now, for which table |
+| Waiter | A phone | The tables: who calls, who has ordered |
+| Cleaner | A watch | An arrow to the next place and how far it is |
+| Manager | A tablet | The shop in numbers and who needs help, with the apps Dashboard, Shop (doors, menu), Stock, Brand, Posts, Alerts and Page |
+| Owner | A tablet | The day in numbers, with the apps Dashboard, Reports, Stock, Brand, Posts, Alerts, Service and Page |
+| Everybody else | A phone | Their part: stock, bills or posts |
 
-Every role can take out the phone (`Phone`, or V) and look at the page of the shop. Only the owner sees the reports. From above, open the two phones with `Phone` next to Manager and Owner in `Work`.
+The barista, the pastry cook and the chef have the app Recipes: what goes into each item.
 
-**Come as a client** to test your own shop: choose from the menu behind the QR code, stand in the real queue, get the drink your team makes and find a table. Then your phone shows an honest review: the waiting, the coffee, how clean it is and the room. It is only for you and does not change the rating.
+Every role can take out the phone or the tablet (its button, or V) and look at the page of the shop. Only the owner sees the reports. From above, open the two tablets with `Tablet` next to Manager and Owner in `Work`.
+
+**Come as a client** to test your own shop, in one of three ways: stand in the queue and tell the cashier what you want, order from the phone for a time and take it from the shelf at the bar, or sit down, scan the QR code or call the waiter. Drink it at your table or take it with you in one package. Then your phone shows an honest review: the waiting, the coffee, how clean it is and the room. It is only for you and does not change the rating.
 
 | Role | What you do | What it brings |
 | --- | --- | --- |
 | Barista | Take a cup, grind, pull, steam and hand over | The sale and a tip |
 | Cashier | Enter the order, add it up, take the card or give change, count the drawer in the last hour | The sale and a tip, fewer mistakes with cash the next day |
 | Manager | Listen to a guest or a colleague, answer, fix the problem | Rating |
-| Pastry cook | Follow the recipe, mix, bake, fill the display | Fresh desserts, more dessert sales |
-| Purchasing manager | Count the real stock, choose the best offer | A real order of what is missing, cheaper, and less waste for a while |
+| Pastry cook | Fill croissants, cut cakes, fill ice cream, keep the display full. Half a day is enough | Cheaper desserts, more dessert sales |
+| Chef | Cook omelettes, pancakes and waffles for guests at the tables | Hot dishes on the menu |
+| Purchasing manager (not a must: the manager or the owner can order) | Count the real stock, choose the best offer | A real order of what is missing, cheaper, and less waste for a while |
 | Accountant | Take the papers, sort them, work out the profit | The next bill is paid, fewer fines for a while |
-| Marketing specialist | Photograph the shop, write and publish a post | More guests for a while |
+| Marketing specialist | Photograph the shop, write a post and plan it | A page with a steady rhythm |
 | Cleaner | Choose a safe product, mop, wipe a table | A cleaner shop |
 
 One real second is one minute in the shop. A business day lasts 12 and a half real minutes. Closing the shop (not the game) stops the clock.
 
-**Controls:** drag or W A S D to move, mouse wheel or pinch to zoom, Esc for the menu. In a role: W A S D and the mouse to walk and look, E or the left button to work (hold it to mix and mop), V for the phone, Esc for a break. On a phone: the stick, a drag to look, and the button.
+**Controls:** drag or W A S D to move, mouse wheel or pinch to zoom, Esc for the menu. In a role: W A S D and the mouse to walk and look, E or the left button to work (hold it to mix and mop), V for the phone or the tablet, Esc for a break. On a phone: the stick, a drag to look, and the button.
 
 ## What goes wrong
 
-Every shop loses some money. Good people, a manager and the right plan make it less, and each part of Waiter Cloud records its failures as negative activities (`Alerts` on the phones of the manager and the owner). Stock and accounting come with Pro. Without them the money is still gone, and nobody knows why.
+Every shop loses some money. Good people, a manager and the right plan make it less, and each part of Waiter Cloud records its failures as negative activities (`Alerts` on the tablets of the manager and the owner). Stock and accounting come with Pro. Without them the money is still gone, and nobody knows why.
 
 | Part | Records |
 | --- | --- |
@@ -76,13 +83,13 @@ At closing time the program also record the normal day: sales, ingredients, taxe
 
 Every drink and dessert has a recipe: an espresso is 18 g of beans and one cup. The goods are real: they are bought, they wait on the shelf with a date, the oldest is used first, and what is out of date is thrown away at night. What is sold out cannot be sold: the guest takes something else or leaves.
 
-Goods are ordered by themselves, a little too much. On the phone of the manager, in `Shop`, then `Stock`, you see how many days each one lasts and what is on its way, and you can set your own rule, choose the supplier, or call a courier who comes in an hour for a quarter more. Stock control and a purchasing manager order better, so less is thrown away.
+Goods are ordered by themselves, a little too much. On the tablet of the manager, in the app `Stock`, you see how many days each one lasts and what is on its way, and you can set your own rule, choose the supplier, or call a courier who comes in an hour for a quarter more. Stock control and a purchasing manager order better, so less is thrown away.
 
 Prices, dates and pack sizes are game numbers close to a wholesale shop, not a price list.
 
 ## Receipts and money
 
-Every sale is a receipt with its lines, the payment and the person who served. Four of five guests pay by card ([an owner of coffee shops](https://kosht.media/yak-pratsiuie-kav-iarnia-rozbir-pro-prymishchennia-personal-i-bukhhalteriiu-z-keruiuchym-partnerom-escobar/)). The bank keeps 1.3% ([monobank](https://www.monobank.ua/acquiring), read on 2026-12-28) and sends the rest the next morning. Cash lies in the drawer, which starts with 1,000 hryvnia of change and is counted in the evening. The last receipts, the average receipt, best sellers and sales by hour are on the phone of the owner, in `Reports`, then `Receipts`.
+Every sale is a receipt with its lines, the payment and the person who served. Four of five guests pay by card ([an owner of coffee shops](https://kosht.media/yak-pratsiuie-kav-iarnia-rozbir-pro-prymishchennia-personal-i-bukhhalteriiu-z-keruiuchym-partnerom-escobar/)). The bank keeps 1.3% ([monobank](https://www.monobank.ua/acquiring), read on 2026-12-28) and sends the rest the next morning. Cash lies in the drawer, which starts with 1,000 hryvnia of change and is counted in the evening. The last receipts, the average receipt, best sellers and sales by hour are on the tablet of the owner, in `Reports`, then `Receipts`.
 
 ## The team
 
@@ -94,12 +101,19 @@ The plan is made by itself every Monday, a colleague steps in for the ill, raise
 
 ## Menu, place and machines
 
-- **Menu.** 13 drinks, desserts and sandwiches, each with its own price. Guests choose by taste, the hour, the season, the weather and the price. A combo and cheap hours are on the phone of the manager, in `Shop`, then `Menu`.
+- **Menu.** 13 drinks, desserts and sandwiches, each with its own price. Guests choose by taste, the hour, the season, the weather and the price. A combo and cheap hours are on the tablet of the manager, in `Shop`, then `Menu`. Add up to 8 things of your own there: a name, the common one it is made like, something added (syrup, more coffee, more milk) and a price.
 - **Place.** Five places with their own rent, hours, guests and competitors: a housing estate, an office district, a shopping centre, an old town and a kiosk at the station.
 - **Machines.** Used and new machines, with wear, service and breakdowns. A machine that is cleaned every evening lives twice as long.
-- **Outside.** The game begins on 1 March 2027. There are seasons, holidays, festivals, days without water and power cuts, which can be turned off in the menu. A gas burner, a battery or a generator helps.
-- **Regular guests.** Up to 40 people with invented names, a favourite drink and trust. Good service makes them bring friends, bad service sends them to a competitor. `Page`, then `Guests`.
+- **Outside.** The game begins on the date of the day you start it. From there the days have real dates and real months, they only pass faster. There are seasons, holidays, festivals, days without water and power cuts, which can be turned off in the menu. A gas burner, a battery or a generator helps.
+- **Regular guests.** Up to 40 people with invented names, a favourite drink and trust. Good service makes them bring friends, bad service sends them to a competitor. The page on a phone or tablet, then `Guests`.
 - **Start, goals and a second shop.** Own savings, a loan or a partner, and an easy, normal or hard start. A plan against the fact, five goals, and a second shop with the same account. `Reports`, then `Goals`.
+
+## Interior, brand and money
+
+- **Interior.** First look at it, with the price and the days it takes. Then order the work: the first room of a new shop is ready at once; later two workers build for 1 to 6 days, the doors are closed, rent and wages go on, and the page can tell about it. VRoom comes first: a room you drew yourself.
+- **Brand.** Few people know a new shop. A rating, a page, a name with a logo, a sign, uniforms, printed cups and campaigns make it known, and more guests come. `Brand` is on the tablets of the owner and the manager and on the phone of the marketing specialist.
+- **Program.** A plan of Waiter Cloud is paid a month ahead. A better one works at once for the difference, a cheaper one begins after the paid month. The free plan has no till.
+- **When money runs out.** Put in your own money and keep the whole shop, or take an investor, who gets a part of the profit. `Reports`, then `Investors`.
 
 ## Taxes and bills
 
@@ -113,9 +127,20 @@ The owner is a sole trader. All rates are those of Ukraine in 2026, in one file:
 | A tax that is late | 20%, and 0.1% a day ([source](https://fakty.com.ua/ua/ukraine/ekonomika/20260721-podatky-dlya-fop-2026-komu-ta-skilky-platyty/amp/)) |
 | A report that is late | 340 hryvnia ([source](https://cv.tax.gov.ua/data/material/000/899/1039649/Buklet_shtraf_FOP.pdf)) |
 
-Rent, electricity, programs and taxes of a month are paid in the next one, by themselves when there is money. So a shop can earn well and still be short of cash. `Reports`, then `Bills` shows the next 30 days and the lowest point. Rent that is not paid for 30 days closes the shop.
+Rent, electricity and taxes of a month are paid in the next one, by themselves when there is money. So a shop can earn well and still be short of cash. `Reports`, then `Bills` shows the next 30 days and the lowest point. Rent that is not paid for 30 days closes the shop.
 
 A manager, pastry cook, purchasing manager, accountant, marketing specialist or cleaner can work full time, half time, or for a company from outside. The price of electricity, of work from outside and of a sale without a receipt for the tax office are game numbers.
+
+## Ways to order
+
+The owner switches each of them on or off, under Service on the tablet:
+
+- **Orders from the phone**, also **for a time**: taken from the shelf at the bar, without the queue.
+- **QR codes on the tables** and **a button that calls the waiter**.
+- **Keeping a table** for a guest who orders from the phone, and **orders to go**.
+- **Suggesting** a dessert or a sandwich. The team sells more with it.
+
+At the till the words of the guest stand over their head, and the till has a real button for everything on the menu. Enter what the guest said, then suggest what suits them.
 
 ## How long things take
 
@@ -127,12 +152,8 @@ The green part of a bar is the time a real coffee shop needs. The game runs work
 | Milk for a flat white, latte, cappuccino | 15-19, 20-24, 25-30 s (15 to 30 s to 60-65 °C, [Clive Coffee](https://clivecoffee.com)) | 6, 8, 10 s |
 | Black tea | 3-5 min ([Healthline](https://www.healthline.com)) | 10 s |
 | Contactless payment | 8-16 s ([Fraser Institute](https://www.fraserinstitute.org)) | 4 s |
-| Croissants | 14-18 min ([The Fresh Loaf](https://www.thefreshloaf.com)) | 7 s |
-| Muffins | 18-22 min ([Thermador manual](https://tv.manualsonline.com/manuals/mfg/thermador/cm302_1.html?p=18)) | 9 s |
-| Small cheesecakes | 22-26 min ([Eat Healthy 365](https://eathealthy365.com/how-long-to-bake-your-mini-cake/)) | 10 s |
-| Brownies | 25-30 min ([KitchPrep](https://kitchprep.com/?p=98359)) | 12 s |
 
-Grinding (8-11 s), hot water, counting the drawer (3 min), listening, orders, papers and cleaning are our own estimates. All numbers are in `Assets/Scripts/Play/Timings.cs`.
+Grinding (8-11 s), hot water, warming six frozen croissants (5-7 min), filling and cutting, ice cream, omelettes (4-6 min), pancakes (8-11 min), waffles (5-7 min), counting the drawer (3 min), listening, orders, papers and cleaning are our own estimates. All numbers are in `Assets/Scripts/Play/Timings.cs`.
 
 ## What comes next
 

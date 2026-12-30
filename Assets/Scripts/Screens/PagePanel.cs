@@ -41,7 +41,8 @@ namespace WebArtWork.CoffeeShop
 			if (_drawn != null && _drawn != Business) _booth.Forget();
 			_drawn = Business;
 			var (posts, reviews, people) = (Business.State.Page.LastId, Business.State.Reviews.LastId, PeopleVersion);
-			_view.Draw(panel, 32, 24, Panels.Width - 64, Panels.Height - 44, Content());
+			var edge = panel.sizeDelta.x < Panels.Width ? 20 : 32;
+			_view.Draw(panel, edge, 24, panel.sizeDelta.x - edge * 2, panel.sizeDelta.y - 44, Content());
 			return () =>
 			{
 				// Something new appears while the page is open.
@@ -58,9 +59,9 @@ namespace WebArtWork.CoffeeShop
 			var page = state.Page;
 			var content = new SocialContent
 			{
-				Name = Say.It("Our coffee shop"),
+				Name = BrandView.NameOf(Business),
 				About = Say.It("Coffee, cakes and good company"),
-				Badge = Say.It("CS"),
+				Badge = BrandView.LettersOf(Business),
 				Stats = new[]
 				{
 					(UiKit.Whole(page.Published), Say.It("posts")),
@@ -70,7 +71,7 @@ namespace WebArtWork.CoffeeShop
 				PostsTab = Say.It("Our posts"),
 				FeedbackTab = state.Reviews.Unseen > 0 ? Say.It("Feedback ({0} new)", state.Reviews.Unseen) : Say.It("Feedback"),
 				Back = Say.It("All posts"),
-				NoPosts = Say.It("No posts yet. Work a shift in marketing, or hire a specialist who posts every day."),
+				NoPosts = Say.It("No posts yet. Work a shift in marketing, or hire a specialist for half a day."),
 				NoFeedback = Say.It("Nobody has written anything yet."),
 				PeopleTab = Say.It("Guests ({0})", Business.Regulars.Count),
 				NoPeople = Say.It("Nobody comes regularly yet. Quick service, good coffee and a clean room bring people back."),
@@ -88,7 +89,7 @@ namespace WebArtWork.CoffeeShop
 					Replies = new string[Math.Min(2, comments)],
 				};
 				for (var r = 0; r < card.Replies.Length; r++)
-					card.Replies[r] = Say.It(SocialTexts.Guest((int)(post.Id * 7 + r * 5))) + ": " + Say.It(SocialTexts.Comment(post.Quality, (int)post.Id + r));
+					card.Replies[r] = Say.It(SocialTexts.Guest((int)(post.Id * 7 + r * 5))) + ": " + Say.It(SocialTexts.Comment(post.Quality, (int)post.Id + r, post.TooMany > 0));
 				content.Posts.Add(card);
 			}
 			var guests = new System.Collections.Generic.List<Regular>(Business.Regulars);
@@ -101,7 +102,7 @@ namespace WebArtWork.CoffeeShop
 				content.People.Add(new SocialPersonCard
 				{
 					Id = guest.Id, Name = Say.It(guest.Name), Trust = (float)guest.Trust, Alert = missing,
-					Text = Say.It("{0}, about {1}:00", Say.It(Catalog.DrinkOf(guest.Drink)?.Name), Business.OpeningHour + guest.Hour),
+					Text = Say.It("{0}, about {1}:00", Business.ItemName(guest.Drink), Business.OpeningHour + guest.Hour),
 					About = missing ? Say.It("Has not come for {0} days", Business.DaysAway(guest)) : cards ? Say.It("Visits: {0}, spent {1}", guest.Visits, UiKit.Money(guest.Spent)) : Say.It("Visits: {0}", guest.Visits),
 					Action = missing && why == null ? Say.It("Invite") : null,
 					Done = missing && why != null ? Say.It("Invited") : null,
@@ -144,12 +145,12 @@ namespace WebArtWork.CoffeeShop
 			_kit.Card(name, parent, x, y, width, height, colour, corner);
 
 		Text ISocialSkin.Text(Transform parent, string text, float x, float y, float width, float height, int size, Color colour, TextAnchor anchor, bool bold, bool wrap) =>
-			_kit.Text(parent, text, x, y, width, height, size, colour, anchor, bold, wrap);
+			_kit.Raw(parent, text, x, y, width, height, size, colour, anchor, bold, wrap);
 
 		Button ISocialSkin.Button(Transform parent, string name, string text, float x, float y, float width, float height, bool primary, int size, Action onClick)
 		{
-			var button = _kit.Button(parent, text, x, y, width, height, primary ? UiKit.Look.Primary : UiKit.Look.Quiet, onClick, size);
-			button.name = name;
+			var button = _kit.Button(parent, "", x, y, width, height, primary ? UiKit.Look.Primary : UiKit.Look.Quiet, onClick, size);
+			UiKit.Raw(button, text).name = name;
 			return button;
 		}
 	}

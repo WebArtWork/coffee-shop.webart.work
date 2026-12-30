@@ -153,6 +153,7 @@ namespace WebArtWork.CoffeeShop
 			_ovenTaste = Works(4) && _models[4] != FirstModel(EquipmentKinds.Oven) ? 1.12 : 1;
 			_washing = Works(5) && _models[5] != FirstModel(EquipmentKinds.Dishwasher) ? 0.04 : 0;
 			_tillSpeed = Works(6) ? _models[6].Speed : 0.6;
+			if (ProgramPlan != null && !ProgramPlan.HasTill) _tillSpeed *= PaperTill;
 			var (rent, power) = (0, 0);
 			foreach (var model in _models)
 			{

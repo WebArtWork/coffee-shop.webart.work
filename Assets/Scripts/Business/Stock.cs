@@ -20,6 +20,8 @@ namespace WebArtWork.CoffeeShop
 		const double TakesAnother = 0.5;
 		/// <summary>The kitchen always keeps enough for this many desserts, so the player can bake.</summary>
 		const int BakingReserve = 26;
+		/// <summary>And so many plates, where guests can sit down.</summary>
+		const int CookingReserve = 6;
 		/// <summary>With less money than this only what is really needed is ordered.</summary>
 		const double TightCash = 4000;
 		/// <summary>Fresh goods for this long are safe, also when one delivery is late.</summary>
@@ -90,6 +92,19 @@ namespace WebArtWork.CoffeeShop
 			WorkOutNeeds();
 			var need = _perGuest[Catalog.GoodsAt(id)] * GuestsOn(Day);
 			return need > 0 && Left(id) < need * (OpenTicks - TickOfDay) / OpenTicks * 0.9;
+		}
+
+		/// <summary>Goods below the rule they are ordered by, the shortest first.</summary>
+		public List<Ingredient> RunsLow()
+		{
+			var low = new List<Ingredient>();
+			foreach (var goods in Catalog.Ingredients)
+			{
+				var used = UsedPerDay(goods.Id);
+				if (used > 0 && (RunsOutToday(goods.Id) || Left(goods.Id) < used * RuleOf(goods.Id).Level)) low.Add(goods);
+			}
+			low.Sort((a, b) => (Left(a.Id) / UsedPerDay(a.Id)).CompareTo(Left(b.Id) / UsedPerDay(b.Id)));
+			return low;
 		}
 
 		public bool SomethingRunsOut
@@ -173,7 +188,12 @@ namespace WebArtWork.CoffeeShop
 			{
 				var id = Catalog.Ingredients[i].Id;
 				_shelves[i] = State.Stock.Find(s => s.Id == id);
-				if (_shelves[i] == null) State.Stock.Add(_shelves[i] = new Shelf { Id = id });
+				if (_shelves[i] != null) continue;
+				State.Stock.Add(_shelves[i] = new Shelf { Id = id });
+				// A save from before these goods: the pastry cook goes on at once.
+				if (State.LastDeliveryId == 0) continue;
+				foreach (var part in Catalog.DessertRecipe)
+					if (part.Goods == i) _shelves[i].Put(part.Amount * BakingReserve, Catalog.Ingredients[i].UnitPrice, Day + Catalog.Ingredients[i].Days - 1);
 			}
 			FindNextDelivery();
 		}
@@ -187,40 +207,51 @@ namespace WebArtWork.CoffeeShop
 
 		static int GoodsOf(Part part, bool plantMilk) => plantMilk && part.Goods == Milk ? PlantMilk : part.Goods;
 
+		/// <summary>The order in the hands of the player, from the queue or from a table.</summary>
+		Order Held => MyOrder ?? TableOrder;
+
+		static long AmountIn(Part[] recipe, bool plantMilk, int goods)
+		{
+			long amount = 0;
+			foreach (var part in recipe)
+				if (GoodsOf(part, plantMilk) == goods) amount += part.Amount;
+			return amount;
+		}
+
 		/// <summary>What the guest of the player gets is not for the others.</summary>
 		long Reserved(int goods)
 		{
-			if (MyOrder == null) return 0;
-			long amount = 0;
-			foreach (var part in MyOrder.Drink.Recipe)
-				if (GoodsOf(part, MyOrder.PlantMilk) == goods) amount += part.Amount;
-			if (MyOrder.Sandwich && goods == Sandwiches) amount++;
-			if (!MyOrder.Dessert || State.FreshDesserts > 0) return amount;
+			var held = Held;
+			if (held == null) return 0;
+			var amount = AmountIn(held.Drink.Recipe, held.PlantMilk, goods);
+			if (held.Sandwich && goods == Sandwiches) amount++;
+			if (held.Dish) amount += AmountIn(Catalog.DishRecipe, false, goods);
+			if (!held.Dessert || State.FreshDesserts > 0) return amount;
 			if (goods == ReadyDesserts) amount++;
-			else if (_cook)
-				foreach (var part in Catalog.DessertRecipe)
-					if (part.Goods == goods) amount += part.Amount;
+			else if (_cook) amount += AmountIn(Catalog.DessertRecipe, false, goods);
 			return amount;
 		}
 
 		long Free(int goods) => Math.Max(0, _shelves[goods].Left() - Reserved(goods));
 
-		/// <summary>The first thing that is missing for a recipe; -1 when everything is there.</summary>
-		int Lacks(Part[] recipe, bool plantMilk)
+		/// <summary>The first thing that is missing for a recipe; -1 when everything is there. <paramref name="with"/>: a drink that is made for the same guest.</summary>
+		int Lacks(Part[] recipe, bool plantMilk, Drink with = null, bool withPlantMilk = false)
 		{
 			foreach (var part in recipe)
 			{
 				var goods = GoodsOf(part, plantMilk);
-				if (!_shelves[goods].Has(MyOrder == null ? part.Amount : part.Amount + Reserved(goods))) return goods;
+				var needs = part.Amount + Reserved(goods);
+				if (with != null) needs += AmountIn(with.Recipe, withPlantMilk, goods);
+				if (!_shelves[goods].Has(needs)) return goods;
 			}
 			return -1;
 		}
 
-		int LacksDesserts()
+		int LacksDesserts(Drink with = null, bool withPlantMilk = false)
 		{
-			if (State.FreshDesserts > (MyOrder != null && MyOrder.Dessert ? 1 : 0)) return -1;
+			if (State.FreshDesserts > (Held?.Dessert == true ? 1 : 0)) return -1;
 			if (_shelves[ReadyDesserts].Has(1 + Reserved(ReadyDesserts))) return -1;
-			return _cook ? Lacks(Catalog.DessertRecipe, false) : ReadyDesserts;
+			return _cook ? Lacks(Catalog.DessertRecipe, false, with, withPlantMilk) : ReadyDesserts;
 		}
 
 		/// <summary>Something on the menu that can be made now; -1 when there is nothing.</summary>
@@ -323,9 +354,12 @@ namespace WebArtWork.CoffeeShop
 					else _perGuest[part.Goods] += amount;
 				}
 			// About two of three guests sit down, and those take a dessert more often.
-			var desserts = DessertShare * (1 + 0.8 * Best(RoleIds.PastryCook)) * _dessertTaste;
+			var desserts = DessertShare * (1 + 0.8 * Best(RoleIds.PastryCook)) * _dessertTaste * ServiceDesserts;
+			var dishes = Seats == 0 ? 0 : DishShare * SeatedShare * SnackTaste(Snack.Dish, false) * Math.Min(1, Planned(RoleIds.Chef));
+			if (dishes > 0)
+				foreach (var part in Catalog.DishRecipe) _perGuest[part.Goods] += part.Amount * dishes;
 			// Also before the first ones have come.
-			_perGuest[Sandwiches] += SandwichShare * SnackTaste(SandwichOnMenu, Catalog.SandwichPrice);
+			_perGuest[Sandwiches] += SandwichShare * SnackTaste(Snack.Sandwich, false);
 			if (Best(RoleIds.PastryCook) == 0) _perGuest[ReadyDesserts] += desserts;
 			else foreach (var part in Catalog.DessertRecipe) _perGuest[part.Goods] += part.Amount * desserts;
 		}
@@ -349,7 +383,7 @@ namespace WebArtWork.CoffeeShop
 		(double Level, double Days) GoodRule(Ingredient goods, bool exact, bool tight)
 		{
 			if (!goods.Fresh) return tight ? (2, 3) : (2, 5);
-			var guess = exact || tight ? 0 : (Planned(RoleIds.Purchasing) > 0 ? 0.93 : 1) * (HasSoftware(SoftwareIds.Stock) ? 0.35 : 1);
+			var guess = exact || tight ? 0 : (Planned(RoleIds.Purchasing) > 0 ? 0.93 : Planned(RoleIds.Manager) > 0 ? 0.97 : 1) * (HasSoftware(SoftwareIds.Stock) ? 0.35 : 1);
 			var days = SafeDays + Math.Max(0, goods.Days * Guess - SafeDays) * guess;
 			return (days, days);
 		}
@@ -372,6 +406,9 @@ namespace WebArtWork.CoffeeShop
 				double least = 0;
 				foreach (var part in Catalog.DessertRecipe)
 					if (part.Goods == i && i != Milk) least = part.Amount * BakingReserve;
+				if (Seats > 0)
+					foreach (var part in Catalog.DishRecipe)
+						if (part.Goods == i && i != Milk) least = Math.Max(least, part.Amount * CookingReserve);
 				var have = _shelves[i].Left() + Ordered(goods.Id);
 				// What the player baked is sold first.
 				if (i == ReadyDesserts) have += State.FreshDesserts;
@@ -387,7 +424,8 @@ namespace WebArtWork.CoffeeShop
 		{
 			var skill = Math.Min(1, Planned(RoleIds.Purchasing));
 			var supplier = Catalog.Supplier(skill > 0 ? SupplierIds.Maker : State.SupplierId) ?? Catalog.Supplier(SupplierIds.Wholesale);
-			var deal = 1 - ManagerDeal * skill;
+			// A specialist needs the numbers of the program for the best price. A manager who orders between other things gets a part of it.
+			var deal = 1 - ManagerDeal * Math.Max(skill * (HasSoftware(SoftwareIds.Stock) ? 1 : 0.85), 0.2 * Math.Min(1, Planned(RoleIds.Manager)));
 			var lines = Missing(supplier, supplier.Price * deal, false);
 			if (Total(lines) < supplier.Smallest)
 			{

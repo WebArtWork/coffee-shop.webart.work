@@ -8,6 +8,8 @@ namespace WebArtWork.CoffeeShop.Tests
 		/// <summary>Two people share the week of a barista or a cashier, one is enough for the other roles. They start at once.</summary>
 		public static void Hire(Business business, string role)
 		{
+			// Everybody together is one more than tax group 2 allows; an owner changes the group then.
+			if (business.State.TaxGroup == 2 && business.Employed >= Taxes2026.Group2People) Assert.IsNull(business.ChooseTaxGroup(3));
 			for (var i = 0; i < (Business.WorksInHalves(role) ? 2 : 1); i++) One(business, role, i);
 		}
 

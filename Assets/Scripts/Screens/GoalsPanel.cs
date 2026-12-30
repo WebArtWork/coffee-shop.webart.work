@@ -47,7 +47,7 @@ namespace WebArtWork.CoffeeShop
 				dot.GetComponent<Image>().sprite = UiShapes.Circle(day > 0);
 				UiKit.Place(dot, x + 2, line + 7, 20, 20);
 				_kit.Text(panel, Name(id), x + 36, line, 380, 34, 22, day > 0 ? Palette.Good : Palette.Ink, TextAnchor.MiddleLeft, day > 0, false);
-				_kit.Text(panel, day > 0 ? Say.It("Day {0}", day) : Progress(first, id), x + 380, line, width - 380, 34, 20, Palette.Muted, TextAnchor.MiddleRight, false, false);
+				_kit.Text(panel, day > 0 ? first.Written(day) : Progress(first, id), x + 380, line, width - 380, 34, 20, Palette.Muted, TextAnchor.MiddleRight, false, false);
 				line += 35;
 			}
 
@@ -120,8 +120,8 @@ namespace WebArtWork.CoffeeShop
 			if (state.PartnerMoney > 0)
 			{
 				var price = state.PartnerMoney * Business.PartnerPrice;
-				_kit.Text(card, "Your partner", 18, 6, width - 36, 32, 21, Palette.Brand, TextAnchor.MiddleLeft, true, false);
-				_kit.Text(card, Say.It("Gave {0} and gets {1}% of the profit of each month.", UiKit.Money(state.PartnerMoney), Math.Round(Business.PartnerShare * 100)), 18, 38, width - 36, 30, 20, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+				_kit.Text(card, "Your partners", 18, 6, width - 36, 32, 21, Palette.Brand, TextAnchor.MiddleLeft, true, false);
+				_kit.Text(card, Say.It("They gave {0} and get {1}% of the profit of each month.", UiKit.Money(state.PartnerMoney), Math.Round(first.PartOfOthers * 100)), 18, 38, width - 36, 30, 20, Palette.Ink, TextAnchor.MiddleLeft, false, false);
 				var pay = _kit.Button(card, "", 18, 74, width - 36, 42, UiKit.Look.Primary, () => _game.BuyOut(), 20);
 				pay.name = "Pay the partner out";
 				var can = here && state.OpeningPaid && state.Cash >= price;

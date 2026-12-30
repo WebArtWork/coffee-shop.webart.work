@@ -45,6 +45,9 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
+		/// <summary>The words are about the step to do now, not only kind.</summary>
+		public bool Teaches => Job?.Step?.Tip != null && Line == Job.Step.Tip;
+
 		public void Begin(string roleId, Vector3 start)
 		{
 			var business = _play.Game.Business;
@@ -213,12 +216,13 @@ namespace WebArtWork.CoffeeShop
 					break;
 				case StepKind.Ask:
 				case StepKind.Change:
+				case StepKind.Enter:
 					if (!_acting)
 					{
 						// Says the answer aloud first.
 						_acting = true;
 						_actAt = Time.time + 2.2f;
-						SpeakNow(step.Kind == StepKind.Ask ? Say.It("{0} So: {1}", step.Tip, step.Question.Options[step.Question.Right]) : Say.It("{0} So: {1}", step.Tip, UiKit.Money(step.Change)), 2.2f);
+						SpeakNow(step.Kind == StepKind.Enter ? step.Tip : step.Kind == StepKind.Ask ? Say.It("{0} So: {1}", step.Tip, step.Question.Options[step.Question.Right]) : Say.It("{0} So: {1}", step.Tip, UiKit.Money(step.Change)), 2.2f);
 					}
 					else Job.ShowAnswer();
 					break;

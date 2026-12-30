@@ -159,7 +159,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = NewShop(500000);
 			Assert.IsNull(business.BuyEquipment("machine-rented"));
-			business.Advance((long)Business.DayTicks * Business.MonthDays + 5);
+			business.Advance((long)Business.DayTicks * 31 + 5);
 			var bill = business.State.Bills.Find(b => b.Kind == BillIds.Equipment);
 			Assert.AreEqual(business.State.Total.Equipment - business.State.EquipmentOwed, bill.Amount, 0.02);
 			Assert.GreaterOrEqual(bill.Amount, 190 * Business.MonthDays - 0.02);

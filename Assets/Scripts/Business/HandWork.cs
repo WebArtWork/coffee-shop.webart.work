@@ -12,12 +12,20 @@ namespace WebArtWork.CoffeeShop
 		public Drink Drink;
 		public bool Dessert;
 		public bool Sandwich;
+		public bool Dish;
+		public Snack Food => Dessert ? Snack.Dessert : Sandwich ? Snack.Sandwich : Dish ? Snack.Dish : Snack.None;
+		/// <summary>How it came to the bar, for the player who makes it: from the queue, from a phone or from a table.</summary>
+		public VisitWay Way;
+		/// <summary>Which dessert, sandwich or dish it is; null for none.</summary>
+		public string SnackId;
 		/// <summary>The guest does not drink cow milk.</summary>
 		public bool PlantMilk;
 		public bool WantsToStay;
 		public GuestKind Kind;
 		/// <summary>Null when it is nobody the shop knows.</summary>
 		public Regular Regular;
+		/// <summary>What this guest would like to hear about, once they have not asked for it themselves; None when they would not.</summary>
+		public Snack Suits;
 		/// <summary>The price without a loyalty card.</summary>
 		public int FullPrice;
 		/// <summary>Pays by card, not in cash.</summary>
@@ -40,7 +48,7 @@ namespace WebArtWork.CoffeeShop
 		public int Desserts;
 		/// <summary>What the goods cost that the player ordered.</summary>
 		public double Ordered;
-		/// <summary>Shop minutes added to the advertising, the watched stock or the books in order.</summary>
+		/// <summary>Shop minutes added to the watched stock or the books in order.</summary>
 		public int Minutes;
 		/// <summary>The drawer was counted; the next day less cash goes wrong.</summary>
 		public bool Counted;
@@ -61,6 +69,8 @@ namespace WebArtWork.CoffeeShop
 		public Activity Failure;
 		/// <summary>The new post on the page; only for marketing.</summary>
 		public SocialPost Post;
+		/// <summary>The day the new post waits for; 0 when it is online or there is none.</summary>
+		public long PostDay;
 		/// <summary>What the player got better at, and whether that was the last time somebody had to help.</summary>
 		public Skill Skill;
 		public bool Mastered;
@@ -83,7 +93,6 @@ namespace WebArtWork.CoffeeShop
 		public const int MostDesserts = 24;
 		public const int TaskMinutes = 120;
 		public const int TaskDesserts = 6;
-		public const double AdsFactor = 1.25;
 		/// <summary>The most a careful order by hand saves of the normal price.</summary>
 		public const double HandDiscount = 0.12;
 		public const double BooksFactor = 0.25;
@@ -100,6 +109,8 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (Catalog.IsVisitor(roleId)) return WhyNotVisit(roleId);
 			if (Catalog.Role(roleId) == null) return "Unknown role";
+			if (Renovating) return "The workers are still building";
+			if ((roleId == RoleIds.Waiter || roleId == RoleIds.Chef) && CurrentInterior != null && Seats == 0) return "There are no tables here";
 			return WhatIsMissingFor(roleId) ?? (State.Open ? null : "Open the shop first");
 		}
 
@@ -122,6 +133,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			ShiftRole = null;
 			MyOrder = null;
+			TableOrder = null;
 			WantsOrder = Counting = false;
 			GuestIsCalm = false;
 			Draft = null;
@@ -144,6 +156,11 @@ namespace WebArtWork.CoffeeShop
 
 		void TakeOrder(IBusinessListener listener)
 		{
+			if (ShiftRole == RoleIds.Waiter || ShiftRole == RoleIds.Chef)
+			{
+				TakeTable();
+				return;
+			}
 			if (!WantsOrder || MyOrder != null || State.Queue == 0 || (ShiftRole != RoleIds.Barista && ShiftRole != RoleIds.Cashier)) return;
 			_guest = RegularOf(State.Line[0].Number);
 			MyOrder = NextOrder(out var missing);
@@ -153,6 +170,8 @@ namespace WebArtWork.CoffeeShop
 				LeaveWithout(TakeFromLine(false), missing, listener);
 				return;
 			}
+			WhatSuits(MyOrder);
+			if (ShiftRole == RoleIds.Barista) WhereFrom(MyOrder);
 			_myPatienceAtStart = (int)(LearnedPart(ShiftRole) < 0.34 ? ServedPatience * BeginnerTime : ServedPatience);
 			_myPatience = _myPatienceAtStart;
 		}
@@ -232,14 +251,24 @@ namespace WebArtWork.CoffeeShop
 					if (next != null && Settle(next, null)) (result.PaidBill, result.Paid) = (next.Kind, next.Amount);
 					break;
 				case RoleIds.Marketing:
-					result.Minutes = Add(ref s.AdMinutes, quality);
-					if (Draft != null) result.Post = Publish(Draft, quality, OwnerId, null, null);
+					if (Draft != null) PostOrPlan(Draft, quality, result);
 					Draft = null;
 					break;
 				case RoleIds.Cleaner:
 					var before = s.Cleanliness;
 					s.Cleanliness = Math.Min(1, before + 0.08 * quality);
 					result.Clean = s.Cleanliness - before;
+					break;
+				case RoleIds.Waiter:
+				case RoleIds.Chef:
+					if (TableOrder == null) return null;
+					result.Sale = SellAtTable();
+					result.Tip = quality < 0.6 ? 0 : Math.Round(result.Sale.Value.Amount * 0.3 * quality);
+					s.Cash += result.Tip;
+					s.Today.Sales += result.Tip;
+					s.Total.Sales += result.Tip;
+					LastReceipt.Tip = result.Tip;
+					Rate(0.006 * (quality - 0.5));
 					break;
 			}
 			if (skill != null) Learn(skill, result);
@@ -271,6 +300,11 @@ namespace WebArtWork.CoffeeShop
 				if (State.Regulars.Contains(order.Regular)) Visited(order.Regular, order, 0.2, 0.9, false, null, null);
 				_ratesReady = false;
 			}
+			if (ShiftRole == RoleIds.Waiter || ShiftRole == RoleIds.Chef)
+			{
+				if (TableOrder == null) return null;
+				result.Sale = SellAtTable();
+			}
 			MarkShown(ShiftRole);
 			return result;
 		}
@@ -290,7 +324,6 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>One open minute less of everything prepared by hand.</summary>
 		void UseMinutes()
 		{
-			UseMinute(ref State.AdMinutes);
 			UseMinute(ref State.SupplyMinutes);
 			UseMinute(ref State.BookMinutes);
 		}

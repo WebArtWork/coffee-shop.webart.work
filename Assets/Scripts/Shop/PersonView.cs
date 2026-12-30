@@ -61,6 +61,8 @@ namespace WebArtWork.CoffeeShop
 			_phase = number * 1.7f;
 		}
 
+		public void Wear(Material basis, Color apron) => Paint(ApronParts, Palette.Paint(basis, apron));
+
 		void OnEnable() => Everybody.Add(this);
 		void OnDisable() => Everybody.Remove(this);
 

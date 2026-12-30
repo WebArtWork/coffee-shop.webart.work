@@ -15,7 +15,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		static IEnumerable<string> CatalogTexts() =>
 			Catalog.Roles.SelectMany(r => new[] { r.Name, r.Duty, r.Effect, r.Subjects })
 				.Concat(Catalog.Visitors.Select(r => r.Name))
-				.Concat(new[] { "Orders", "Till", "Recipes", "Today", "Guest", "Tasks", "Alerts", "Visit", "Shop", "Reports", "Page", "Phone" })
+				.Concat(new[] { "Orders", "Till", "Recipes", "Today", "Guest", "Tasks", "Dashboard", "Posts", "Brand", "Service", "Alerts", "Visit", "Shop", "Reports", "Page", "Tablet", "Phone" })
 				.Concat(Catalog.SoftwareList.Select(s => s.Name))
 				.Concat(Catalog.Plans.Select(p => p.Adds))
 				.Concat(new[] { Catalog.ProgramKind, Catalog.ProgramAbout })
@@ -27,6 +27,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				.Concat(Catalog.PriceNames)
 				.Concat(Catalog.FirstNames)
 				.Concat(Catalog.GuestNames)
+				.Concat(Business.BrandItems.Concat(Business.Campaigns).SelectMany(b => new[] { b.Name, b.About }))
 				.Concat(SocialTexts.All())
 				.Concat(JournalTexts.All());
 
@@ -39,7 +40,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Ukrainian_HasEverySentenceOfTheCode()
 		{
 			var missing = new List<string>();
-			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Screens/PagePanel.cs", "Screens/JournalPanel.cs", "Screens/StockPanel.cs", "Screens/ReceiptsPanel.cs", "Screens/TeamPanel.cs", "Screens/BillsPanel.cs", "Screens/MenuPanel.cs", "Screens/PlacePanel.cs", "Screens/EquipmentPanel.cs", "Screens/GoalsPanel.cs", "Screens/RoomPanel.cs", "Screens/RoleDevices.cs", "Play/Visits.cs", "Business/Visit.cs", "Shop/RoomLibrary.cs", "Shop/CoffeeShopGame.cs", "Business/Rooms.cs", "Business/Finance.cs", "Business/Company.cs", "Business/Outside.cs", "Business/Guests.cs", "Texts/OutsideTexts.cs", "Business/Equipment.cs", "Business/Locations.cs", "Business/Menu.cs", "Business/Staff.cs", "Business/Bills.cs", "Business/Receipts.cs", "Texts/GoodsTexts.cs", "Business/Stock.cs", "Shop/StaffView.cs", "Play/Mentor.cs", "Business/Learning.cs", "../../Packages/com.itkamianets.3d-unity-work/Runtime/WorkRun.cs" })
+			foreach (var file in new[] { "Screens/GameScreens.cs", "Screens/Panels.cs", "Screens/UiKit.cs", "Screens/PlayScreen.cs", "Play/Jobs.cs", "Screens/PagePanel.cs", "Screens/JournalPanel.cs", "Screens/StockPanel.cs", "Screens/RecipesPanel.cs", "Screens/ReceiptsPanel.cs", "Screens/TeamPanel.cs", "Screens/BillsPanel.cs", "Screens/MenuPanel.cs", "Screens/PlacePanel.cs", "Screens/EquipmentPanel.cs", "Screens/GoalsPanel.cs", "Screens/RoomPanel.cs", "Screens/WorksCard.cs", "Screens/KamianetsPanel.cs", "Screens/BrandPanel.cs", "Screens/InvestorsPanel.cs", "Business/Subscription.cs", "Business/Renovation.cs", "Business/Brand.cs", "Business/Investors.cs", "Shop/WorksView.cs", "Shop/BrandView.cs", "Screens/RoleDevices.cs", "Screens/Handheld.cs", "Play/Visits.cs", "Play/Orders.cs", "Business/Ordering.cs", "Texts/VisitTexts.cs", "Screens/TillPad.cs", "Screens/ServicePanel.cs", "Screens/ServiceSigns.cs", "Business/Visit.cs", "Shop/RoomLibrary.cs", "Shop/CoffeeShopGame.cs", "Business/Rooms.cs", "Business/Finance.cs", "Business/Company.cs", "Business/Outside.cs", "Business/Guests.cs", "Texts/OutsideTexts.cs", "Business/Equipment.cs", "Business/Locations.cs", "Business/Menu.cs", "Business/OwnItems.cs", "Business/PostPlan.cs", "Business/Calendar.cs", "Screens/PostsPanel.cs", "Screens/DashboardPanel.cs", "Screens/CrmLook.cs", "Business/Staff.cs", "Business/Bills.cs", "Business/Receipts.cs", "Texts/GoodsTexts.cs", "Business/Stock.cs", "Shop/StaffView.cs", "Play/Mentor.cs", "Business/Learning.cs", "../../Packages/com.itkamianets.3d-unity-work/Runtime/WorkRun.cs" })
 			{
 				var code = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", file));
 				foreach (Match match in Regex.Matches(code, "\"((?:[^\"\\\\\r\n]|\\\\.)*)\""))
@@ -50,7 +51,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			}
 			// Prefixes of the names of objects, and a reason shown as the price; never on the screen.
-			missing.RemoveAll(t => new[] { "Role ", "Phone ", "App ", "Hire ", "Plan ", "Choose ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Talk ", "Handle activity ", "Goods ", "Supplier ", "Shop ", "Equipment ", "Get ", "Call service", "Auto service", "Place ", "Count people", "Tab ", "Room ", "Room id", "Paste room", "Open room", "Update ", "Cannot cancel", "Only one shop", "Unknown supplier", "Not ready", "Menu ", "Cheaper ", "Dearer ", "Prices ", "Happy hour", "Order automatically", "Order now", "Report ", "Pay ", "Contract ", "Tax group", "Team people", "Team week", "Team page", "Care for the team", "Shift ", "Start ", "Part ", "Go to the other", "Call back", "About: Olena, barista", "Unknown role: " }.Contains(t) || t == "Not enough money");
+			missing.RemoveAll(t => new[] { "Role ", "Tablet ", "App ", "Hire ", "Plan ", "Choose ", "Buy ", "Interior ", "Use ", "Play ", "Play as ", "Money ", "Answer ", "Key ", "Remove ", "Service ", "Confirm order",  "Talk ", "Handle activity ", "Goods ", "Supplier ", "Shop ", "Equipment ", "Get ", "Call service", "Auto service", "Place ", "Count people", "Tab ", "Room ", "Room id", "Paste room", "Open room", "Update ", "Cannot cancel", "Only one shop", "Unknown supplier", "Not ready", "Menu ", "Cheaper ", "Dearer ", "Prices ", "Happy hour", "Order automatically", "Order now", "Report ", "Pay ", "Contract ", "Tax group", "Team people", "Team kamianets", "Kamianets people", "Team week", "Team page", "Care for the team", "Shift ", "Start ", "Part ", "Go to the other", "Call back", "About: Olena, barista", "Unknown role: ", "Phone ", "Brand name", "Brand colour ", "Brand ", "Brand buy ", "Campaign ", "Put in ", "Take out ", "Agree ", "Buy the parts back", "Tell the page", "Preview back", "Kamianets site", "Look ", "Day ", "Fewer posts", "More posts", "Drop post", "Like ", "Extra ", "Add item", "Item name", "Menu page", "Menu back", "New cheaper", "New dearer", "Price of it", "Unknown item" }.Contains(t) || t == "Not enough money");
 			CollectionAssert.IsEmpty(missing);
 		}
 
@@ -70,9 +71,9 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void ReasonOfClosing_IsTranslatedFromAnOldSave()
 		{
 			Say.Use(Language.Ukrainian);
-			var text = Say.Reason("The shop ran out of money on day 12 and closed. Cut the costs and open again: working alone always pays the rent.");
-			StringAssert.StartsWith("На день 12 ", text);
-			Assert.IsNull(Say.Reason(null));
+			var text = Say.Reason("The shop ran out of money on day 12 and closed. Cut the costs and open again: working alone always pays the rent.", new Business(new BusinessState()));
+			StringAssert.StartsWith("12/03/2027 ", text);
+			Assert.IsNull(Say.Reason(null, new Business(new BusinessState())));
 		}
 	}
 }

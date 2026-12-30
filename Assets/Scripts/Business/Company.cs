@@ -128,7 +128,7 @@ namespace WebArtWork.CoffeeShop
 				if (_shops.Count < 2) continue;
 				// A closed shop stands still, and its sales are of an earlier year then.
 				var other = _shops[1 - i];
-				var sameYear = (other.Day - 1) / Business.YearDays == (_shops[i].Day - 1) / Business.YearDays;
+				var sameYear = other.DateOn(other.Day).Year == _shops[i].DateOn(_shops[i].Day).Year;
 				_shops[i].State.OtherSales = sameYear ? other.State.YearSales : 0;
 			}
 		}
@@ -160,9 +160,13 @@ namespace WebArtWork.CoffeeShop
 			s.Cash -= PriceOf(locationId);
 			State.Shops.Add(new BusinessState
 			{
-				Branch = true, HasSister = true, OpeningPaid = true, LocationId = locationId, ReadyDay = first.Day + SecondShopDays, Tick = s.Tick, CalculatedToMs = s.CalculatedToMs,
-				Seed = s.Seed, PowerCuts = s.PowerCuts, InteriorId = s.InteriorId, OwnedInteriors = { s.InteriorId }, Rooms = s.Rooms.FindAll(room => room.Id == s.InteriorId), ProgramPlan = PlanIds.Start, TaxGroup = 3, Cash = s.Cash, Invested = PriceOf(locationId),
+				StartDate = s.StartDate, Branch = true, HasSister = true, OpeningPaid = true, LocationId = locationId, ReadyDay = first.Day + SecondShopDays, Tick = s.Tick, CalculatedToMs = s.CalculatedToMs,
+				Seed = s.Seed, PowerCuts = s.PowerCuts, InteriorId = s.InteriorId, OwnedInteriors = { s.InteriorId }, Rooms = s.Rooms.FindAll(room => room.Id == s.InteriorId).ConvertAll(room => room.Copy()), ProgramPlan = PlanIds.Start, TaxGroup = 3, Cash = s.Cash, Invested = PriceOf(locationId),
 				Source = s.Source, Level = s.Level,
+				OwnItems = s.OwnItems.FindAll(i => !i.Gone).ConvertAll(i => new OwnItem { Id = i.Id, Name = i.Name, Like = i.Like, Extra = i.Extra }), LastOwnItem = s.LastOwnItem,
+				// The name is known already, the street is not.
+				Popularity = Math.Max(Business.NewShopPopularity, s.Popularity * 0.5),
+				Brand = new Brand { Name = s.Brand.Name, Colour = s.Brand.Colour, Owned = s.Brand.Owned.FindAll(id => id == BrandIds.Logo) },
 			});
 			s.HasSister = true;
 			_shops.Add(new Business(State.Shops[1]));

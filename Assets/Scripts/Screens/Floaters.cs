@@ -67,6 +67,8 @@ namespace WebArtWork.CoffeeShop
 		public void Rise(string text, Vector3 from, Color colour)
 		{
 			var rising = _rising[_next++ % _rising.Count];
+			// The scene is closing while somebody still walks out.
+			if (rising.Card == null) return;
 			var width = 44f + text.Length * 14f;
 			rising.Card.sizeDelta = new Vector2(width, 46f);
 			rising.Text.rectTransform.sizeDelta = rising.Card.sizeDelta;

@@ -5,6 +5,7 @@ All notable changes to this package are documented in this file. The format foll
 ## Unreleased
 
 - An optional third tab with the people a business knows: `PeopleTab`, `SocialPersonCard`, `PersonPressed`.
+- The page fits a phone: below 640 units it shows a post under its photo and gives cards more lines.
 
 ## 0.1.0
 

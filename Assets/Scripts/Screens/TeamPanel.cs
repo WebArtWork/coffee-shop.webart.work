@@ -19,10 +19,20 @@ namespace WebArtWork.CoffeeShop
 		readonly UiKit _kit;
 		readonly CoffeeShopGame _game;
 		string _role = RoleIds.Barista;
-		bool _week;
+		enum Tab { Kamianets, People, Week }
+
+		/// <summary>The team opens with IT Kamianets, as the software does with Waiter Cloud and the interior with VRoom.</summary>
+		Tab _tab = Tab.Kamianets;
 		int _page;
 
 		Business Business => _game.Business;
+
+		/// <summary>For who comes to hire somebody.</summary>
+		public void ShowHiring(string roleId)
+		{
+			_tab = Tab.Kamianets;
+			_role = roleId;
+		}
 
 		public TeamPanel(UiKit kit, CoffeeShopGame game)
 		{
@@ -33,33 +43,90 @@ namespace WebArtWork.CoffeeShop
 		public Action Fill(RectTransform panel, Action rebuild)
 		{
 			_kit.Text(panel, "Team", Left, 18, 640, 48, 38, Palette.Brand, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(panel, _week ? "Mornings and evenings of this week. Tap to change." : "While a place is empty, you do that work yourself.", Left, 66, 660, 34, 23, Palette.Muted, TextAnchor.MiddleLeft, false, false);
-			const float half = (Inner - 8f) / 2f;
-			void Tab(bool week)
+			_kit.Text(panel, _tab == Tab.Week ? "Mornings and evenings of this week. Tap to change." : _tab == Tab.Kamianets ? "People who look for work now. Hire them from the list." : "While a place is empty, you do that work yourself.", Left, 66, 660, 34, 23, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			const float third = (Inner - 16f) / 3f;
+			void Add(Tab tab, string text, string name)
 			{
-				_week = week;
+				var button = _kit.Button(panel, text, Left + (int)tab * (third + 8f), 108, third, 46, _tab == tab ? UiKit.Look.Primary : UiKit.Look.Quiet, () => Show(tab), 24);
+				button.name = name;
+				if (tab == Tab.Kamianets) _kit.Picture(button.transform, "Logo", "it-kamianets", 7, 8, 30);
+			}
+			void Show(Tab tab)
+			{
+				_tab = tab;
 				rebuild();
 			}
-			_kit.Button(panel, "People", Left, 108, half, 46, _week ? UiKit.Look.Quiet : UiKit.Look.Primary, () => Tab(false), 24).name = "Team people";
-			_kit.Button(panel, "Week", Left + half + 8, 108, half, 46, _week ? UiKit.Look.Primary : UiKit.Look.Quiet, () => Tab(true), 24).name = "Team week";
-			return _week ? Week(panel, rebuild) : People(panel, rebuild);
+			Add(Tab.Kamianets, "IT Kamianets", "Team kamianets");
+			Add(Tab.People, "People", "Team people");
+			Add(Tab.Week, "Week", "Team week");
+			if (_tab == Tab.Week) return Week(panel, rebuild);
+			return _tab == Tab.People ? People(panel, rebuild, () => Show(Tab.Kamianets)) : Hiring(panel, rebuild);
 		}
 
-		// ---- People ----
-
-		Action People(RectTransform panel, Action rebuild)
+		/// <summary>The roles on the left, for the people here and for the people who look for a job.</summary>
+		void Roles(RectTransform panel, float top, float step, Action rebuild)
 		{
 			for (var i = 0; i < Catalog.Roles.Count; i++)
 			{
 				var role = Catalog.Roles[i];
-				var button = _kit.Button(panel, Say.It(role.Name) + "\n" + Say.It("{0} of {1}", Business.Count(role.Id), Business.TeamLimit(role)), Left, 164 + i * 76, 178, 70, role.Id == _role ? UiKit.Look.Primary : UiKit.Look.Quiet, () =>
+				var button = _kit.Button(panel, Say.It(role.Name) + "\n" + Say.It("{0} of {1}", Business.Count(role.Id), Business.TeamLimit(role)), Left, top + i * step, 178, step - 4f, role.Id == _role ? UiKit.Look.Primary : UiKit.Look.Quiet, () =>
 				{
 					_role = role.Id;
 					rebuild();
-				}, 21);
+				}, step < 60f ? 18 : 20);
 				button.name = "Role " + role.Id;
 			}
+		}
 
+		// ---- IT Kamianets ----
+
+		/// <summary>Everybody who looks for a job is found here, and only here.</summary>
+		Action Hiring(RectTransform panel, Action rebuild)
+		{
+			const float top = 262f, x = Left + 190f, width = Inner - 190f, high = 116f;
+			KamianetsPanel.Head(_kit, _kit.Card("Kamianets", panel, Left, 162, Inner, 90, Palette.Oat), Inner, 70);
+			Roles(panel, top, 51f, rebuild);
+			var role = Catalog.Role(_role);
+			_kit.Text(panel, role.Name, x, top - 2, 270, 36, 27, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			var people = Business.Candidates(_role);
+			_kit.Text(panel, Say.It("Looking for a job: {0}", people.Count), x + 270, top - 2, width - 270, 36, 20, Palette.Muted, TextAnchor.MiddleRight, false, false);
+			var live = new List<Action>();
+			var y = top + 40f;
+			foreach (var person in people)
+			{
+				var card = _kit.Card("Person", panel, x, y, width, high, Palette.Oat);
+				_kit.Text(card, person.Name, 18, 8, 210, 36, 26, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+				_kit.Text(card, Say.It("Skill {0}%", Math.Round(person.Skill * 100)), 230, 8, 160, 36, 22, person.Skill >= 1.05 ? Palette.Good : person.Skill < 0.9 ? Palette.Danger : Palette.Ink, TextAnchor.MiddleLeft, true, false);
+				_kit.Text(card, Say.It("{0} a day", UiKit.Money(Business.PriceOf(person))), 18, 44, 210, 30, 21, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+				_kit.Text(card, person.StartDay <= Business.Day ? Say.It("Starts today") : Say.It("Starts on {0}", Business.Written(person.StartDay)), 230, 44, 170, 30, 19, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+				_kit.Text(card, Say.It("Learns: {0}", Say.It(role.Subjects)), 18, 78, width - 170, 28, 17, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+				var button = _kit.Button(card, "Hire", width - 142, 30, 126, 56, UiKit.Look.Primary, () => _game.Hire(person), 25);
+				button.name = "Hire " + person.Id;
+				live.Add(() => UiKit.SetState(button, Business.WhyNotHire(person.RoleId) == null, UiKit.Look.Primary, "Hire"));
+				y += high + 8f;
+			}
+			_kit.Text(panel, role.Effect, x, y + 4, width, 52, 20, Palette.Good, TextAnchor.UpperLeft, true);
+			var problem = _kit.Text(panel, "", x, y + 58, width, 52, 20, Palette.Danger, TextAnchor.UpperLeft, true);
+			live.Add(() => UiBuilder.SetText(problem, Business.WhyNotHire(role.Id) is string why ? Say.It(why) : ""));
+			return Today(live, rebuild);
+		}
+
+		/// <summary>Tomorrow other people look for a job.</summary>
+		Action Today(List<Action> live, Action rebuild)
+		{
+			var day = Business.Day;
+			return () =>
+			{
+				if (Business.Day != day) rebuild();
+				else foreach (var action in live) action();
+			};
+		}
+
+		// ---- People ----
+
+		Action People(RectTransform panel, Action rebuild, Action hire)
+		{
+			Roles(panel, 164f, 61f, rebuild);
 			var chosen = Catalog.Role(_role);
 			const float x = Left + 190f;
 			const float width = Inner - 190f;
@@ -88,27 +155,8 @@ namespace WebArtWork.CoffeeShop
 			}
 
 			if (hired.Count < Business.TeamLimit(chosen))
-			{
-				_kit.Text(panel, "Looking for a job", x, y, width, 30, 21, Palette.Brand, TextAnchor.MiddleLeft, true, false);
-				y += 32f;
-				foreach (var candidate in Business.Candidates(_role))
-				{
-					if (y + 54f > Panels.Height - 14f) break;
-					var card = Card(panel, candidate, x, y, width, 54f);
-					_kit.Text(card, candidate.StartDay <= Business.Day ? Say.It("Starts today") : Say.It("Starts on day {0}", candidate.StartDay), 266, 0, 146, 54, 19, Palette.Muted);
-					var button = _kit.Button(card, "Hire", width - 122, 6, 114, 42, UiKit.Look.Primary, () => _game.Hire(candidate), 23);
-					button.name = "Hire " + candidate.Id;
-					live.Add(() => UiKit.SetState(button, Business.WhyNotHire(candidate.RoleId) == null, UiKit.Look.Primary, "Hire"));
-					y += 60f;
-				}
-			}
-			var day = Business.Day;
-			return () =>
-			{
-				// Tomorrow other people look for a job.
-				if (Business.Day != day) rebuild();
-				else foreach (var action in live) action();
-			};
+				_kit.Button(panel, "Find people on IT Kamianets", x, y + 6, width, 56, UiKit.Look.Primary, hire, 23).name = "Kamianets people";
+			return Today(live, rebuild);
 		}
 
 		static readonly string[] ContractNames = { "Full time", "Half time", "From outside" };
@@ -121,6 +169,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < ContractNames.Length; i++)
 			{
 				var contract = (Contract)i;
+				if (contract == Contract.Outsourced && !Business.CanBeOutside(person.RoleId)) continue;
 				_kit.Button(panel, ContractNames[i], x + i * (third + 6f), y, third, 40, person.Contract == contract ? UiKit.Look.Primary : UiKit.Look.Quiet, () => _game.SetContract(person.Id, contract), 19).name = "Contract " + i;
 			}
 			_kit.Text(panel, ContractTexts[(int)person.Contract], x, y + 42, width, 44, 17, Palette.Muted, TextAnchor.UpperLeft);
@@ -169,9 +218,9 @@ namespace WebArtWork.CoffeeShop
 		{
 			var business = Business;
 			if (business.IsIdle(person)) return (Say.It("On the phone"), true);
-			if (person.LeavingDay > 0) return (Say.It("Leaves on day {0}", person.LeavingDay), true);
-			if (person.StartDay > business.Day) return (Say.It("Starts on day {0}", person.StartDay), false);
-			if (person.SickUntil >= business.Day) return (Say.It("Ill until day {0}", person.SickUntil), true);
+			if (person.LeavingDay > 0) return (Say.It("Leaves on {0}", business.Written(person.LeavingDay)), true);
+			if (person.StartDay > business.Day) return (Say.It("Starts on {0}", business.Written(person.StartDay)), false);
+			if (person.SickUntil >= business.Day) return (Say.It("Ill until {0}", business.Written(person.SickUntil)), true);
 			if (Business.WantsRaise(person)) return (Say.It("Wants {0} a day", UiKit.Money(Business.FairWage(person))), true);
 			if (person.Contract == Contract.Outsourced) return (Say.It("Works from outside"), false);
 			if (!business.IsHere(person)) return (Say.It("Has time off"), false);
@@ -193,7 +242,7 @@ namespace WebArtWork.CoffeeShop
 			var pages = Math.Max(1, (team.Count + Rows - 1) / Rows);
 			_page %= pages;
 
-			var today = (int)((Business.Day - 1) % 7);
+			var today = Business.WeekdayOf(Business.Day);
 			for (var day = 0; day < 7; day++)
 				_kit.Text(panel, Days[day], Left + names + day * dayWidth, 160, cell * 2, 28, 19, day == today ? Palette.Brand : Palette.Muted, TextAnchor.MiddleCenter, day == today, false);
 			_kit.Text(panel, "Hours", Left + names + 7 * dayWidth, 160, Inner - names - 7 * dayWidth, 28, 18, Palette.Muted, TextAnchor.MiddleRight, false, false);
@@ -219,7 +268,7 @@ namespace WebArtWork.CoffeeShop
 			return () =>
 			{
 				if (Business.Day != day0 || Business.IdleVersion != version) { rebuild(); return; }
-				UiBuilder.SetText(wages, Say.It("Earned and not paid yet: {0}. Pay day: {1}.", UiKit.Money(Business.State.WagesOwed), Business.NextPayDay));
+				UiBuilder.SetText(wages, Say.It("Earned and not paid yet: {0}. Pay day: {1}.", UiKit.Money(Business.State.WagesOwed), Business.Written(Business.NextPayDay)));
 			};
 		}
 

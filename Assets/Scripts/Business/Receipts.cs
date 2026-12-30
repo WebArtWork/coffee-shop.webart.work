@@ -14,7 +14,7 @@ namespace WebArtWork.CoffeeShop
 	public sealed partial class Business
 	{
 		/// <summary>The line of a dessert on a receipt. Drinks use their own ids.</summary>
-		public const string DessertLine = "dessert", SandwichLine = "sandwich";
+		public const string DessertLine = "dessert", SandwichLine = "sandwich", DishLine = "dish";
 		/// <summary>Best sellers and sales by hour are kept for so many days.</summary>
 		const int DaysInDetail = 7;
 		/// <summary>After the player counted the drawer everybody is more careful with cash the next day.</summary>
@@ -72,7 +72,7 @@ namespace WebArtWork.CoffeeShop
 			receipt.Inside = stays;
 			receipt.PersonId = personId;
 			receipt.Add(order.Drink.Id, order.Price);
-			var snack = order.Dessert ? DessertLine : order.Sandwich ? SandwichLine : null;
+			var snack = order.Food != Snack.None ? order.SnackId : null;
 			if (snack != null) receipt.Add(snack, order.SnackPrice);
 			var amount = receipt.Pay(unpaid ? PaymentKind.None : order.Card ? PaymentKind.Card : PaymentKind.Cash);
 
@@ -105,7 +105,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < latest.Count; i++)
 			{
 				var receipt = latest[(start + i) % latest.Count];
-				if (receipt.Payment == PaymentKind.Card && receipt.Refunded == 0) return receipt;
+				if (receipt.Payment == PaymentKind.Card && receipt.Refunded == 0 && receipt.Total > 0) return receipt;
 			}
 			return null;
 		}

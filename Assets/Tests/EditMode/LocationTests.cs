@@ -108,25 +108,33 @@ namespace WebArtWork.CoffeeShop.Tests
 		[Test]
 		public void Competitors_ChangeSlowly()
 		{
-			var business = NewShop(LocationIds.Mall, InteriorIds.Cozy, RoleIds.Barista, RoleIds.Cashier);
 			var seen = new HashSet<string>();
-			var (usual, sum) = (business.State.Rivals.Sum(Business.StrengthOf), 0.0);
-			for (var month = 0; month < 120; month++)
+			var (usual, sum) = (0.0, 0.0);
+			// Four towns: in one of them the luck of ten years can go one way.
+			const int towns = 4, months = 60;
+			for (var town = 0; town < towns; town++)
 			{
-				var before = business.State.Rivals.ToDictionary(r => r.Name, r => r.Rating);
-				business.State.Cash = 1000000;
-				business.Advance(Business.DayTicks * Business.MonthDays);
-				Assert.IsTrue(business.State.Open, "Month " + month);
-				sum += business.State.Rivals.Sum(Business.StrengthOf);
-				Assert.That(business.State.Rivals.Count, Is.InRange(1, 4));
-				foreach (var rival in business.State.Rivals)
+				var business = NewShop(LocationIds.Mall, InteriorIds.Cozy, RoleIds.Barista, RoleIds.Cashier);
+				business.State.Seed = town * 7919;
+				business = new Business(business.State);
+				usual += business.State.Rivals.Sum(Business.StrengthOf) / towns;
+				for (var month = 0; month < months; month++)
 				{
-					seen.Add(rival.Name);
-					if (before.TryGetValue(rival.Name, out var rating)) Assert.AreEqual(rating, rival.Rating, 0.45);
+					var before = business.State.Rivals.ToDictionary(r => r.Name, r => r.Rating);
+					business.State.Cash = 1000000;
+					business.Advance(Business.DayTicks * Business.MonthDays);
+					Assert.IsTrue(business.State.Open, "Month " + month);
+					sum += business.State.Rivals.Sum(Business.StrengthOf);
+					Assert.That(business.State.Rivals.Count, Is.InRange(1, 4));
+					foreach (var rival in business.State.Rivals)
+					{
+						seen.Add(rival.Name);
+						if (before.TryGetValue(rival.Name, out var rating)) Assert.AreEqual(rating, rival.Rating, 0.45);
+					}
 				}
 			}
 			Assert.Greater(seen.Count, 3, "Somebody new came");
-			Assert.AreEqual(usual, sum / 120, 0.45, "Over the years it stays as hard as it was");
+			Assert.AreEqual(usual, sum / (towns * months), 0.45, "Over the years it stays as hard as it was");
 		}
 
 		[Test]

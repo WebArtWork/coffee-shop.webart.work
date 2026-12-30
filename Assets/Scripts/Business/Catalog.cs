@@ -18,6 +18,8 @@ namespace WebArtWork.CoffeeShop
 		public const string Accountant = "accountant";
 		public const string Marketing = "marketing-specialist";
 		public const string Cleaner = "cleaner";
+		/// <summary>These two do not come from EduDB.</summary>
+		public const string Waiter = "waiter", Chef = "chef";
 	}
 
 	/// <summary>Stable ids of the parts of the software. They go into the save and into activities: never rename them.</summary>
@@ -102,6 +104,7 @@ namespace WebArtWork.CoffeeShop
 		public const string Beans = "beans", Milk = "milk", PlantMilk = "plant-milk", Tea = "tea", Cups = "cups", Sugar = "sugar";
 		public const string Desserts = "desserts", Flour = "flour", Eggs = "eggs", Butter = "butter";
 		public const string Cocoa = "cocoa", Matcha = "matcha", Lemons = "lemons", Syrup = "syrup", Sandwiches = "sandwiches";
+		public const string Pastries = "pastries", Cream = "cream";
 	}
 
 	/// <summary>Stable ids of the suppliers. They go into the save: never rename them.</summary>
@@ -149,6 +152,8 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>On receipts and in saves: never rename it.</summary>
 		public string Id;
 		public string Name;
+		/// <summary>The common drink that one of the player is made like; null for a common one.</summary>
+		public Drink Like;
 		public int Price;
 		/// <summary>How many of a hundred guests want it, and how that changes over the day. Game numbers.</summary>
 		public double Taste, Morning = 1, Noon = 1, Evening = 1;
@@ -160,7 +165,7 @@ namespace WebArtWork.CoffeeShop
 		public Part[] Recipe;
 
 		/// <summary>Made with the coffee machine or its steam, and with ground coffee.</summary>
-		public bool Machine => Id != "tea" && Id != "filter" && Id != "lemonade";
+		public bool Machine => Like != null ? Like.Machine : Id != "tea" && Id != "filter" && Id != "lemonade";
 		public bool Beans
 		{
 			get
@@ -201,11 +206,15 @@ namespace WebArtWork.CoffeeShop
 			new Role { Id = RoleIds.Barista, Name = "Barista", FirstDay = true, Limit = 3, DayWage = 950, Duty = "Makes coffee and other drinks, and sets the grind, the water and the milk.", Effect = "About 11 drinks an hour each, and better coffee.", Subjects = "Cooking, Chemistry, English language" },
 			new Role { Id = RoleIds.Cashier, Name = "Cashier", FirstDay = true, Limit = 2, DayWage = 770, Duty = "Takes orders and payments, and closes the till at the end of the day.", Effect = "Takes about 22 orders an hour.", Subjects = "Maths, Ukrainian language, English language" },
 			new Role { Id = RoleIds.Manager, Name = "Manager", Limit = 1, DayWage = 1500, Outside = 900, Duty = "Plans shifts, trains new people and solves problems of guests.", Effect = "A team of 5 or more works 30% slower without one.", Subjects = "Business, Maths, Ukrainian language" },
-			new Role { Id = RoleIds.PastryCook, Name = "Pastry cook", Limit = 1, DayWage = 1300, Outside = 800, Duty = "Makes desserts, sandwiches and pastries for the display.", Effect = "Desserts cost less to make and sell almost twice as often.", Subjects = "Cooking, Chemistry, Maths" },
-			new Role { Id = RoleIds.Purchasing, Name = "Purchasing manager", Limit = 1, DayWage = 1000, Outside = 450, Duty = "Orders beans, milk and cups, and watches stock and expiry dates.", Effect = "Buys straight from the makers: about 15% cheaper.", Subjects = "Maths, Business" },
+			new Role { Id = RoleIds.PastryCook, Name = "Pastry cook", Limit = 1, DayWage = 950, Outside = 550, Duty = "Fills croissants, cuts cakes and fills ice cream for the display.", Effect = "Desserts cost less and sell almost twice as often. Half a day is enough.", Subjects = "Cooking, Chemistry, Maths" },
+			new Role { Id = RoleIds.Purchasing, Name = "Purchasing manager", Limit = 1, DayWage = 1000, Outside = 450, Duty = "Orders beans, milk and cups, and watches stock and expiry dates.", Effect = "Not a must: the manager or the owner can order in the program. A specialist buys about 15% cheaper.", Subjects = "Maths, Business" },
 			new Role { Id = RoleIds.Accountant, Name = "Accountant", Limit = 1, DayWage = 700, Outside = 50, Duty = "Keeps the records, pays taxes and salaries, and files reports on time.", Effect = "Almost no fines, and reports are never late.", Subjects = "Maths, Business, Informatics" },
-			new Role { Id = RoleIds.Marketing, Name = "Marketing specialist", Limit = 1, DayWage = 1100, Outside = 600, Duty = "Runs social networks and advertising, and finds out what brings customers.", Effect = "About 35% more people walk in.", Subjects = "Business, Ukrainian language, Informatics" },
+			new Role { Id = RoleIds.Marketing, Name = "Marketing specialist", Limit = 1, DayWage = 1100, Outside = 600, Duty = "Runs social networks and advertising, and finds out what brings customers.", Effect = "Keeps the page alive and the shop known. Half a day is enough for one shop.", Subjects = "Business, Ukrainian language, Informatics" },
 			new Role { Id = RoleIds.Cleaner, Name = "Cleaner", Limit = 1, DayWage = 600, Outside = 350, Duty = "Keeps the rooms clean and uses cleaning products safely.", Effect = "Keeps the shop clean when it gets busy.", Subjects = "Chemistry, Biology" },
+			// EduDB does not list this one: the owner of the game asked for it on 2026-12-29.
+			new Role { Id = RoleIds.Waiter, Name = "Waiter", Limit = 1, DayWage = 700, Duty = "Takes orders at the tables, brings them and clears the tables.", Effect = "Guests at the tables order dessert more often, and tables get clean sooner.", Subjects = "Ukrainian language, English language, Maths" },
+			// Asked for on 2026-12-30: some coffee shops have a real kitchen.
+			new Role { Id = RoleIds.Chef, Name = "Chef", Limit = 1, DayWage = 1500, Duty = "Cooks breakfasts and hot dishes for the guests at the tables.", Effect = "Opens the kitchen: hot dishes come on the menu.", Subjects = "Cooking, Biology, Maths" },
 		};
 
 		/// <summary>The one program of the game: Waiter Cloud by Web Art Work. Name, words and prices are those of https://waiter.cloud (read on 2026-12-29).</summary>
@@ -215,7 +224,7 @@ namespace WebArtWork.CoffeeShop
 
 		public static readonly IReadOnlyList<Plan> Plans = new[]
 		{
-			new Plan { Id = PlanIds.Free, Name = "Free", MonthFee = 0, Adds = "QR menu, website, online orders and the menu", Parts = new[] { SoftwareIds.OnlineOrders } },
+			new Plan { Id = PlanIds.Free, Name = "Free", MonthFee = 0, Adds = "QR menu, website and online orders. No till: receipts are written by hand", Parts = new[] { SoftwareIds.OnlineOrders } },
 			new Plan { Id = PlanIds.Start, Name = "Start", MonthFee = 690, Adds = "Adds the till, shifts, receipts, dashboard and loyalty", Parts = new[] { SoftwareIds.OnlineOrders, SoftwareIds.Pos, SoftwareIds.Shifts, SoftwareIds.Loyalty } },
 			new Plan { Id = PlanIds.Pro, Name = "Pro", MonthFee = 1290, Adds = "Adds stock, money and reports with tax records", Parts = new[] { SoftwareIds.OnlineOrders, SoftwareIds.Pos, SoftwareIds.Shifts, SoftwareIds.Loyalty, SoftwareIds.Stock, SoftwareIds.Accounting } },
 		};
@@ -256,6 +265,8 @@ namespace WebArtWork.CoffeeShop
 			new Ingredient { Id = GoodsIds.Matcha, Name = "Matcha", Unit = "kg", PerUnit = 1000, Price = 4200, Days = 120, Pack = 100 },
 			new Ingredient { Id = GoodsIds.Lemons, Name = "Lemons", Unit = "pcs", Price = 8, Days = 20, Pack = 10 },
 			new Ingredient { Id = GoodsIds.Syrup, Name = "Syrup of the season", Unit = "l", PerUnit = 1000, Price = 380, Days = 180, Pack = 1000 },
+			new Ingredient { Id = GoodsIds.Pastries, Name = "Frozen croissants and cakes", Unit = "pcs", Price = 27, Days = 180, Pack = 10 },
+			new Ingredient { Id = GoodsIds.Cream, Name = "Cream and toppings", Unit = "kg", PerUnit = 1000, Price = 250, Days = 30, Pack = 500 },
 		};
 
 		public static readonly IReadOnlyList<GoodsSupplier> Suppliers = new[]
@@ -281,9 +292,11 @@ namespace WebArtWork.CoffeeShop
 			new Drink { Id = "seasonal-latte", Name = "Seasonal latte", Price = 125, Taste = 11, Morning = 0.9, Noon = 1.0, Evening = 1.1, Effort = 1.2, FromStart = false, Seasonal = true, Recipe = new[] { new Part(GoodsIds.Beans, 18), new Part(GoodsIds.Milk, 260), new Part(GoodsIds.Syrup, 25), new Part(GoodsIds.Cups, 1) } },
 		};
 
-		public const int DessertPrice = 110, SandwichPrice = 130;
-		/// <summary>One dessert made here, by the pastry cook or by the player. It costs a little more than half of a bought one.</summary>
-		public static readonly Part[] DessertRecipe = { new Part(GoodsIds.Flour, 60), new Part(GoodsIds.Eggs, 1), new Part(GoodsIds.Butter, 54), new Part(GoodsIds.Sugar, 40), new Part(GoodsIds.Milk, 90) };
+		public const int DessertPrice = 110, SandwichPrice = 130, DishPrice = 240;
+		/// <summary>One dessert finished here, by the pastry cook or by the player: nobody bakes cakes in a coffee shop, they are bought frozen, filled, cut and decorated. It costs a little more than half of a ready one.</summary>
+		public static readonly Part[] DessertRecipe = { new Part(GoodsIds.Pastries, 1), new Part(GoodsIds.Cream, 40) };
+		/// <summary>One plate of the chef: an omelette, pancakes or waffles.</summary>
+		public static readonly Part[] DishRecipe = { new Part(GoodsIds.Flour, 100), new Part(GoodsIds.Eggs, 3), new Part(GoodsIds.Butter, 40), new Part(GoodsIds.Milk, 150), new Part(GoodsIds.Sugar, 10) };
 
 		public static double CostOf(Part[] recipe)
 		{
@@ -332,7 +345,7 @@ namespace WebArtWork.CoffeeShop
 
 		public static Role Role(string id) => Find(RolesById, id);
 
-		/// <summary>What the player can be besides the eight jobs: the owner, who has the reports, and a guest.</summary>
+		/// <summary>What the player can be besides the jobs: the owner, who has the reports, and a guest.</summary>
 		public static readonly IReadOnlyList<Role> Visitors = new[] { new Role { Id = RoleIds.Owner, Name = "Owner" }, new Role { Id = RoleIds.Client, Name = "Client" } };
 		public static bool IsVisitor(string id) => id == RoleIds.Owner || id == RoleIds.Client;
 		/// <summary>Whoever the player is now, a job or not.</summary>

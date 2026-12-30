@@ -14,6 +14,7 @@ namespace ITKamianets.Engine.Work
 		protected readonly Random Random;
 		readonly List<TStep> _steps = new List<TStep>();
 		readonly Dictionary<TPlace, int> _bowl = new Dictionary<TPlace, int>();
+		readonly List<string> _entered = new List<string>();
 		double _sum;
 		int _marks;
 		double _all;
@@ -45,6 +46,8 @@ namespace ITKamianets.Engine.Work
 		public bool Asking { get; private set; }
 		/// <summary>Money counted out so far.</summary>
 		public int Paid { get; private set; }
+		/// <summary>What was entered so far, in the order of the presses.</summary>
+		public IReadOnlyList<string> Entered => _entered;
 		public int Done { get; private set; }
 		public double AverageQuality => Done == 0 ? 0 : _all / Done;
 
@@ -180,6 +183,7 @@ namespace ITKamianets.Engine.Work
 				case StepKind.Ask:
 				case StepKind.Choose: Asking = true; break;
 				case StepKind.Change: Asking = true; Paid = 0; break;
+				case StepKind.Enter: Asking = true; _entered.Clear(); break;
 				case StepKind.Recipe: Put(spot); break;
 			}
 		}
@@ -251,6 +255,33 @@ namespace ITKamianets.Engine.Work
 			Next();
 		}
 
+		/// <summary>Adds one piece to the order on the screen.</summary>
+		public void Enter(string id)
+		{
+			if (!Asking || Step.Kind != StepKind.Enter) return;
+			Active();
+			_entered.Add(id);
+		}
+
+		/// <summary>Takes one piece back.</summary>
+		public void TakeBack(string id)
+		{
+			Active();
+			_entered.Remove(id);
+		}
+
+		/// <summary>The order is complete: right when nothing is missing and nothing is too much.</summary>
+		public void ConfirmEntered()
+		{
+			var step = Step;
+			if (!Asking || step.Kind != StepKind.Enter) return;
+			Active();
+			var right = _entered.Count == step.Wanted.Length;
+			foreach (var id in step.Wanted) right &= _entered.Contains(id);
+			Mark(right ? 1 : WrongAnswer, right ? "Right!" : step.Question?.Why ?? "That was not the order");
+			Next();
+		}
+
 		void Put(TPlace spot)
 		{
 			_bowl.TryGetValue(spot, out var count);
@@ -309,6 +340,7 @@ namespace ITKamianets.Engine.Work
 			_marks = 0;
 			Progress = 0;
 			Paid = 0;
+			_entered.Clear();
 			Running = Asking = Showing = false;
 			Note = "";
 			Skill = null;

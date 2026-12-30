@@ -29,6 +29,9 @@ namespace WebArtWork.CoffeeShop
 			[ActivityIds.BrokeDown] = "Broken: {1}",
 			[ActivityIds.Repaired] = "Works again: {1}",
 			[ActivityIds.GoalReached] = "Goal reached: {1}",
+			[ActivityIds.PlanChanged] = "Waiter Cloud, the plan now: {1}",
+			[ActivityIds.PlanStopped] = "Waiter Cloud was not paid, the plan now: {1}",
+			[ActivityIds.WorksDone] = "The new interior is ready, the doors are open",
 			[ActivityIds.GuestJoined] = "A new regular guest",
 			[ActivityIds.PointsUsed] = "Free coffee with a card",
 			[ActivityIds.GuestLost] = "A regular went to a competitor, visits: {0}",
@@ -65,7 +68,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				case BillIds.Rent: return Say.It("rent");
 				case BillIds.Power: return Say.It("electricity");
-				case BillIds.Software: return Say.It("software");
+				case BillIds.Software: return Say.It("CRM");
 				case BillIds.Tax: return Say.It("taxes");
 				case BillIds.Social: return Say.It("social tax");
 				case BillIds.Fine: return Say.It("fine");
@@ -78,6 +81,7 @@ namespace WebArtWork.CoffeeShop
 				case GoalIds.Rating: return Say.It("rating 4.5");
 				case GoalIds.SecondShop: return Say.It("a second shop");
 			}
+			if (Catalog.Plan(id) is Plan plan) return plan.Name;
 			if (System.Array.IndexOf(EquipmentKinds.All, id) >= 0) return Say.It(EquipmentKinds.Name(id));
 			foreach (var goods in Catalog.Ingredients)
 				if (goods.Id == id) return Say.It(goods.Name);

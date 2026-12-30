@@ -70,7 +70,7 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 15. Views only show. They never decide a sale.
 16. English and Ukrainian in the same change, no em dash, values through `Say.It("...", x)`. Add new files with texts to the list in `LanguageTests`.
 17. New steps of work by hand need a `Spot`, a `WorkSpot` in `ShopSceneBuilder.Work.cs`, a `Tip`, and a real time in `Timings` with its source in `README.md`.
-18. The bottom bar has eight buttons and is full. New things go into tabs of a panel that exists (as `Activities` in `Software`), not into a ninth button.
+18. The bottom bar has eight buttons and is full. New things go into tabs of a panel that exists (as `In your shop` in `CRM`), not into a ninth button.
 
 ### Programs and activities
 
@@ -232,7 +232,7 @@ Sales are already realistic: about 7,000 hryvnia a day alone, 10,900 with a bari
 **Trap:** law and rates change every January. These are the rates of 2026. The draft for 2027 has a military levy of 954.60 and a social contribution of at least 2,100.12 [4], so read the final numbers before you build. Keep them in one place in `Catalog` with the year in the name.
 
 **Done 2026-12-28. What is different from the plan:**
-- The rates are in `Taxes2026.cs`, not in `Catalog`. A month has 30 days and a year 12 months. The tax of a month is paid until day 20 of the next one, also in group 3, where the law has quarters.
+- The rates are in `Taxes2026.cs`, not in `Catalog`. Months are real since 2026-12-30. The tax of a month is paid until day 20 of the next one, also in group 3, where the law has quarters.
 - At 90% of the limit the shop moves to group 3 by itself, at once. Sales above the limit cost 15%. The way back is open only when a year begins. An old save with more than 10 people starts in group 3.
 - Group 2 refuses the eleventh person. Somebody from outside does not count.
 - Half time does 60% of the work for half of the wage. Work from outside comes every day and does 60%.
@@ -452,32 +452,99 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 **Decision of the owner (2026-12-29):** the game has one program, [Waiter Cloud](https://waiter.cloud) of Web Art Work, with its own logo, description and prices. The game has its own small versions of the daily screens, only the important part.
 
-**Decision of the owner (2026-12-29), devices:** the work of a role stands on a device in the shop, to show why software matters. The manager has the shop controls on the phone, the owner has the reports, both have the alerts, everybody has the page. The player can also be the owner or a client.
+**Decision of the owner (2026-12-29), devices:** the work of a role stands on a device in the shop, to show why software matters. The manager has the shop controls on the tablet, the owner has the reports, both have the alerts, everybody has the page. The player can also be the owner or a client. The manager and the owner have a tablet, everybody else a phone.
 
 **Done:** one item in `Software` with the three plans of the site (read on 2026-12-29).
 
 | Plan | A month | Parts of the game |
 | --- | --- | --- |
-| Free | 0 | Online orders. No till, so the shop cannot open with it |
+| Free | 0 | Online orders. No till: the shop works, but slowly and without records |
 | Start | 690 | Till, shifts, loyalty |
 | Pro | 1,290 | Stock, accounting |
 
-- There is no price for buying any more, only the fee in the bills of the month. Each shop pays its own plan.
+- There is no price for buying any more, only the fee of the month, paid ahead. Each shop pays its own plan.
 - An old save with stock control or accounting gets Pro, every other one with a till gets Start.
 - Online orders and loyalty are now in every open shop, so they bring 4% and 3% more guests instead of 15% and 10%. The usual sales of a small team are 12,600 hryvnias a day, a little over the 12,500 of before.
 - The planning of the week is not on the site yet. The game puts it into Start, next to the shifts of the till.
 
 **Done, devices:**
 
-- Order screen of the barista, till of the cashier, recipe tablet of the pastry cook, watch of the cleaner, phones for the others. The order screen turns to whoever works, because the places of a barista are three metres apart.
-- `Shop`, `Reports` and `Alerts` left the bar at the bottom. `Work` turns red when a phone needs a look.
+- Order screen of the barista, till of the cashier, recipe tablet of the pastry cook, watch of the cleaner, tablets for the manager and the owner, phones for the others. The order screen turns to whoever works, because the places of a barista are three metres apart.
+- `Shop`, `Reports` and `Alerts` left the bar at the bottom. `Work` turns red when a tablet needs a look.
 - The second tab of `Software` says that more programs are coming.
 - The client is served by the team, waits with real patience and can leave with nothing. The review uses the same weights as the reviews of other guests, without the luck.
 - New package `3d-unity-devices`, and `3d-unity-work` 0.2.0 with the steps `Choose` and `Watch`.
 
+**Decision of the owner (2026-12-29), ways to order:** a guest in the queue chooses when they speak with the cashier, not before. A guest can also order from the phone (now or for a time, taken from a shelf at the bar without the queue) or at a table (QR code or waiter), here or to go. The owner switches each way on or off. The words of a guest stand over their head, the till is a real page with buttons, and the team suggests something more. A waiter was missing and is a role now.
+
+**Done, ways to order:**
+
+- Three ways for the client, seven switches of the owner (`Service` on the tablet), the shelf at the bar, QR cards, kept tables, one package to go, a button that calls the waiter.
+- The till of the cashier and the phone of the waiter have the same page (`TillPad`). A wrong order costs quality, a suggestion that suits is taken more often.
+- The waiter: one at a time, 700 a day. Guests at tables take a dessert more often and tables get clean sooner. EduDB has no waiter for a coffee shop, so duty and subjects are our own.
+- `3d-unity-work` has the step `Enter`: the player enters things from a list, and all of them must be right.
+
+**Not done:** guests of the crowd still all stand in the queue. The ways to order change how many come, but only the player walks to the shelf or orders at a table.
+
 **Traps:** the player in the queue is a person without a body (`PersonView.Unseen`), so other people keep their places. `Spot.Queue` and `Spot.Pickup` are made by `RolePlay` and exist in no room.
 
-**Open:** pressing real buttons on the till and the order screen instead of near them, and which program comes second. The website of the game still describes the programs of version 0.1.0: change it with the next release.
+**Decision of the owner (2026-12-30), devices show the business and people explain the work:**
+
+1. Waiter Cloud is a CRM. Steps of the work are useless there. A colleague says them while you are new, or you think them yourself. Recipes (what goes into an item) may help and are an app.
+2. The order screen is fixed over the coffee machine. It says what to make and where to put it: 1 the queue, 2 online orders, 3 a table. With a waiter, orders for tables go to place 2.
+3. The pastry cook bakes nothing in the shop: fills croissants, cuts cakes, fills ice cream, and can work part time. Without one the barista cuts.
+4. A chef cooks for guests at the tables. Some coffee shops have a full kitchen.
+5. Purchasing is not a must: the manager or the owner orders in the program.
+
+**Done, 2026-12-30:** all five. A guest chooses the way to order in a thought, and the phone comes out only to order. Counting stock, sorting bills and writing posts are pages of the app. `Stock` is an app of its own for the manager, the owner and the purchasing manager. Wage (1,500 a day), price of a dish (240) and the share of guests who eat are game numbers without a source, set so that a chef pays off in a full shop. Ask a real cafe.
+
+**Open:** dishes are one line of the menu with one price. Ice cream and cakes are one line too.
+
+**Open:** pressing real buttons on the till and the order screen instead of near them. The website of the game still describes the programs of version 0.1.0: change it with the next release.
+
+---
+
+## Like a real owner
+
+**Decisions of the owner (2026-12-29):**
+
+1. A plan is paid for a month. A dearer one works at once until the end of the month, a cheaper or the free one begins after it.
+2. Looking at an interior and building it are two phases, also for a change of a VRoom room. A change costs money and closes the shop while workers build, and the page can tell about it.
+3. A brand makes the shop popular. Until then fewer people come and money is spent. Below zero the shop needs investors, who get a part of it, or own money of the owner, who keeps it.
+4. VRoom is the first tab of the interior. A second maker of interiors comes later. Interior, place and equipment stay.
+5. The page is on the phone or tablet of every role, not in the bar.
+6. The brand is on the devices of the owner, the manager and the marketing specialist, not in the bar.
+7. IT Kamianets (https://itkamianets.com) is the second program and has its own tab in the team, like VRoom in the interior. People are hired from its list of employees; businesses and jobs are described in the software.
+
+**Done:** all seven. `Subscription`, `Renovation`, `Brand` and `Investors` in `Business/`; `WorksCard`, `BrandPanel` and `InvestorsPanel` in `Screens/`; `WorksView` and `BrandView` in `Shop/`.
+
+- Days of work: 2 and one for every 8 seats, one day less for furniture that is owned, never more than 6. Workers cost 1,800 a day, bringing old furniture back 10% of its price. All are game numbers.
+- Guests: 80% of the usual in a shop nobody knows, 122% in one that everybody knows. An old save starts as a shop that is known as usual.
+- Two people hired on the first day pay off in two months instead of one, because few guests come at first.
+
+**Traps:** a day begins with the first minute, so works and plans change there and not at the end of the day before. The room of VRoom that is in use is loaded in the version of the save; without its copy on the device the newest one comes.
+
+**Open:** what the businesses and jobs of IT Kamianets will do in the game, and the second maker of interiors.
+
+---
+
+## Posts, dates, CRM
+
+**Decisions of the owner (2026-12-30):**
+
+1. The game never writes that a post brings more visitors. It works behind. Too many posts hurt, posts are planned for the next days, and half a week of a specialist is enough for one shop.
+2. Days are normal dates (30/12/2026). The game begins on the date the player starts it.
+3. `Software` is called `CRM`, and IT Kamianets is not in it. It stays the first tab of the team.
+4. The player can add things of their own to the menu; the common ones stay.
+5. The screens of the devices look like the real Waiter Cloud.
+
+**Done:** all five. `PostPlan`, `Calendar` and `OwnItems` in `Business/`; `PostsPanel`, `DashboardPanel`, `MenuPanel` and `CrmLook` in `Screens/`.
+
+- Four posts a week by default. Articles for small shops say three to five a week, steady, prepared once a week. That more than five costs followers is a number of the game: no article gives a limit.
+- An old save keeps its number of days; the date of its today becomes the date of the device.
+- The font of Waiter Cloud (Poppins) is not used: it has no Ukrainian letters.
+
+**Trap:** an own drink needs a barista who knows the common one (`Like`), and a menu can hold only own drinks.
 
 ---
 

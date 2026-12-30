@@ -4,7 +4,7 @@ using ITKamianets.Engine.Work;
 
 namespace WebArtWork.CoffeeShop
 {
-	/// <summary>The work of the eight roles. Each has its own way through the shop.</summary>
+	/// <summary>The work of the roles. Each has its own way through the shop.</summary>
 	public static class Jobs
 	{
 		public static RoleJob Create(string roleId, Business business, int seed)
@@ -19,6 +19,8 @@ namespace WebArtWork.CoffeeShop
 				case RoleIds.Accountant: return new AccountantJob(business, seed);
 				case RoleIds.Marketing: return new MarketingJob(business, seed);
 				case RoleIds.Cleaner: return new CleanerJob(business, seed);
+				case RoleIds.Waiter: return new WaiterJob(business, seed);
+				case RoleIds.Chef: return new ChefJob(business, seed);
 				case RoleIds.Owner: return new OwnerJob(business, seed);
 				case RoleIds.Client: return new ClientJob(business, seed);
 				default: throw new ArgumentException("Unknown role: " + roleId);
@@ -31,14 +33,16 @@ namespace WebArtWork.CoffeeShop
 			switch (roleId)
 			{
 				case RoleIds.Barista: return "Grind, pull, steam and hand over each drink. Good coffee brings tips.";
-				case RoleIds.Cashier: return "Take the order, add it up and give the right change.";
+				case RoleIds.Cashier: return "Take the order on the till, suggest something and give the right change.";
 				case RoleIds.Manager: return "Listen to guests and the team, and solve their problems.";
-				case RoleIds.PastryCook: return "Follow the recipe, mix, bake and fill the display.";
-				case RoleIds.Purchasing: return "Count the real stock and order what is missing.";
+				case RoleIds.PastryCook: return "Fill croissants, cut cakes, fill ice cream and keep the display full.";
+				case RoleIds.Purchasing: return "Count the real stock and order what is missing. The manager or the owner can do it too.";
 				case RoleIds.Accountant: return "Collect the papers, sort them and work out the profit.";
 				case RoleIds.Marketing: return "Take a photo of the shop and post it for the right people.";
-				case RoleIds.Owner: return "Walk through your shop, with the reports on your phone.";
-				case RoleIds.Client: return "Be a guest: choose, wait, drink and judge your own shop.";
+				case RoleIds.Owner: return "Walk through your shop, with the reports on your tablet.";
+				case RoleIds.Client: return "Be a guest: order your way, drink and judge your own shop.";
+				case RoleIds.Chef: return "Cook omelettes, pancakes and waffles for the guests at the tables.";
+				case RoleIds.Waiter: return "Take orders at the tables, suggest something and bring it.";
 				default: return "Choose the right product, mop the floor and wipe the tables.";
 			}
 		}
@@ -71,6 +75,9 @@ namespace WebArtWork.CoffeeShop
 			Waiting = Say.It(Business.IsNight ? "Night. The first guests come at 08:00." : "Waiting for the next guest");
 		}
 
+		/// <summary>Shows the guest of an order that did not come from the queue: at the shelf, or at a table, whose number it returns; -1 when no seat is free.</summary>
+		public Func<bool, int> PutGuest;
+
 		protected abstract void Plan(Order order);
 	}
 
@@ -79,10 +86,15 @@ namespace WebArtWork.CoffeeShop
 	{
 		public BaristaJob(Business business, int seed) : base(business, seed) { }
 
+		/// <summary>Where the order goes: to the guest at the counter, onto the shelf, or to a table.</summary>
+		public Spot To { get; private set; } = Spot.HandOver;
+		public int Table { get; private set; }
+
 		protected override bool Lost => !Business.Counting && base.Lost;
 
 		protected override void Plan()
 		{
+			To = Spot.HandOver;
 			if (Business.StartCleaning()) CleanTheMachine();
 			else base.Plan();
 		}
@@ -99,21 +111,23 @@ namespace WebArtWork.CoffeeShop
 
 		protected override void Plan(Order order)
 		{
-			var name = order.Drink.Name;
+			// A drink of the player is made like the common one, with something added.
+			var name = (order.Drink.Like ?? order.Drink).Name;
+			var called = Business.NameOf(order.Drink);
 			var guest = order.Regular;
 			var usual = guest != null && guest.Drink == order.Drink.Id;
-			Note = usual && guest.Known ? Say.It("{0} is here: the usual!", Say.It(guest.Name)) : guest != null ? Say.It("{0} orders: {1}", Say.It(guest.Name), Say.It(name)) : Say.It("Order: {0}", Say.It(name));
+			Note = usual && guest.Known ? Say.It("{0} is here: the usual!", Say.It(guest.Name)) : guest != null ? Say.It("{0} orders: {1}", Say.It(guest.Name), called) : Say.It("Order: {0}", called);
 			Skill = Learning.Find(RoleIds.Barista, name);
 			if (usual && guest.Known)
 			{
-				var options = new List<string> { Say.It(name) };
+				var options = new List<string> { called };
 				var first = Random.Next(Catalog.Drinks.Count);
 				for (var i = 0; options.Count < 3; i++)
 				{
 					var other = Catalog.Drinks[(first + i) % Catalog.Drinks.Count];
 					if (other.Id != order.Drink.Id && Business.OnMenu(other.Id).On || i > Catalog.Drinks.Count) options.Add(Say.It(other.Name));
 				}
-				Ask(Spot.HandOver, Say.It("The usual?"), Say.It(guest.Name), Say.It("Hello! The usual, please. What does this guest drink?"), Say.It("It is always: {0}.", Say.It(name)), Item.None, options.ToArray());
+				Ask(Spot.HandOver, Say.It("The usual?"), Say.It(guest.Name), Say.It("Hello! The usual, please. What does this guest drink?"), Say.It("It is always: {0}.", Say.It(called)), Item.None, options.ToArray());
 			}
 			Add(StepKind.Do, Spot.Cups, Say.It("Take a cup")).Tip = Say.It("Every drink starts with a clean cup. They are by the grinder.");
 			// These two need no coffee.
@@ -144,15 +158,41 @@ namespace WebArtWork.CoffeeShop
 			// The more foam a drink has, the longer the milk is steamed.
 			if (name == "Flat white") Add(StepKind.Timing, Spot.Steamer, Say.It("Steam the milk: almost no foam"), Timings.FlatWhiteMilk, Item.Coffee, ShopSound.Pour).Tip = Say.It("A flat white has almost no foam. Stop at 15 to 19 seconds.");
 			if (name == "Iced latte") Add(StepKind.Do, Spot.Milk, Say.It("Add ice and cold milk"), Item.Coffee, ShopSound.Pour).Tip = Say.It("Ice first, then cold milk from the fridge. Nothing is steamed.");
-			if (name == "Seasonal latte") Add(StepKind.Do, Spot.Cups, Say.It("Add the syrup of the season"), Item.Coffee, ShopSound.Pour).Tip = Say.It("One pump of syrup, before the milk. Then it mixes by itself.");
+			if (Array.Exists(order.Drink.Recipe, p => Catalog.Ingredients[p.Goods].Id == GoodsIds.Syrup)) Add(StepKind.Do, Spot.Cups, Say.It("Add the syrup of the season"), Item.Coffee, ShopSound.Pour).Tip = Say.It("One pump of syrup, before the milk. Then it mixes by itself.");
 			if (name == "Latte" || name == "Cocoa" || name == "Matcha latte" || name == "Seasonal latte") Add(StepKind.Timing, Spot.Steamer, Say.It("Steam the milk: a little foam"), Timings.LatteMilk, Item.Coffee, ShopSound.Pour).Tip = Say.It("A latte has a little foam. Stop at 20 to 24 seconds.");
 			if (name == "Cappuccino") Add(StepKind.Timing, Spot.Steamer, Say.It("Steam the milk: a lot of foam"), Timings.CappuccinoMilk, Item.Coffee, ShopSound.Pour).Tip = Say.It("A cappuccino needs a lot of foam: 25 to 30 seconds. Longer burns the milk.");
-			Add(StepKind.Do, Spot.HandOver, Say.It("Hand over the drink"), Item.Coffee, ShopSound.Coin).Tip = Say.It("Put it on the green tray, look at the guest and smile.");
+			// Whoever cuts the cakes is not here: the barista does it.
+			if (order.Dessert && Business.Here(RoleIds.PastryCook) == 0) Add(StepKind.Do, Spot.Display, Say.It("Cut a piece of cake"), Item.Coffee).Tip = Say.It("There is no pastry cook now, so we cut it. A warm knife, and wipe it after the cut.");
+			Bring(order);
+		}
+
+		void Bring(Order order)
+		{
+			if (order.Way != VisitWay.Queue)
+			{
+				Table = PutGuest?.Invoke(order.Way == VisitWay.Table) ?? Random.Next(CleanerJob.Tables);
+				// A waiter brings it from the shelf.
+				To = order.Way == VisitWay.Table && Table >= 0 && !Business.WaiterIsHere ? Spot.Table : Spot.Shelf;
+			}
+			switch (To)
+			{
+				case Spot.Table:
+					var bring = Add(StepKind.Do, Spot.Table, Say.It("Bring it to table {0}", Table + 1), Item.Coffee, ShopSound.Coin);
+					bring.Index = Table;
+					bring.Tip = Say.It("Nobody works as a waiter now, so we bring it ourselves. The number is on the order screen.");
+					break;
+				case Spot.Shelf:
+					Add(StepKind.Do, Spot.Shelf, Say.It("Put it on the shelf for orders"), Item.Coffee, ShopSound.Coin).Tip = Say.It(order.Way == VisitWay.Table ? "The waiter takes it from the shelf to the table." : "Orders from the phone wait on the shelf, not in the queue.");
+					break;
+				default:
+					Add(StepKind.Do, Spot.HandOver, Say.It("Hand over the drink"), Item.Coffee, ShopSound.Coin).Tip = Say.It("Put it on the green tray, look at the guest and smile.");
+					break;
+			}
 		}
 	}
 
-	/// <summary>Stands at the till: listens, adds up, takes the money and gives change.</summary>
-	public sealed class CashierJob : GuestJob
+	/// <summary>Stands at the till: listens, enters the order, suggests, takes the money and gives change.</summary>
+	public sealed class CashierJob : OrderJob
 	{
 		public static readonly int[] Money = { 200, 100, 50, 20, 10, 5, 2, 1 };
 
@@ -187,42 +227,33 @@ namespace WebArtWork.CoffeeShop
 
 		protected override void Plan(Order order)
 		{
-			var drink = Say.It(order.Drink.Name);
+			Note = Say.It("Listen to the guest");
+			// What this guest pays with is known, so the colleague teaches the right thing.
+			Skill = Learning.Find(RoleIds.Cashier, order.Card ? "Card payment" : "Cash and change");
+			TakeDown(order, Spot.Till, 0);
+		}
+
+		protected override void AfterOrder(Order order, string answer)
+		{
 			var total = (int)Math.Round(order.Amount);
 			var snack = order.Dessert || order.Sandwich;
-			Note = order.Dessert ? Say.It("Guest: {0} and a dessert, please.", drink) : order.Sandwich ? Say.It("Guest: {0} and a sandwich, please.", drink) : Say.It("Guest: {0}, please.", drink);
-
-			var names = new List<string> { drink };
-			while (names.Count < 4)
-			{
-				var other = Say.It(Pick(Catalog.Drinks).Name);
-				if (!names.Contains(other)) names.Add(other);
-			}
-			Ask(Spot.Till, Say.It("Enter the drink"), Say.It("Till"), Note, null, Item.None, names.ToArray()).Tip = Say.It("Listen first, then press exactly what the guest said.");
-
-			var price = (int)Math.Round(order.Price);
-			if (snack)
-			{
-				Ask(Spot.Till, Say.It("Add up the order"), Say.It("Till"), Say.It(order.Dessert ? "{0} costs {1}, the dessert {2}. How much is it together?" : "{0} costs {1}, the sandwich {2}. How much is it together?", drink, UiKit.Money(price), UiKit.Money(total - price)), null, Item.None,
-					UiKit.Money(total), UiKit.Money(total + 10), UiKit.Money(total - 10)).Tip = Say.It("Add the two prices: {0} and {1}.", UiKit.Money(price), UiKit.Money(total - price));
-				Add(StepKind.Do, Spot.Display, Say.It(order.Dessert ? "Take a dessert from the display" : "Take a sandwich from the display")).Tip = Say.It("The display is at the other end of the counter.");
-			}
-
+			JobStep pay;
 			if (order.Card)
 			{
-				Skill = Learning.Find(RoleIds.Cashier, "Card payment");
-				Add(StepKind.Wait, Spot.Till, Say.It("Hold out the card reader"), Timings.Card, snack ? Item.Dessert : Item.None, ShopSound.Good).Tip = Say.It("This guest pays by card. Hold out the reader and wait for the sound.");
+				pay = Add(StepKind.Wait, Spot.Till, Say.It("Hold out the card reader"), Timings.Card, Item.None, ShopSound.Good);
+				pay.Tip = Say.It("This guest pays by card. Hold out the reader and wait for the sound.");
 			}
 			else
 			{
 				var given = total <= 100 ? (Random.Next(2) == 0 ? 100 : 200) : total <= 200 ? 200 : 500;
 				if (given == total) given += 100;
-				Skill = Learning.Find(RoleIds.Cashier, "Cash and change");
-				var step = Add(StepKind.Change, Spot.Till, Say.It("Give change from {0}", UiKit.Money(given)), snack ? Item.Dessert : Item.None, ShopSound.Coin);
-				step.Change = given - total;
-				step.Tip = Say.It("Count up from {0} to {1}. Take the big notes first.", UiKit.Money(total), UiKit.Money(given));
-				step.Question = new WorkQuestion { Title = Say.It("Change"), Text = Say.It("The order is {0}. The guest gives you {1}.", UiKit.Money(total), UiKit.Money(given)) };
+				pay = Add(StepKind.Change, Spot.Till, Say.It("Give change from {0}", UiKit.Money(given)), Item.None, ShopSound.Coin);
+				pay.Change = given - total;
+				pay.Tip = Say.It("Count up from {0} to {1}. Take the big notes first.", UiKit.Money(total), UiKit.Money(given));
+				pay.Question = new WorkQuestion { Title = Say.It("Change"), Text = Say.It("The order is {0}. The guest gives you {1}.", UiKit.Money(total), UiKit.Money(given)) };
 			}
+			pay.Says = answer;
+			if (snack) Add(StepKind.Do, Spot.Display, Say.It(order.Dessert ? "Take a dessert from the display" : "Take a sandwich from the display")).Tip = Say.It("The display is at the other end of the counter.");
 			Add(StepKind.Do, Spot.HandOver, Say.It("Give the order and say thank you"), snack ? Item.Dessert : Item.Coffee, ShopSound.Coin).Tip = Say.It("Give the order and say thank you. People come back for that.");
 		}
 	}
@@ -306,24 +337,10 @@ namespace WebArtWork.CoffeeShop
 		}
 	}
 
-	/// <summary>Measures by the recipe, mixes, watches the oven and fills the display.</summary>
+	/// <summary>Finishes what comes frozen: warms and fills croissants, cuts cakes, fills ice cream, and keeps the display full.</summary>
 	public sealed class PastryCookJob : RoleJob
 	{
-		static readonly (string Name, int Flour, int Eggs, int Butter, int Sugar, WorkTime Bake)[] Recipes =
-		{
-			("Cheesecake", 1, 3, 1, 2, Timings.Cheesecakes),
-			("Croissants", 3, 1, 3, 1, Timings.Croissants),
-			("Brownies", 1, 2, 2, 2, Timings.Brownies),
-			("Muffins", 2, 2, 1, 1, Timings.Muffins),
-		};
-
-		public static IEnumerable<string> Desserts
-		{
-			get
-			{
-				foreach (var recipe in Recipes) yield return recipe.Name;
-			}
-		}
+		public static readonly string[] Desserts = { "Croissants", "Cheesecake", "Ice cream" };
 
 		public PastryCookJob(Business business, int seed) : base(business, seed) { }
 
@@ -336,20 +353,109 @@ namespace WebArtWork.CoffeeShop
 			}
 			if (Business.CanBake == 0)
 			{
-				Waiting = Say.It("No flour, eggs, butter, sugar or milk. New goods come in the morning.");
+				Waiting = Say.It("No croissants, cakes or cream. New goods come in the morning.");
 				return;
 			}
-			var recipe = Pick(Recipes);
-			Note = Say.It("{0}: flour {1}, eggs {2}, butter {3}, sugar {4}", Say.It(recipe.Name), recipe.Flour, recipe.Eggs, recipe.Butter, recipe.Sugar);
-			Skill = Learning.Find(RoleIds.PastryCook, recipe.Name);
-			var bowl = Add(StepKind.Recipe, Spot.Flour, Say.It("Put everything into the bowl"), Item.Bowl);
-			bowl.Recipe = new[] { (Spot.Flour, recipe.Flour), (Spot.Eggs, recipe.Eggs), (Spot.Butter, recipe.Butter), (Spot.Sugar, recipe.Sugar) };
-			bowl.Tip = Say.It("Read the recipe and count aloud. What is in the bowl stays in the bowl.");
-			var mix = Add(StepKind.Hold, Spot.Bowl, Say.It("Mix the dough"), Timings.Dough, Item.Bowl, ShopSound.Scrub);
-			mix.Tip = Say.It("Mix without a pause until the dough is smooth.");
-			Add(StepKind.Timing, Spot.Oven, Say.It("Bake it golden, not black"), recipe.Bake, Item.Bowl, ShopSound.Good).Tip = Say.It("Stay by the oven. This one needs {0} to {1} minutes.", recipe.Bake.From / 60, recipe.Bake.To / 60);
+			var dessert = Pick(Desserts);
+			Note = Say.It(dessert);
+			Skill = Learning.Find(RoleIds.PastryCook, dessert);
+			switch (dessert)
+			{
+				case "Croissants":
+					Add(StepKind.Do, Spot.Pastries, Say.It("Take six croissants")).Tip = Say.It("Nobody bakes them here from nothing: they come baked and frozen. The box is on the shelf.");
+					Add(StepKind.Timing, Spot.Oven, Say.It("Warm the croissants"), Timings.Warm, Item.Dessert, ShopSound.Good).Tip = Say.It("5 to 7 minutes, until they are crisp again. Longer makes them dry.");
+					Add(StepKind.Do, Spot.Cream, Say.It("Take the cream"), Item.Dessert).Tip = Say.It("The cream stands next to the boxes. Look at the date first.");
+					Add(StepKind.Hold, Spot.Bowl, Say.It("Fill the croissants"), Timings.Fill, Item.Dessert, ShopSound.Pour).Tip = Say.It("Cut the side open and fill it from end to end, about 40 grams in each.");
+					break;
+				case "Cheesecake":
+					Add(StepKind.Do, Spot.Cake, Say.It("Take a cheesecake")).Tip = Say.It("It thawed in the fridge at night. The box is on the shelf.");
+					Add(StepKind.Timing, Spot.Bowl, Say.It("Cut it into six pieces"), Timings.Cut, Item.Dessert, ShopSound.Scrub).Tip = Say.It("A warm knife, wiped after each cut. Do not hurry: all pieces cost the same.");
+					Add(StepKind.Do, Spot.Cream, Say.It("Put berries on each piece"), Item.Dessert).Tip = Say.It("A spoon of berries on each piece. It looks fresh and hides the cut.");
+					break;
+				default:
+					Add(StepKind.Do, Spot.IceCream, Say.It("Take the ice cream")).Tip = Say.It("Let it stand for a minute, then it is easier to scoop.");
+					Add(StepKind.Hold, Spot.Bowl, Say.It("Fill six glasses"), Timings.Scoop, Item.Dessert, ShopSound.Scrub).Tip = Say.It("Two scoops in each glass. Dip the scoop into warm water.");
+					Add(StepKind.Timing, Spot.Cream, Say.It("Pour the topping"), Timings.Topping, Item.Dessert, ShopSound.Pour).Tip = Say.It("A thin line over each glass. Too much and nobody tastes the ice cream.");
+					break;
+			}
 			Add(StepKind.Do, Spot.Display, Say.It("Put the desserts into the display"), Item.Dessert, ShopSound.Good).Tip = Say.It("People buy what they see. Take them to the display now.");
 		}
+	}
+
+	/// <summary>Cooks what the guests at the tables order: by the recipe, on the stove, and out to them.</summary>
+	public sealed class ChefJob : RoleJob
+	{
+		static readonly (string Name, int Flour, int Eggs, int Butter, int Sugar, WorkTime Cook, int From, int To)[] Recipes =
+		{
+			("Omelette", 0, 3, 1, 0, Timings.Omelette, 4, 6),
+			("Pancakes", 3, 2, 1, 1, Timings.Pancakes, 8, 11),
+			("Waffles", 2, 2, 2, 2, Timings.Waffles, 5, 7),
+		};
+
+		public static IEnumerable<string> Dishes
+		{
+			get
+			{
+				foreach (var recipe in Recipes) yield return recipe.Name;
+			}
+		}
+
+		/// <summary>The recipes as they are cooked here, to look up.</summary>
+		public static IEnumerable<(string Name, string Parts)> Cards()
+		{
+			foreach (var recipe in Recipes) yield return (Say.It(recipe.Name), Written(PartsOf(recipe)));
+		}
+
+		static List<(Spot Spot, int Count)> PartsOf((string Name, int Flour, int Eggs, int Butter, int Sugar, WorkTime Cook, int From, int To) recipe)
+		{
+			var parts = new List<(Spot, int)>();
+			foreach (var part in new[] { (Spot.Flour, recipe.Flour), (Spot.Eggs, recipe.Eggs), (Spot.Butter, recipe.Butter), (Spot.Sugar, recipe.Sugar) })
+				if (part.Item2 > 0) parts.Add(part);
+			return parts;
+		}
+
+		static string Written(List<(Spot Spot, int Count)> parts) => string.Join(", ", parts.ConvertAll(p => Say.It(GoodsName(p.Spot)) + " " + p.Count));
+
+		public ChefJob(Business business, int seed) : base(business, seed) { }
+
+		/// <summary>A table where somebody sits; without a scene any.</summary>
+		public Func<int> BusyTable;
+		public int Table { get; private set; }
+		/// <summary>The waiter takes it from the shelf.</summary>
+		public bool ToShelf { get; private set; }
+
+		protected override bool Lost => Business.TableOrder == null;
+
+		protected override void Plan()
+		{
+			if (Business.TableOrder == null)
+			{
+				Business.WantsOrder = true;
+				Waiting = Say.It(Business.IsNight ? "Night. The first guests come at 08:00." : !Business.CanCook ? "Something to cook from is missing. New goods come in the morning." : "Nobody has ordered food yet");
+				return;
+			}
+			var busy = BusyTable?.Invoke() ?? -1;
+			Table = busy >= 0 ? busy : Random.Next(CleanerJob.Tables);
+			ToShelf = Business.WaiterIsHere;
+			var recipe = Pick(Recipes);
+			Note = Say.It(recipe.Name);
+			Skill = Learning.Find(RoleIds.Chef, recipe.Name);
+			var parts = PartsOf(recipe);
+			var bowl = Add(StepKind.Recipe, parts[0].Spot, Say.It("Put everything into the bowl"), Item.Bowl);
+			bowl.Recipe = parts.ToArray();
+			bowl.Tip = Written(parts) + ". " + Say.It("What is in the bowl stays in the bowl.");
+			Add(StepKind.Hold, Spot.Bowl, Say.It("Mix it"), Timings.Mix, Item.Bowl, ShopSound.Scrub).Tip = Say.It("Mix without a pause until it is smooth.");
+			Add(StepKind.Timing, Spot.Oven, Say.It("Cook it until it is golden"), recipe.Cook, Item.Bowl, ShopSound.Good).Tip = Say.It("Stay at the stove. This one needs {0} to {1} minutes.", recipe.From, recipe.To);
+			if (ToShelf) Add(StepKind.Do, Spot.Shelf, Say.It("Put the plate on the shelf for orders"), Item.Dessert, ShopSound.Coin).Tip = Say.It("The waiter takes it from the shelf to the table.");
+			else
+			{
+				var bring = Add(StepKind.Do, Spot.Table, Say.It("Bring it to table {0}", Table + 1), Item.Dessert, ShopSound.Coin);
+				bring.Index = Table;
+				bring.Tip = Say.It("Hot food does not wait. Nobody works as a waiter now, so bring it yourself.");
+			}
+		}
+
+		public static string GoodsName(Spot spot) => spot == Spot.Flour ? "flour" : spot == Spot.Eggs ? "eggs" : spot == Spot.Butter ? "butter" : spot == Spot.Sugar ? "sugar" : "";
 	}
 
 	/// <summary>Counts what is left on the shelf and compares offers at the desk.</summary>
@@ -411,7 +517,7 @@ namespace WebArtWork.CoffeeShop
 		void Count(Spot spot, string text, int count, string id, long each)
 		{
 			var other = count > 1 ? count - 1 : count + 2;
-			Ask(spot, text, text, Say.It("How many are left on the shelf? Each one is {0}.", GoodsTexts.Amount(id, each)), null, Item.Papers, count.ToString(), (count + 1).ToString(), other.ToString()).Tip = Say.It("Look at both boards of the shelf before you say a number.");
+			Ask(spot, text, text, Say.It("How many are left on the shelf? Each one is {0}.", GoodsTexts.Amount(id, each).TrimEnd('.')), null, Item.Papers, count.ToString(), (count + 1).ToString(), other.ToString()).Tip = Say.It("Look at both boards of the shelf before you say a number.");
 		}
 	}
 

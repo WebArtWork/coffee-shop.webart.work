@@ -20,14 +20,40 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Raised by every button before its own action (for the click sound).</summary>
 		public Action Clicked;
 
+		/// <summary>What is drawn now is a screen of Waiter Cloud and looks like it.</summary>
+		public bool IsCrm { get; private set; }
+
+		/// <summary>Draws a screen of Waiter Cloud, or something that is not one inside of it.</summary>
+		public void Crm(bool on, Action draw)
+		{
+			var before = IsCrm;
+			IsCrm = on;
+			try { draw(); }
+			finally { IsCrm = before; }
+		}
+
 		public RectTransform Card(string name, Transform parent, float x, float y, float width, float height, Color colour, float corner = 1f)
 		{
+			if (IsCrm)
+			{
+				colour = CrmLook.Fill(colour);
+				corner = Mathf.Min(corner, CrmLook.Corner);
+			}
 			var box = UiBuilder.Box(name, parent, Vector2.up, Vector2.up, colour);
 			var image = box.GetComponent<Image>();
-			image.sprite = Soft();
+			image.sprite = !IsCrm ? Soft() : CrmLook.NeedsLine(colour) ? CrmLook.Lined : CrmLook.Full;
 			image.type = Image.Type.Sliced;
 			image.pixelsPerUnitMultiplier = 1f / corner;
 			return Place(box, x, y, width, height);
+		}
+
+		/// <summary>Every second row of a table.</summary>
+		public void Stripe(Transform parent, float x, float y, float width, float height)
+		{
+			var stripe = Card("Stripe", parent, x, y, width, height, Palette.Oat, 0.4f).GetComponent<Image>();
+			if (!IsCrm) return;
+			stripe.sprite = CrmLook.Full;
+			stripe.color = Color.white;
 		}
 
 		public static RectTransform Place(GameObject target, float x, float y, float width, float height)
@@ -39,9 +65,23 @@ namespace WebArtWork.CoffeeShop
 			return rect;
 		}
 
+		/// <summary>A name the player typed, or a text in the language of the player already: it is shown as it is.</summary>
+		public Text Raw(Transform parent, string text, float x, float y, float width, float height, int size, Color colour, TextAnchor anchor = TextAnchor.MiddleLeft, bool bold = false, bool wrap = true)
+		{
+			var label = Text(parent, "", x, y, width, height, size, colour, anchor, bold, wrap);
+			label.text = text;
+			return label;
+		}
+
+		public static Button Raw(Button button, string text)
+		{
+			button.GetComponentInChildren<Text>().text = text;
+			return button;
+		}
+
 		public Text Text(Transform parent, string text, float x, float y, float width, float height, int size, Color colour, TextAnchor anchor = TextAnchor.MiddleLeft, bool bold = false, bool wrap = true)
 		{
-			var label = _ui.Label("Text", parent, Say.It(text), size, anchor, Vector2.up, Vector2.up, colour, wrap);
+			var label = _ui.Label("Text", parent, Say.It(text), size, anchor, Vector2.up, Vector2.up, IsCrm ? CrmLook.Letters(colour) : colour, wrap);
 			label.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
 			label.lineSpacing = 1.05f;
 			Fit(label, size);
@@ -57,9 +97,9 @@ namespace WebArtWork.CoffeeShop
 				onClick();
 			});
 			var image = button.GetComponent<Image>();
-			image.sprite = Soft();
+			image.sprite = IsCrm ? CrmLook.Full : Soft();
 			image.type = Image.Type.Sliced;
-			image.pixelsPerUnitMultiplier = 1.4f;
+			image.pixelsPerUnitMultiplier = IsCrm ? 2f : 1.4f;
 			Place(button.gameObject, x, y, width, height);
 
 			var colours = button.colors;
@@ -180,6 +220,11 @@ namespace WebArtWork.CoffeeShop
 
 		public static void Paint(Button button, Look look)
 		{
+			if (CrmLook.Has(button))
+			{
+				CrmLook.Paint(button, look);
+				return;
+			}
 			var enabled = button.interactable;
 			Color back, text;
 			switch (look)

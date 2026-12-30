@@ -93,6 +93,8 @@ namespace WebArtWork.CoffeeShop
 		public double Equipment;
 		/// <summary>Interest of a loan, and what the partner gets.</summary>
 		public double Finance;
+		/// <summary>Logo, signs, printed cups and campaigns.</summary>
+		public double Brand;
 		/// <summary>The part of the sales that was paid by card, and what the bank kept of it.</summary>
 		public double CardSales;
 		public double CardFees;
@@ -100,7 +102,7 @@ namespace WebArtWork.CoffeeShop
 		public double Losses;
 		public long Failures;
 
-		public double Costs => Ingredients + Waste + Wages + Rent + Software + Taxes + SocialTax + Utilities + Fines + Equipment + Finance + CardFees + Losses;
+		public double Costs => Ingredients + Waste + Wages + Rent + Software + Taxes + SocialTax + Utilities + Fines + Equipment + Finance + Brand + CardFees + Losses;
 		public double Profit => Sales - Costs;
 
 		/// <summary>What was sold and how much in each open hour. Only for the last days; null for the rest and for the total.</summary>
@@ -130,6 +132,7 @@ namespace WebArtWork.CoffeeShop
 		public bool ShouldSerializeSold() => Sold != null;
 		public bool ShouldSerializeByHour() => ByHour != null;
 		public bool ShouldSerializeFinance() => Finance != 0;
+		public bool ShouldSerializeBrand() => Brand != 0;
 
 		/// <summary>A finished day keeps two digits: seventeen of them only fill the save.</summary>
 		public void Round()
@@ -146,6 +149,7 @@ namespace WebArtWork.CoffeeShop
 			Fines = Math.Round(Fines, 2);
 			Equipment = Math.Round(Equipment, 2);
 			Finance = Math.Round(Finance, 2);
+			Brand = Math.Round(Brand, 2);
 			CardSales = Math.Round(CardSales, 2);
 			CardFees = Math.Round(CardFees, 2);
 			Losses = Math.Round(Losses, 2);
@@ -176,6 +180,7 @@ namespace WebArtWork.CoffeeShop
 			Fines = Fines - before.Fines,
 			Equipment = Equipment - before.Equipment,
 			Finance = Finance - before.Finance,
+			Brand = Brand - before.Brand,
 			CardSales = CardSales - before.CardSales,
 			CardFees = CardFees - before.CardFees,
 			Losses = Losses - before.Losses,
@@ -187,6 +192,8 @@ namespace WebArtWork.CoffeeShop
 	public sealed class BusinessState
 	{
 		public double Cash = Catalog.StartingCash;
+		/// <summary>The date of the first day, in days since 1 January 1970; 0 before it was given one.</summary>
+		public long StartDate;
 		public bool Open;
 		/// <summary>Why the shop was closed by the game (out of money); null otherwise.</summary>
 		public string ClosedReason;
@@ -197,15 +204,33 @@ namespace WebArtWork.CoffeeShop
 		public List<RoomInterior> Rooms = new List<RoomInterior>();
 		/// <summary>The plan of Waiter Cloud, an id of PlanIds; null before one is chosen.</summary>
 		public string ProgramPlan;
+		/// <summary>The plan that begins after the paid month; null when it stays. The first day that is not paid.</summary>
+		public string NextPlan;
+		public long ProgramUntil;
+		/// <summary>Workers in the shop, and a new version of the VRoom room that nobody has built yet.</summary>
+		public Works Works;
+		public RoomInterior ChangedRoom;
+		/// <summary>0 to 1: how many people around know the shop. Below zero in a save from before there was popularity.</summary>
+		public double Popularity = -1;
+		public Brand Brand = new Brand();
+		/// <summary>The part of the profit that belongs to investors; 0 with their money is the usual part of a partner.</summary>
+		public double PartnerPart;
+		/// <summary>Own money of the owner that is not in the shop.</summary>
+		public double Pocket = 50000;
 		/// <summary>The parts that the plan opens. In a save from before the plans, the programs that were bought.</summary>
 		public List<string> Software = new List<string>();
 		public List<Employee> Team = new List<Employee>();
 		/// <summary>The last price for the whole menu. A save from before the menu has only this.</summary>
 		public int PriceLevel = 1;
 		public List<MenuLine> Menu = new List<MenuLine>();
+		/// <summary>What the player added to the common menu.</summary>
+		public List<OwnItem> OwnItems = new List<OwnItem>();
+		public int LastOwnItem;
 		/// <summary>A drink with a dessert or a sandwich is cheaper; everything is cheaper in the quiet hours.</summary>
 		public bool Combo;
 		public bool HappyHour;
+		/// <summary>What the owner switched off, as bits of <see cref="ServiceOption"/>: 0 is everything on, also for old saves.</summary>
+		public int ServiceOff;
 
 		/// <summary>Where the shop is; a save from before there were places is in the housing estate. The doors open on the day after a move.</summary>
 		public string LocationId = LocationIds.Estate;
@@ -255,12 +280,15 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Costs of this month that will be a bill, and the bills that wait for money or for their day.</summary>
 		public double RentOwed;
 		public double PowerOwed;
+		/// <summary>Below zero: paid for days that are still to come.</summary>
 		public double SoftwareOwed;
 		public double TaxOwed;
 		public double SocialOwed;
 		public List<Bill> Bills = new List<Bill>();
 		public long BillsDay;
 		public long BilledMonth = -1;
+		/// <summary>The first day whose costs and profit are in no bill yet; 0 in a save from before it was kept.</summary>
+		public long OwedFrom;
 
 		/// <summary>The start the player chose, and all the money of it. A save from before there was a choice had an easy start with savings.</summary>
 		public string Source = SourceIds.Savings;
@@ -305,11 +333,15 @@ namespace WebArtWork.CoffeeShop
 		public int HourServed;
 		public int HourLost;
 
-		/// <summary>What the player's own work prepared: desserts in the display, and open minutes of advertising, a watched stock and books in order.</summary>
+		/// <summary>Posts that wait for their day, how many the owner wants a week, and how people talk about the page: from -1, tired of it, to 1.</summary>
+		public List<PlannedPost> Planned = new List<PlannedPost>();
+		public int PostsAWeek = 4;
+		public double Buzz;
+
+		/// <summary>What the player's own work prepared: desserts in the display, and open minutes of a watched stock and books in order.</summary>
 		public int FreshDesserts;
 		/// <summary>What the flour, eggs and butter in them had cost.</summary>
 		public double FreshDessertsValue;
-		public int AdMinutes;
 		public int SupplyMinutes;
 		public int BookMinutes;
 

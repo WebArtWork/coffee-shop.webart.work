@@ -34,7 +34,7 @@ namespace WebArtWork.CoffeeShop
 	}
 
 	/// <summary>
-	/// Costs of a month are paid in the next one: rent, electricity, programs, taxes. They count as a cost on the day they
+	/// Costs of a month are paid in the next one: rent, electricity, taxes. They count as a cost on the day they
 	/// belong to, so profit and cash are different things. A month has 30 days and a year 12 months. The laws are those of
 	/// Ukraine for 2026, in <see cref="Taxes2026"/>. Random numbers 230 to 239 belong to this file.
 	/// </summary>
@@ -52,12 +52,9 @@ namespace WebArtWork.CoffeeShop
 		const double UntaxedShare = 0.040;
 
 		/// <summary>Why the shop closed by itself; {0} is the day.</summary>
-		public const string NoRent = "The rent was not paid for 30 days, and the landlord closed the shop on day {0}. Cut the costs and open again.";
+		public const string NoRent = "The rent was not paid for 30 days, and the landlord closed the shop on {0}. Cut the costs and open again.";
 
 		double _rentPerHour, _softwarePerHour, _powerPerHour, _taxPerHour, _socialPerHour, _untaxedChance;
-
-		/// <summary>The day of the month, from 1.</summary>
-		public int DayOfMonth => (int)((Day - 1) % MonthDays) + 1;
 
 		/// <summary>Costs of this month that have no bill yet.</summary>
 		double Growing => State.UntaxedSales * Taxes2026.UntaxedFine + State.InterestOwed + (State.Loan?.Left ?? 0) + State.EquipmentOwed + State.RentOwed + State.PowerOwed + State.SoftwareOwed + State.TaxOwed + State.SocialOwed;
@@ -148,22 +145,23 @@ namespace WebArtWork.CoffeeShop
 		{
 			var s = State;
 			s.BillsDay = Day;
-			var month = (Day - 1) / MonthDays;
-			if (s.BilledMonth < 0) s.BilledMonth = month;
+			var month = MonthNumber(Day);
+			if (s.BilledMonth < 0) (s.BilledMonth, s.OwedFrom) = (month, Day);
 			else if (month > s.BilledMonth)
 			{
 				s.BilledMonth = month;
-				Send(BillIds.Software, ref s.SoftwareOwed, 3);
 				Send(BillIds.Rent, ref s.RentOwed, 5);
 				Send(BillIds.Power, ref s.PowerOwed, 10);
 				Send(BillIds.Equipment, ref s.EquipmentOwed, 12);
 				FinanceOfTheMonth(listener);
+				s.OwedFrom = Day;
 				Report();
 				Send(BillIds.Tax, ref s.TaxOwed, 20);
 				Send(BillIds.Social, ref s.SocialOwed, 20);
-				if (month % (YearDays / MonthDays) == 0) NewYear();
+				if (month % 12 == 0) NewYear();
 				_ratesReady = false;
 			}
+			PlanMorning(listener);
 			// More sales than the group allows: the next one begins at once.
 			if (s.TaxGroup == 2 && s.YearSales > Taxes2026.Group2Limit * NearLimit) ChooseTaxGroup(3);
 			for (var i = 0; i < s.Bills.Count; i++)
@@ -306,12 +304,16 @@ namespace WebArtWork.CoffeeShop
 
 		public static bool CanChangeContract(string roleId) => !WorksInHalves(roleId);
 
+		/// <summary>A company from outside can do this work.</summary>
+		public static bool CanBeOutside(string roleId) => Catalog.Role(roleId).Outside > 0;
+
 		/// <summary>Full time, half time, or a company from outside that does the work.</summary>
 		public string SetContract(string employeeId, Contract contract)
 		{
 			var employee = State.Team.Find(e => e.Id == employeeId);
 			if (employee == null) return "Not here";
 			if (!CanChangeContract(employee.RoleId)) return "Only full time";
+			if (contract == Contract.Outsourced && !CanBeOutside(employee.RoleId)) return "No company does this work";
 			if (employee.Contract == Contract.Outsourced && contract != Contract.Outsourced && State.TaxGroup == 2 && Employed >= Taxes2026.Group2People) return PeopleOfGroup2;
 			employee.Contract = contract;
 			PlanWeek();
@@ -326,19 +328,25 @@ namespace WebArtWork.CoffeeShop
 
 		// ---- What the owner sees ----
 
+		/// <summary>The first day that is in no bill yet. The first month of a shop is shorter, the one in which an old save got its dates can be longer.</summary>
+		long OwedSince => State.OwedFrom > 0 ? State.OwedFrom : Day - Math.Min(DayOfMonth, Day) + 1;
+
 		/// <summary>What has to be paid in the next 30 days, in the order of the days. Sums of this month are a guess.</summary>
 		public List<Payment> NextPayments()
 		{
 			var s = State;
 			var list = new List<Payment>();
 			foreach (var bill in s.Bills) list.Add(new Payment { Kind = bill.Kind, Day = bill.Due, Amount = -bill.Amount, Late = bill.Late });
-			var next = Day - DayOfMonth + 1 + MonthDays;
-			var whole = MonthDays / Math.Max(1.0, DayOfMonth - 1 + Math.Min(1, TickOfDay / (double)OpenTicks));
+			var next = Day - DayOfMonth + 1 + DaysInMonth(Day);
+			var from = OwedSince;
+			var counted = Math.Max(1.0, Day - from + Math.Min(1, TickOfDay / (double)OpenTicks));
+			var whole = (next - from) / counted;
 			void Expect(string kind, double owed, int due)
 			{
 				if (owed >= 1 && next + due - 1 <= Day + MonthDays) list.Add(new Payment { Kind = kind, Day = next + due - 1, Amount = -owed * whole, Guess = true });
 			}
-			Expect(BillIds.Software, s.SoftwareOwed, 3);
+			var renewed = PlanAfter ?? ProgramPlan;
+			if (ProgramPlan != null && ProgramPlan.MonthFee > 0 && renewed.MonthFee > 0) list.Add(new Payment { Kind = BillIds.Software, Day = s.ProgramUntil, Amount = -renewed.MonthFee, Late = PlanIsLate, Guess = true });
 			Expect(BillIds.Rent, s.RentOwed, 5);
 			Expect(BillIds.Power, s.PowerOwed, 10);
 			Expect(BillIds.Equipment, s.EquipmentOwed, 12);

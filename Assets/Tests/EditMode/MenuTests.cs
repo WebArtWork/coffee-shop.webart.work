@@ -31,22 +31,28 @@ namespace WebArtWork.CoffeeShop.Tests
 
 		static void Everything(Business business)
 		{
-			foreach (var line in business.Menu) Assert.IsNull(business.SetOnMenu(line.Id, true));
+			foreach (var line in business.Menu)
+				if (line.Id != Business.DishLine) Assert.IsNull(business.SetOnMenu(line.Id, true));
 		}
 
 		[Test]
 		public void Sales_FollowTheTaste()
 		{
 			var business = NewShop(Team);
-			business.Advance(Business.DayTicks * 7);
+			var receipts = new System.Collections.Generic.Dictionary<long, (bool Tea, long Hour)>();
+			for (var i = 0; i < 7 * 24; i++)
+			{
+				business.Advance(Business.DayTicks / 24);
+				foreach (var r in business.State.Receipts.Latest) receipts[r.Number] = (r.Lines[0].Id == "tea", r.Tick % Business.DayTicks / 60);
+			}
 			var all = Catalog.Drinks.Where(d => d.FromStart).ToList();
 			var sold = all.Sum(d => (double)business.SoldLately(d.Id));
 			var taste = all.Sum(d => d.Taste);
 			foreach (var drink in all) Assert.AreEqual(drink.Taste / taste, business.SoldLately(drink.Id) / sold, 0.05, drink.Name);
 			Assert.IsTrue(Catalog.Drinks.Where(d => !d.FromStart).All(d => business.SoldLately(d.Id) == 0));
 			// Tea is for the evening.
-			int Tea(int from, int to) => business.State.Receipts.Latest.Count(r => r.Lines[0].Id == "tea" && r.Tick % Business.DayTicks / 60 >= from && r.Tick % Business.DayTicks / 60 < to);
-			Assert.Greater(Tea(8, 12) / (double)business.State.Receipts.Latest.Count(r => r.Tick % Business.DayTicks >= 480), Tea(0, 4) / (double)business.State.Receipts.Latest.Count(r => r.Tick % Business.DayTicks < 240));
+			double Tea(int from, int to) => receipts.Values.Where(r => r.Hour >= from && r.Hour < to).Average(r => r.Tea ? 1.0 : 0.0);
+			Assert.Greater(Tea(8, 12), Tea(0, 4));
 		}
 
 		/// <summary>The best price is somewhere in the middle: giving coffee away does not pay, and asking for anything does not either.</summary>
@@ -71,7 +77,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void EveryItem_IsWorthHavingSomewhere()
 		{
 			var usual = Profit(b => { });
-			foreach (var line in NewShop().Menu.Where(l => !l.On)) Assert.Greater(Profit(b => b.SetOnMenu(line.Id, true)), usual, line.Id);
+			foreach (var line in NewShop().Menu.Where(l => !l.On && l.Id != Business.DishLine)) Assert.Greater(Profit(b => b.SetOnMenu(line.Id, true)), usual, line.Id);
 			foreach (var line in NewShop().Menu.Where(l => l.On)) Assert.Less(Profit(b => b.SetOnMenu(line.Id, false)), usual, line.Id);
 		}
 

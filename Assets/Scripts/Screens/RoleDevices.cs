@@ -9,29 +9,28 @@ using UnityEngine.UI;
 namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
-	/// Waiter Cloud where a person at work really looks: an order screen over the coffee machine, a till, a recipe tablet on the
-	/// wall, a watch for the cleaner and a phone for everybody who walks around. It shows the task; pressing happens in the shop.
+	/// Waiter Cloud where a person at work really looks: an order screen on the coffee machine, a till, a kitchen screen on the
+	/// wall, a watch for the cleaner, a tablet for the manager and the owner, and a phone for the others. It shows the business: orders, tables,
+	/// goods, bills. How the work is done is never written here: a colleague says it, or the player thinks it.
 	/// </summary>
 	public sealed class RoleDevices
 	{
-		public enum Kind { Screen, Watch, Phone }
+		public enum Kind { Screen, Watch, Tablet, Phone }
 
-		const float PhoneWidth = 400f, PhoneHeight = 560f, WatchSize = 320f, Bezel = 12f;
+		const float TabletWidth = 435f, TabletHeight = 580f, WatchSize = 320f, TabletEdge = 22f, PhoneWidth = 330f, PhoneHeight = 640f, PhoneEdge = 11f, Strap = 12f;
 
 		readonly UiKit _kit;
 		readonly CoffeeShopGame _game;
 		readonly Camera _lens;
 		readonly RectTransform _safe;
+		readonly TillPad _pad;
+		int _padVersion;
 		readonly HeldDevice _held = new HeldDevice();
 		/// <summary>What changes while a page is open, a few times a second.</summary>
 		readonly List<Action> _live = new List<Action>();
 
 		MountedScreen _screen;
 		Transform _stand;
-		/// <summary>The order screen of the barista turns on its pole to whoever works.</summary>
-		bool _turns;
-		float _lean;
-		Vector3 _front;
 		RectTransform _hand, _arrow, _page;
 		Text _far;
 		object _step;
@@ -43,8 +42,9 @@ namespace WebArtWork.CoffeeShop
 		RoleJob Job => Play.Job;
 		Business Business => _game.Business;
 
-		public RoleDevices(UiKit kit, CoffeeShopGame game, Camera lens, RectTransform safe)
+		public RoleDevices(UiKit kit, CoffeeShopGame game, Camera lens, RectTransform safe, TillPad pad)
 		{
+			_pad = pad;
 			_kit = kit;
 			_game = game;
 			_lens = lens;
@@ -56,7 +56,10 @@ namespace WebArtWork.CoffeeShop
 			};
 		}
 
-		/// <summary>Whose phone tells what went wrong.</summary>
+		/// <summary>The manager and the owner have a tablet, everybody else takes out a phone.</summary>
+		public static bool HasTablet(string roleId) => Of(roleId) == Kind.Tablet;
+
+		/// <summary>Whose tablet tells what went wrong.</summary>
 		public static bool HasAlerts(string roleId) => roleId == RoleIds.Manager || roleId == RoleIds.Owner;
 
 		public static Kind Of(string roleId)
@@ -65,8 +68,11 @@ namespace WebArtWork.CoffeeShop
 			{
 				case RoleIds.Barista:
 				case RoleIds.Cashier:
-				case RoleIds.PastryCook: return Kind.Screen;
+				case RoleIds.PastryCook:
+				case RoleIds.Chef: return Kind.Screen;
 				case RoleIds.Cleaner: return Kind.Watch;
+				case RoleIds.Manager:
+				case RoleIds.Owner: return Kind.Tablet;
 				default: return Kind.Phone;
 			}
 		}
@@ -78,10 +84,16 @@ namespace WebArtWork.CoffeeShop
 			{
 				case RoleIds.Barista: return "Orders";
 				case RoleIds.Cashier: return "Till";
-				case RoleIds.PastryCook: return "Recipes";
+				case RoleIds.PastryCook: return "Display";
+				case RoleIds.Chef: return "Kitchen";
+				case RoleIds.Purchasing: return "Stock";
+				case RoleIds.Accountant: return "Bills";
+				case RoleIds.Marketing: return "Posts";
+				case RoleIds.Manager: return "Shop";
 				case RoleIds.Owner: return "Today";
-				case RoleIds.Client: return "Guest";
-				default: return "Tasks";
+				case RoleIds.Client: return "Your order";
+				case RoleIds.Waiter: return "Tables";
+				default: return "Cleaning";
 			}
 		}
 
@@ -103,7 +115,11 @@ namespace WebArtWork.CoffeeShop
 			{
 				case Kind.Screen: Mount(); break;
 				case Kind.Watch: _hand = Hand("Watch", WatchSize, WatchSize, 2.6f); break;
-				default: _hand = Hand("PhoneInHand", PhoneWidth, PhoneHeight, 1.6f); break;
+				case Kind.Tablet: 
+					_hand = Hand("TabletInHand", TabletWidth, TabletHeight, 1.6f);
+					Handheld.Dot("Camera", _hand, _hand.sizeDelta.x / 2f - 4f, 9f, 8f, Palette.Muted);
+					break;
+				default: _hand = Hand("PhoneInHand", PhoneWidth, PhoneHeight, 2.4f); break;
 			}
 			Draw();
 			_held.Notice(6f);
@@ -125,6 +141,8 @@ namespace WebArtWork.CoffeeShop
 
 		// ---- In the room ----
 
+		/// <summary>The rail with the cups on top of the coffee machine ends here.</summary>
+		const float MachineTop = 1.73f;
 		static readonly Vector2 Units = new Vector2(720f, 520f);
 
 		void Mount()
@@ -136,24 +154,24 @@ namespace WebArtWork.CoffeeShop
 			var way = spot.transform.position - spot.Stand;
 			way.y = 0f;
 			way = way.sqrMagnitude < 0.01f ? Vector3.forward : way.normalized;
-			var right = Vector3.Cross(Vector3.up, way);
 			_stand = new GameObject("RoleScreenStand").transform;
 			_stand.SetParent(_game.transform, false);
-			_screen = MountedScreen.Create("RoleScreen", _stand, role == RoleIds.Barista ? 0.86f : 0.48f, Units, body);
+			_screen = MountedScreen.Create("RoleScreen", _stand, role == RoleIds.Barista ? 0.66f : role == RoleIds.Cashier ? 0.47f : 0.48f, Units, body);
 			Vector3 place;
 			var lean = 0f;
 			switch (role)
 			{
 				case RoleIds.Barista:
-					// Over the machine, on a pole, so the hands stay free under it.
-					place = MountedScreen.PlaceFor(eye, way, 1.15f, out _);
-					place.y = 1.94f;
-					lean = 9f;
+					// Fixed on the rail of the machine and tilted down to the face: it never turns, and the hands stay free under it. In a room of VRoom the place is at the front already.
+					place = spot.transform.position - way * (_game.Layout.Plan is StandardPlan ? 0.2f : 0f);
+					place.y = MachineTop + _screen.Size.y / 2f + 0.02f;
+					lean = 24f;
 					break;
 				case RoleIds.Cashier:
-					// Beside the guest, not in front of their face.
-					place = spot.transform.position + right * 0.5f;
-					place.y = 1.46f;
+					// The till itself, under the face of the guest and leaned back like a tablet on its foot.
+					place = spot.transform.position - way * 0.09f;
+					place.y = Mathf.Max(spot.transform.position.y - 0.05f, 1.2f);
+					lean = -56f;
 					break;
 				default:
 					// On the wall over the ingredients and under the shelf, where every bowl and bag is in reach.
@@ -162,17 +180,19 @@ namespace WebArtWork.CoffeeShop
 					break;
 			}
 			_screen.Put(place, role == RoleIds.Cashier ? spot.Stand : place - way, lean);
-			(_turns, _lean, _front) = (role == RoleIds.Barista, lean, -way);
-			if (role != RoleIds.PastryCook)
+			if (role != RoleIds.Barista) return;
 			{
-				var bottom = place.y - _screen.Size.y / 2f;
-				var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-				pole.name = "Pole";
-				UnityEngine.Object.Destroy(pole.GetComponent<Collider>());
-				pole.GetComponent<Renderer>().sharedMaterial = body;
-				pole.transform.SetParent(_stand);
-				pole.transform.SetPositionAndRotation(new Vector3(place.x, (bottom + 1f) / 2f, place.z) + way * (role == RoleIds.Barista ? 0.09f : 0.03f), Quaternion.identity);
-				pole.transform.localScale = new Vector3(0.03f, Mathf.Max(0.02f, (bottom - 1f) / 2f + 0.03f), 0.03f);
+				// Two short feet between the machine and the screen.
+				for (var side = -1; side <= 1; side += 2)
+				{
+					var foot = GameObject.CreatePrimitive(PrimitiveType.Cube);
+					foot.name = "Foot";
+					UnityEngine.Object.Destroy(foot.GetComponent<Collider>());
+					foot.GetComponent<Renderer>().sharedMaterial = body;
+					foot.transform.SetParent(_stand);
+					foot.transform.SetPositionAndRotation(new Vector3(place.x, MachineTop + 0.03f, place.z) + Vector3.Cross(Vector3.up, way) * (side * 0.2f) + way * 0.13f, Quaternion.LookRotation(way));
+					foot.transform.localScale = new Vector3(0.05f, 0.08f, 0.05f);
+				}
 			}
 		}
 
@@ -180,7 +200,7 @@ namespace WebArtWork.CoffeeShop
 
 		RectTransform Hand(string name, float width, float height, float corner)
 		{
-			var body = _kit.Card(name, _safe, 0, 0, width, height, Palette.Ink, corner);
+			var body = name == "Watch" ? _kit.Card(name, _safe, 0, 0, width, height, Palette.Ink, corner) : Handheld.Shell(_kit, name, _safe, width, height, corner, 4f);
 			body.anchorMin = body.anchorMax = body.pivot = Vector2.zero;
 			body.GetComponent<Image>().raycastTarget = false;
 			body.anchoredPosition = new Vector2(24f, -height - 40f);
@@ -199,86 +219,256 @@ namespace WebArtWork.CoffeeShop
 			_arrow = null;
 			_far = null;
 			if (_page != null) UnityEngine.Object.Destroy(_page.gameObject);
+			_kit.Crm(true, DrawPage);
+		}
+
+		void DrawPage()
+		{
 			if (_screen != null)
 			{
-				_page = _kit.Card("DevicePage", _screen.Page, 0, 0, Units.x, Units.y, Palette.Cream, 0.4f);
+				_page = _kit.Card("DevicePage", _screen.Page, 0, 0, Units.x, Units.y, CrmLook.Back, 0.4f);
+				_padVersion = _pad.Version;
+				if (Play.RoleId == RoleIds.Cashier)
+				{
+					_pad.Draw(_page, Units.x, Units.y, false, false);
+					return;
+				}
 				Task(_page, Units.x, Units.y, 30);
 				return;
 			}
-			var size = _hand.sizeDelta - Vector2.one * Bezel * 2f;
-			var watch = Of(Play.RoleId) == Kind.Watch;
-			_page = _kit.Card("DevicePage", _hand, Bezel, Bezel, size.x, size.y, watch ? Palette.BrandDark : Palette.Cream, watch ? 2.2f : 1.3f);
+			var kind = Of(Play.RoleId);
+			var watch = kind == Kind.Watch;
+			var edge = watch ? Strap : kind == Kind.Tablet ? TabletEdge : PhoneEdge;
+			var size = _hand.sizeDelta - Vector2.one * edge * 2f;
+			_page = _kit.Card("DevicePage", _hand, edge, edge, size.x, size.y, watch ? CrmLook.Ink : CrmLook.Back);
+			_page.GetComponent<Image>().pixelsPerUnitMultiplier = 1f / (watch ? 2.2f : kind == Kind.Tablet ? 0.8f : 1.9f);
 			if (watch) Watch(_page, size.x);
-			else Task(_page, size.x, size.y, 24);
+			else if (kind == Kind.Tablet)
+			{
+				Task(_page, size.x, size.y, 24);
+			}
+			else
+			{
+				Task(_page, size.x, size.y, 22);
+				Handheld.Dot("Camera", _page, size.x / 2f - 7f, 9f, 14f, Color.black);
+				var home = _kit.Card("Home", _page, size.x / 2f - 50f, size.y - 11f, 100f, 5f, Palette.Ink, 0.2f);
+				home.GetComponent<Image>().raycastTarget = false;
+			}
 		}
 
-		/// <summary>The task of the role, or what is known while there is none.</summary>
+		bool Asking => Job.Asking;
+		/// <summary>The guest ordered with the phone: it says how the order goes. In the queue there is nothing to look at.</summary>
+		bool HasOrder => Business.Visit != null && Business.Visit.Asked && Business.Visit.Way != VisitWay.Queue;
+
+		/// <summary>The page of the role: the same data the program would show.</summary>
 		void Task(RectTransform page, float width, float height, int size)
 		{
 			const float edge = 22f;
 			var inner = width - edge * 2f;
+			// A phone has its camera and the time above the title.
+			var phone = Of(Play.RoleId) == Kind.Phone;
+			var above = phone ? 26f : 0f;
 			var bar = size * 2.2f;
-			var header = _kit.Card("Header", page, 0, 0, width, bar, Palette.Ink, 0.4f);
-			_kit.Picture(header, "Logo", "waiter-cloud", 12, 7, bar - 14);
-			_kit.Text(header, PageOf(Play.RoleId), bar + 8, 0, width * 0.5f, bar, size, Palette.Cream, TextAnchor.MiddleLeft, true, false);
-			var corner = _kit.Text(header, "", width * 0.5f, 0, width * 0.5f - edge, bar, size - 3, Palette.Amber, TextAnchor.MiddleRight, true, false);
-			var guests = Play.RoleId == RoleIds.Barista || Play.RoleId == RoleIds.Cashier;
-			_live.Add(() => UiBuilder.SetText(corner, guests ? Say.It("Queue: {0}", Business.State.Queue) : UiKit.Clock(Business.ClockHours)));
+			var header = _kit.Card("Header", page, 0, 0, width, bar + above, Color.white);
+			if (phone) header.GetComponent<Image>().pixelsPerUnitMultiplier = 1f / 1.9f;
+			_kit.Picture(header, "Logo", "waiter-cloud", phone ? 20 : 12, 7 + above, bar - 14);
+			_kit.Text(header, PageOf(Play.RoleId), bar + (phone ? 16 : 8), above, width * (phone ? 0.7f : 0.5f), bar, size, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			var corner = phone ? _kit.Text(header, "", 28, 4, 90, 28, 18, Palette.Ink, TextAnchor.MiddleLeft, true, false) : _kit.Text(header, "", width * 0.5f, 0, width * 0.5f - edge, bar, size - 3, CrmLook.Primary, TextAnchor.MiddleRight, true, false);
+			_live.Add(() => UiBuilder.SetText(corner, UiKit.Clock(Business.ClockHours)));
 
-			var y = bar + 10f;
+			var y = bar + above + 14f;
 			if (_alert != null)
 			{
 				var alert = _kit.Card("DeviceAlert", page, 12, y, width - 24, 78, Palette.Danger, 0.6f);
 				_kit.Text(alert, _alert, 14, 4, width - 52, 70, size, Palette.Cream, TextAnchor.MiddleLeft, true);
 				y += 88f;
 			}
-			var steps = Job.Steps;
-			if (steps.Count == 0)
+			var room = height - y - (phone ? 26f : 14f);
+			switch (Play.RoleId)
 			{
-				_kit.Text(page, Job.Waiting, edge, y, inner, size * 5.6f, size, Palette.Ink, TextAnchor.UpperLeft);
-				y += size * 6f;
-				if (Play.RoleId == RoleIds.Owner) Numbers(page, edge, y, inner, size);
-				return;
+				case RoleIds.Barista: Bar(page, edge, y, inner, room); break;
+				case RoleIds.PastryCook: Display(page, edge, y, inner, room); break;
+				case RoleIds.Chef: Kitchen(page, edge, y, inner, room); break;
+				case RoleIds.Waiter: Tables(page, edge, y, inner, size); break;
+				case RoleIds.Purchasing: Goods(page, edge, y, inner, size); break;
+				case RoleIds.Accountant: Bills(page, edge, y, inner, size); break;
+				case RoleIds.Marketing: Posts(page, edge, y, inner, size); break;
+				case RoleIds.Client: Visit(page, edge, y, inner, size); break;
+				default:
+					Numbers(page, edge, y, inner, size);
+					if (Play.RoleId == RoleIds.Manager && Job.Note != "") Ticket(page, Say.It("Request"), Job.Note, "", edge, y + size * 7.4f + 30f, inner, size * 5f);
+					break;
 			}
-			_kit.Text(page, Job.Note, edge, y, inner, size * 2.7f, size + 1, Palette.Ink, TextAnchor.MiddleLeft, true);
-			y += size * 2.9f;
+		}
 
-			// Who knows the work sees only what is done already.
-			var lines = Job.Help != Help.Alone ? steps.Count : Job.At + (Play.Guided && Job.Step != null ? 1 : 0);
-			var skill = Job.Skill != null && Job.Help != Help.Alone;
-			var bottom = skill || Play.RoleId == RoleIds.Client ? size * 2f : 8f;
-			var line = Mathf.Min(size * 1.6f, (height - y - bottom) / Mathf.Max(1, lines));
-			for (var i = 0; i < lines; i++)
+		// ---- What each of them looks at ----
+
+		/// <summary>A card with a small name, a large line and a smaller one, all in the language of the player.</summary>
+		void Ticket(RectTransform page, string name, string title, string text, float x, float y, float width, float height)
+		{
+			var card = _kit.Card("Ticket", page, x, y, width, height, Color.white);
+			_kit.Raw(card, name, 20, height * 0.06f, width - 40, height * 0.22f, Mathf.RoundToInt(height * 0.13f), Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			_kit.Raw(card, title, 20, height * 0.28f, width - 40, height * 0.38f, Mathf.RoundToInt(height * 0.23f), Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			_kit.Raw(card, text, 20, height * 0.66f, width - 40, height * 0.28f, Mathf.RoundToInt(height * 0.15f), CrmLook.PrimaryDark, TextAnchor.MiddleLeft, true, false);
+		}
+
+		/// <summary>One line of a list: a name, and what is known about it on the right.</summary>
+		Text Line(RectTransform page, string name, float x, ref float y, float width, int size)
+		{
+			var high = size * 1.9f;
+			var card = _kit.Card("Line", page, x, y, width, high, Color.white, 0.8f);
+			_kit.Text(card, name, 12, 0, width * 0.56f, high, size - 3, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			y += high + 6f;
+			return _kit.Text(card, "", width * 0.5f, 0, width * 0.5f - 12, high, size - 4, CrmLook.PrimaryDark, TextAnchor.MiddleRight, true, false);
+		}
+
+		/// <summary>The places where an order can go, the one of this order in colour.</summary>
+		void Places(RectTransform page, float x, float y, float width, float height, Spot to, int table)
+		{
+			var places = new (Spot Spot, string Name)[]
 			{
-				var done = i < Job.At;
-				var now = i == Job.At;
-				var top = y + i * line;
-				if (now) _kit.Card("Now", page, 10, top, width - 20, line, Palette.Oat, 0.4f);
-				var dot = UiBuilder.Box("Dot", page, Vector2.up, Vector2.up, done ? Palette.Good : now ? Palette.Amber : Palette.Disabled);
-				dot.GetComponent<Image>().sprite = UiShapes.Circle(done || now);
-				var round = Mathf.Min(20f, line - 8f);
-				UiKit.Place(dot, edge, top + (line - round) / 2f, round, round);
-				_kit.Text(page, steps[i].Text, edge + 32, top, inner - 32, line, size - 1, now ? Palette.Ink : Palette.Muted, TextAnchor.MiddleLeft, now, false);
+				(Spot.HandOver, Say.It("Queue")), (Spot.Shelf, Say.It("Online orders")), (Spot.Table, to == Spot.Table ? Say.It("Table {0}", table + 1) : Say.It("Table")),
+			};
+			var part = (width - 24f) / places.Length;
+			for (var i = 0; i < places.Length; i++)
+			{
+				var on = places[i].Spot == to;
+				var card = _kit.Card("Place " + places[i].Spot, page, x + i * (part + 12f), y, part, height, on ? CrmLook.Primary : Color.white);
+				_kit.Text(card, (i + 1).ToString(), 0, height * 0.08f, part, height * 0.46f, Mathf.RoundToInt(height * 0.36f), on ? Palette.Cream : Palette.Muted, TextAnchor.MiddleCenter, true, false);
+				_kit.Text(card, places[i].Name, 6, height * 0.54f, part - 12, height * 0.34f, Mathf.RoundToInt(height * 0.2f), on ? Palette.Cream : Palette.Muted, TextAnchor.MiddleCenter, true, false);
 			}
-			if (Play.RoleId == RoleIds.Client)
+		}
+
+		/// <summary>What to make, and where to put it.</summary>
+		void Bar(RectTransform page, float x, float y, float width, float height)
+		{
+			var order = Business.MyOrder;
+			var to = order != null && Job is BaristaJob job ? job.To : Spot.Till;
+			var more = new List<string>();
+			if (order != null)
 			{
-				var place = _kit.Text(page, "", edge, height - bottom, inner, bottom - 6, size - 1, Palette.Brand, TextAnchor.MiddleLeft, true, false);
+				if (order.PlantMilk) more.Add(Say.It("Plant milk"));
+				if (order.SnackId != null) more.Add(Business.ItemName(order.SnackId));
+				if (more.Count == 0 && order.Regular != null) more.Add(Say.It(order.Regular.Name));
+			}
+			var high = height * 0.6f;
+			Ticket(page, Say.It(order == null ? "Orders" : "Make now"), order != null ? Business.NameOf(order.Drink) : Job.Steps.Count > 0 ? Job.Note : Say.It("No orders"), string.Join(", ", more), x, y, width, high);
+			var queue = _kit.Text(page, "", x, y + 8, width - 20, 36, 26, CrmLook.Primary, TextAnchor.MiddleRight, true, false);
+			_live.Add(() => UiBuilder.SetText(queue, Say.It("Queue: {0}", Business.State.Queue)));
+			Places(page, x, y + high + 12f, width, height - high - 12f, to, (Job as BaristaJob)?.Table ?? 0);
+		}
+
+		/// <summary>What to finish next for the display, and how much is there.</summary>
+		void Display(RectTransform page, float x, float y, float width, float height)
+		{
+			var high = height * 0.58f;
+			Ticket(page, Say.It("Make next"), Job.Steps.Count > 0 ? Job.Note : Say.It(Business.State.FreshDesserts >= Business.MostDesserts ? "The display is full" : "Nothing to make from"), "", x, y, width, high);
+			Stats(page, x, y + high + 12f, width, height - high - 12f,
+				("In the display", () => Say.It("{0} of {1}", Business.State.FreshDesserts, Business.MostDesserts)), ("Portions in the stock", () => UiKit.Whole(Business.CanBake)));
+		}
+
+		void Kitchen(RectTransform page, float x, float y, float width, float height)
+		{
+			var high = height * 0.58f;
+			var to = Job is ChefJob job && job.Steps.Count > 0 ? job.ToShelf ? Say.It("For the waiter: online orders") : Say.It("Table {0}", job.Table + 1) : "";
+			Ticket(page, Say.It("Make now"), Job.Steps.Count > 0 ? Job.Note : Say.It("No orders"), to, x, y, width, high);
+			Stats(page, x, y + high + 12f, width, height - high - 12f,
+				("Eggs", () => GoodsTexts.Amount(GoodsIds.Eggs, Business.Left(GoodsIds.Eggs))), ("Flour", () => GoodsTexts.Amount(GoodsIds.Flour, Business.Left(GoodsIds.Flour))), ("Butter", () => GoodsTexts.Amount(GoodsIds.Butter, Business.Left(GoodsIds.Butter))));
+		}
+
+		void Stats(RectTransform page, float x, float y, float width, float height, params (string Name, Func<string> Value)[] stats)
+		{
+			var part = (width - (stats.Length - 1) * 12f) / stats.Length;
+			for (var i = 0; i < stats.Length; i++)
+			{
+				var value = CrmLook.Stat(_kit, page, stats[i].Name, x + i * (part + 12f), y, part, height);
+				var read = stats[i].Value;
+				_live.Add(() => UiBuilder.SetText(value, read()));
+			}
+		}
+
+		void Tables(RectTransform page, float x, float y, float width, int size)
+		{
+			for (var i = 0; i < 9 && Play.TablePlace(i) is Vector3 place; i++)
+			{
+				var table = i;
+				var state = Line(page, Say.It("Table {0}", i + 1), x, ref y, width, size);
 				_live.Add(() =>
 				{
-					var before = Business.BeforeVisitor;
-					var visit = Business.Visit;
-					UiBuilder.SetText(place, visit == null ? Say.It("In the queue now: {0}", Business.State.Queue) : before < 0 ? "" : Say.It("Before you: {0}. You wait {1} min", before, Business.State.Tick - visit.Since));
-					place.color = visit != null && before >= 0 && Business.State.Tick - visit.Since > visit.Patience * 0.6 ? Palette.Danger : Palette.Brand;
+					var mine = Business.TableOrder != null && Job is WaiterJob job && job.Steps.Count > 0 && job.Table == table;
+					UiBuilder.SetText(state, Say.It(mine ? Job.At < 2 ? "Calls you" : "Ordered" : _game.Crowd.SomebodyAt(place) ? "Guests" : "Empty"));
+					state.color = mine ? Palette.Danger : CrmLook.Muted;
 				});
 			}
-			else if (skill) _kit.Text(page, Say.It("{0}: learned {1} of {2}", Say.It(Job.Skill.Name), Business.Learned(Job.Skill), Job.Skill.Needed), edge, height - bottom, inner, bottom - 6, size - 3, Palette.Good, TextAnchor.MiddleLeft, true, false);
+		}
+
+		/// <summary>What ends first stands first.</summary>
+		void Goods(RectTransform page, float x, float y, float width, int size)
+		{
+			var goods = new List<Ingredient>();
+			foreach (var one in Catalog.Ingredients)
+				if (Business.UsedPerDay(one.Id) > 0) goods.Add(one);
+			double Days(Ingredient one) => Business.Left(one.Id) / Business.UsedPerDay(one.Id);
+			goods.Sort((a, b) => Days(a).CompareTo(Days(b)));
+			for (var i = 0; i < goods.Count && i < 10; i++)
+			{
+				var one = goods[i];
+				var left = Line(page, one.Name, x, ref y, width, size);
+				_live.Add(() =>
+				{
+					UiBuilder.SetText(left, GoodsTexts.Amount(one, Business.Left(one.Id)));
+					left.color = Business.RunsOutToday(one.Id) ? Palette.Danger : CrmLook.Muted;
+				});
+			}
+		}
+
+		void Bills(RectTransform page, float x, float y, float width, int size)
+		{
+			var payments = Business.NextPayments();
+			for (var i = 0; i < payments.Count && i < 9; i++)
+			{
+				var payment = payments[i];
+				if (payment.Amount >= 0) continue;
+				var amount = Line(page, Say.It(BillsPanel.Name(payment.Kind)), x, ref y, width, size);
+				amount.text = UiKit.Money(-payment.Amount);
+				amount.color = payment.Late ? Palette.Danger : CrmLook.Muted;
+				_kit.Text(page, Business.Written(payment.Day), x + 12, y - 8, width - 24, size, size - 7, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+				y += size;
+			}
+		}
+
+		(int, long, long) _posts;
+		(int, long, long) PostsNow => (Business.PlanVersion, Business.Day, Business.State.Page.LastId);
+
+		void Posts(RectTransform page, float x, float y, float width, int size)
+		{
+			_posts = PostsNow;
+			for (var i = 0; i < Business.PlanDays; i++)
+			{
+				var day = Business.Day + i;
+				var state = Line(page, Business.Written(day).Substring(0, 5), x, ref y, width, size);
+				var ready = Business.PlannedOn(day) != null || Business.PostedOn(day) != null;
+				state.text = Say.It(Business.PostedOn(day) != null ? "Online" : ready ? "Ready" : "No post");
+				state.color = ready ? CrmLook.PrimaryDark : CrmLook.Muted;
+			}
+		}
+
+		void Visit(RectTransform page, float x, float y, float width, int size)
+		{
+			var visit = Business.Visit;
+			if (visit == null || visit.Drink == null) return;
+			Ticket(page, BrandView.NameOf(Business), VisitTexts.What(visit), visit.Way == VisitWay.Table && Job is ClientJob client ? Say.It("Table {0}", client.Table + 1) : Say.It("Online order"), x, y, width, size * 6f);
+			var state = _kit.Text(page, "", x, y + size * 6.6f, width, size * 4f, size + 1, CrmLook.PrimaryDark, TextAnchor.UpperLeft, true);
+			_live.Add(() => UiBuilder.SetText(state, Business.Visit == null ? "" : VisitTexts.Now(Business)));
 		}
 
 		void Numbers(RectTransform page, float x, float y, float width, int size)
 		{
+			(string Name, Func<string> Value) first = ("Team here", () => UiKit.Whole(Business.PeopleHere));
+			if (Play.RoleId == RoleIds.Owner) first = ("Profit today", () => UiKit.Signed(Business.State.Today.Profit));
 			var rows = new (string Name, Func<string> Value)[]
 			{
-				("Profit today", () => UiKit.Signed(Business.State.Today.Profit)),
+				first,
 				("Served", () => UiKit.Whole(Business.State.Today.Served)),
 				("Rating", () => Business.State.Rating.ToString("0.0")),
 				("In the queue", () => UiKit.Whole(Business.State.Queue)),
@@ -286,24 +476,24 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < rows.Length; i++)
 			{
 				var row = rows[i];
-				var top = y + i * size * 1.7f;
-				_kit.Text(page, row.Name, x, top, width * 0.62f, size * 1.6f, size, Palette.Muted, TextAnchor.MiddleLeft, false, false);
-				var value = _kit.Text(page, "", x + width * 0.5f, top, width * 0.5f, size * 1.6f, size + 2, Palette.Ink, TextAnchor.MiddleRight, true, false);
+				var half = (width - 10f) / 2f;
+				var value = CrmLook.Stat(_kit, page, row.Name, x + i % 2 * (half + 10f), y + i / 2 * (size * 3.7f + 10f), half, size * 3.7f);
 				_live.Add(() => UiBuilder.SetText(value, row.Value()));
 			}
 		}
 
-		/// <summary>Where the next work is: an arrow, the way in metres and one line.</summary>
+		/// <summary>Where it is dirty: an arrow, the way in metres and the place.</summary>
 		void Watch(RectTransform page, float size)
 		{
-			var clock = _kit.Text(page, "", 0, 12, size, 34, 24, Palette.Amber, TextAnchor.MiddleCenter, true, false);
+			var clock = _kit.Text(page, "", 0, 12, size, 34, 24, CrmLook.Border, TextAnchor.MiddleCenter, true, false);
 			_live.Add(() => UiBuilder.SetText(clock, UiKit.Clock(Business.ClockHours)));
-			var arrow = _arrow = UiKit.Arrow(page, 92f, Palette.Amber);
+			var arrow = _arrow = UiKit.Arrow(page, 92f, Palette.Terracotta);
 			arrow.anchorMin = arrow.anchorMax = new Vector2(0.5f, 1f);
 			arrow.anchoredPosition = new Vector2(0f, -100f);
 			_far = _kit.Text(page, "", 0, 150, size, 40, 30, Palette.Cream, TextAnchor.MiddleCenter, true, false);
-			_kit.Text(page, Job.Step?.Text ?? Job.Waiting, 22, 190, size - 44, 62, 24, Palette.Cream, TextAnchor.MiddleCenter, true);
-			if (Job.Steps.Count > 0) _kit.Text(page, Say.It("{0} of {1}", Job.At + 1, Job.Steps.Count), 0, 254, size, 28, 20, Palette.Disabled, TextAnchor.MiddleCenter, false, false);
+			_kit.Text(page, Job.Step == null ? "" : Job.Step.Spot == Spot.Stain ? "Floor" : Job.Step.Spot == Spot.Table ? Say.It("Table {0}", Job.Step.Index + 1) : "Cleaning corner", 22, 190, size - 44, 44, 26, Palette.Cream, TextAnchor.MiddleCenter, true, false);
+			var clean = _kit.Text(page, "", 0, 236, size, 34, 21, CrmLook.Border, TextAnchor.MiddleCenter, false, false);
+			_live.Add(() => UiBuilder.SetText(clean, Say.It("Clean: {0}%", Math.Round(Business.State.Cleanliness * 100))));
 		}
 
 		// ---- Every frame ----
@@ -313,7 +503,7 @@ namespace WebArtWork.CoffeeShop
 			if (_page == null) return;
 			if (_alert != null && Time.time > _alertUntil) _alert = null;
 			var next = _step != Job.Step;
-			if (next || _waiting != Job.Waiting || _guided != Play.Guided || _drawnAlert != (_alert != null) || (_alert != null && _alertUntil - Time.time > 8.95f))
+			if (next || (Play.RoleId == RoleIds.Cashier && _padVersion != _pad.Version) || (Play.RoleId == RoleIds.Marketing && _posts != PostsNow) || _waiting != Job.Waiting || _guided != Play.Guided || _drawnAlert != (_alert != null) || (_alert != null && _alertUntil - Time.time > 8.95f))
 			{
 				Draw();
 				if (next && Job.Step != null && !Job.Showing) _held.Notice(5f);
@@ -324,29 +514,16 @@ namespace WebArtWork.CoffeeShop
 				_nextLive = Time.time + 0.2f;
 				foreach (var action in _live) action();
 			}
-			if (_turns && _screen != null) Turn();
 			if (_hand == null) return;
 
 			// Whoever looks for the next place keeps the hand up. The owner and a guest have nothing else to hold.
-			_held.Keep = !Play.OnPhone && !Play.Paused && (Play.Guided || Catalog.IsVisitor(Play.RoleId));
-			if (Play.OnPhone) _held.PutAway();
+			_held.Keep = !Play.OnDevice && !Play.Paused && (Play.RoleId == RoleIds.Client ? HasOrder && !Asking : Play.Guided || Play.RoleId == RoleIds.Owner);
+			if (Play.OnDevice || (Play.RoleId == RoleIds.Client && !_held.Keep)) _held.PutAway();
 			_held.Update(Time.deltaTime);
 			var low = CameraPad.IsTouch ? 312f : 24f;
 			var height = _hand.sizeDelta.y;
 			_hand.anchoredPosition = new Vector2(24f + _held.Shake * 7f, Mathf.Lerp(-height - 40f, low, _held.Up));
 			if (_arrow != null) Point();
-		}
-
-		void Turn()
-		{
-			var place = _screen.transform.position;
-			var to = Play.Motor.transform.position - place;
-			to.y = 0f;
-			if (to.sqrMagnitude < 0.04f) return;
-			var angle = Mathf.Clamp(Vector3.SignedAngle(_front, to, Vector3.up), -60f, 60f);
-			var before = _screen.transform.rotation;
-			_screen.Put(place, place + Quaternion.Euler(0f, angle, 0f) * _front, _lean);
-			_screen.transform.rotation = Quaternion.Slerp(before, _screen.transform.rotation, Time.deltaTime * 4f);
 		}
 
 		void Point()

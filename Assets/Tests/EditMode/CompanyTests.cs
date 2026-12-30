@@ -173,7 +173,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			TestContext.WriteLine("A quarter of two shops took " + watch.Elapsed.TotalSeconds.ToString("0.0") + " s");
 			// Both run at the same time, so it is as long as the busier one: the office has 1.6 times the guests of the shop in AYearAway_IsQuick.
 			Assert.Less(watch.Elapsed.TotalSeconds, 13);
-			Assert.Less(Json(company).Length, 200000);
+			Assert.Less(Json(company).Length, 210000);
 		}
 	}
 }

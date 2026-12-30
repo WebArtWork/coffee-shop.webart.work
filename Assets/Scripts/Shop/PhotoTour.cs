@@ -10,7 +10,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-outside] [-guests] [-goals] [-devices] [-from number]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-outside] [-guests] [-goals] [-devices] [-service] [-from number]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -33,6 +33,7 @@ namespace WebArtWork.CoffeeShop
 			_start = CoffeeShopGame.RealNow();
 			CoffeeShopGame.SaveDirectory = save;
 			CoffeeShopGame.NewSeed = () => 0;
+			CoffeeShopGame.Today = () => new System.DateTime(2027, 3, 1);
 			CoffeeShopGame.Now = () => _start + (long)(_time * 1000);
 			var tour = new GameObject("PhotoTour").AddComponent<PhotoTour>();
 			DontDestroyOnLoad(tour.gameObject);
@@ -153,7 +154,290 @@ namespace WebArtWork.CoffeeShop
 			Application.Quit();
 		}
 
-		/// <summary>Waiter Cloud on every device: screens in the shop, the watch, the phones, and a visit as a guest.</summary>
+		/// <summary>Waiter Cloud on every device: screens in the shop, the watch, the tablets, and a visit as a guest.</summary>
+		/// <summary>The ways to order: the settings of the owner, the till, a guest in each way and a waiter.</summary>
+		IEnumerator Service()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 400000;
+			_game.ChoosePlan(PlanIds.Pro);
+			_game.UseInterior(InteriorIds.Cozy);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			for (var i = 0; i < 200; i++) business.Advance(1);
+			_screens.OpenDevice(RoleIds.Owner, GameScreens.Place.Service);
+			yield return Shot("s0-owner-service");
+			_screens.Open(GameScreens.Place.Work);
+			yield return Shot("s0-work");
+			_screens.Open(GameScreens.Place.Team);
+			Press("Team people");
+			yield return Shot("s0-team");
+			_screens.Open(GameScreens.Place.None);
+			var play = _game.Play;
+			foreach (var role in new[] { RoleIds.Cashier, RoleIds.Waiter })
+			{
+				business.MarkShown(role);
+				_game.StartShift(role);
+				yield return Walk("s1-" + role, 2);
+				CloseMessage();
+			}
+			foreach (VisitWay way in Enum.GetValues(typeof(VisitWay)))
+				for (var toGo = 0; toGo < (way == VisitWay.Phone ? 2 : 1); toGo++)
+				{
+					AutoWorker.Taste = (int)way;
+					_game.StartShift(RoleIds.Client);
+					// First the way, then "here" or "to go".
+					if (way == VisitWay.Phone) StartCoroutine(Then(toGo));
+					yield return Walk("s2-" + way + toGo, 1);
+					AutoWorker.Taste = 0;
+					_screens.Open(GameScreens.Place.None);
+					CloseMessage();
+				}
+
+			IEnumerator Then(int taste)
+			{
+				while (play.Job is ClientJob client && client.Way != VisitWay.Phone) yield return null;
+				AutoWorker.Taste = taste;
+			}
+
+			// A picture when a step begins, one when a question is open and one of the phone while waiting.
+			IEnumerator Walk(string name, int tasks)
+			{
+				var number = 0;
+				object last = null;
+				var asked = false;
+				var end = Time.realtimeSinceStartup + 120f;
+				while (play.Playing && play.Job.Done < tasks && Time.realtimeSinceStartup < end)
+				{
+					var step = play.Job.Step;
+					if (step == null)
+					{
+						yield return null;
+						continue;
+					}
+					if (step != last)
+					{
+						last = step;
+						asked = false;
+						if (play.NextSpot() != null) play.GoTo(play.NextSpot());
+						yield return Shot(name + "-" + number++.ToString("00"), 0.7f);
+						if (step.Kind == StepKind.Watch)
+						{
+							_screens.OpenDevice(play.RoleId);
+							yield return Shot(name + "-" + number++.ToString("00") + "-phone", 0.4f);
+							_screens.Open(GameScreens.Place.None);
+						}
+					}
+					if (play.Job.Asking && !asked)
+					{
+						asked = true;
+						yield return Shot(name + "-" + number++.ToString("00") + "-ask", 0.5f);
+						if (step.Kind == StepKind.Enter)
+						{
+							while (play.Job.Entered.Count < step.Wanted.Length)
+							{
+								AutoWorker.Work(play);
+								yield return null;
+							}
+							yield return Shot(name + "-" + number++.ToString("00") + "-entered", 0.4f);
+						}
+					}
+					AutoWorker.Work(play);
+					yield return null;
+				}
+				yield return Shot(name + "-end", 1.6f);
+				if (play.Playing) _game.EndShift();
+				yield return null;
+			}
+		}
+
+		/// <summary>What the owner decides: programs, a new interior from the look to the opening, the brand and investors.</summary>
+		/// <summary>Every screen of Waiter Cloud after some weeks of work.</summary>
+		IEnumerator Crm()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 400000;
+			business.NameBrand("Bean There");
+			_game.ChoosePlan(PlanIds.Pro);
+			_game.UseInterior(InteriorIds.Cozy);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			Take(RoleIds.Marketing);
+			_game.AddItem("Lavender raf", "cappuccino", Extra.Syrup, 110);
+			for (var i = 0; i < Business.DayTicks * 33 + 500; i++) business.Advance(1);
+			CloseMessage();
+			foreach (var app in GameScreens.AppsOf(RoleIds.Manager))
+			{
+				_screens.OpenDevice(RoleIds.Manager, app);
+				yield return Shot("c1-manager-" + app);
+				if (app != GameScreens.Place.Shop) continue;
+				Press("Shop menu");
+				yield return Shot("c1-manager-menu");
+				Press("Add item");
+				yield return Shot("c1-manager-new-item");
+			}
+			foreach (var app in GameScreens.AppsOf(RoleIds.Owner))
+			{
+				_screens.OpenDevice(RoleIds.Owner, app);
+				yield return Shot("c2-owner-" + app);
+				if (app != GameScreens.Place.Reports) continue;
+				foreach (var tab in new[] { "receipts", "bills", "goals", "investors" })
+				{
+					Press("Report " + tab);
+					yield return Shot("c2-owner-" + tab);
+				}
+			}
+			foreach (var app in GameScreens.AppsOf(RoleIds.Marketing))
+			{
+				_screens.OpenDevice(RoleIds.Marketing, app);
+				yield return Shot("c3-marketing-" + app);
+			}
+			_screens.Open(GameScreens.Place.Software);
+			yield return Shot("c4-crm");
+			Press("In your shop");
+			yield return Shot("c4-crm-shop");
+			_screens.Open(GameScreens.Place.None);
+			foreach (var id in new[] { RoleIds.Barista, RoleIds.PastryCook, RoleIds.Chef, RoleIds.Purchasing })
+				foreach (var app in GameScreens.AppsOf(id))
+				{
+					if (app == GameScreens.Place.Page) continue;
+					_screens.OpenDevice(id, app);
+					yield return Shot("c4-" + id + "-" + app);
+				}
+			_screens.Open(GameScreens.Place.Work);
+			yield return Shot("c4-work");
+			_screens.Open(GameScreens.Place.Team);
+			yield return Shot("c4-team");
+			_screens.Open(GameScreens.Place.None);
+			_screens.Open(GameScreens.Place.Team);
+			Press("Team people");
+			yield return Shot("c4-team-people");
+			_screens.Open(GameScreens.Place.None);
+			foreach (var id in new[] { RoleIds.Cashier, RoleIds.Barista, RoleIds.PastryCook, RoleIds.Chef, RoleIds.Waiter, RoleIds.Cleaner, RoleIds.Manager, RoleIds.Purchasing, RoleIds.Accountant, RoleIds.Marketing, RoleIds.Owner })
+			{
+				business.MarkShown(id);
+				while (business.IsNight) business.Advance(30);
+				_game.StartShift(id);
+				var play = _game.Play;
+				var end = Time.realtimeSinceStartup + 12f;
+				while (play.Job.Step == null && Time.realtimeSinceStartup < end) yield return null;
+				// Banknotes: the change is counted on the screen.
+				if (business.MyOrder != null) business.MyOrder.Card = false;
+				for (var step = 0; step < 3 && play.Job.Step != null; step++)
+				{
+					if (play.NextSpot() != null && id != RoleIds.Cleaner) play.GoTo(play.NextSpot());
+					yield return Shot("c5-" + id + "-" + step, 1.2f);
+					var at = play.Job.Step;
+					end = Time.realtimeSinceStartup + 8f;
+					var asked = false;
+					while (play.Playing && play.Job.Step == at && at != null && Time.realtimeSinceStartup < end)
+					{
+						if (play.Job.Asking && !asked)
+						{
+							asked = true;
+							yield return Shot("c5-" + id + "-" + step + "-ask", 0.6f);
+						}
+						AutoWorker.Work(play);
+						yield return null;
+					}
+				}
+				if (id == RoleIds.Owner) yield return Shot("c5-owner-0", 1.2f);
+				if (RoleDevices.Of(id) == RoleDevices.Kind.Screen)
+				{
+					while (play.Job.Running && Time.realtimeSinceStartup < end + 10f)
+					{
+						AutoWorker.Work(play);
+						yield return null;
+					}
+					play.LookAt(_screens.DeviceScreen.transform.position);
+					yield return Shot("c5-" + id + "-screen", 0.4f);
+				}
+				_game.EndShift();
+				yield return null;
+				CloseMessage();
+			}
+			Application.Quit();
+		}
+
+		IEnumerator Owner()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			_screens.Open(GameScreens.Place.Interior);
+			yield return Shot("o0-vroom-new");
+			Press("Tab interior");
+			yield return Shot("o0-interiors-new");
+			_game.StartPreview(InteriorIds.Cozy);
+			yield return Shot("o0-first-look");
+			_game.UseInterior(InteriorIds.Cozy);
+			business.State.Cash = 150000;
+			_screens.Open(GameScreens.Place.Software);
+			yield return Shot("o1-plans-new");
+			_game.ChoosePlan(PlanIds.Pro);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			business.Advance(Business.DayTicks * 4 + 200);
+			_game.ChoosePlan(PlanIds.Free);
+			yield return Shot("o1-plans-change");
+			_screens.Open(GameScreens.Place.Team);
+			Press("Team kamianets");
+			yield return Shot("o2-it-kamianets");
+			_screens.Open(GameScreens.Place.Software);
+			Press("In your shop");
+			yield return Shot("o2-more");
+			Press("Programs");
+			_screens.Open(GameScreens.Place.Brand);
+			yield return Shot("o3-brand-new");
+			business.NameBrand("Кав’ярня Ранок");
+			business.ColourBrand(1);
+			foreach (var id in new[] { BrandIds.Logo, BrandIds.Sign, BrandIds.Uniform, BrandIds.Cups }) _game.BuyBrand(id);
+			_game.StartCampaign(BrandIds.Online);
+			yield return Shot("o3-brand");
+			_screens.OpenDevice(RoleIds.Marketing, GameScreens.Place.Brand);
+			yield return Shot("o3-brand-phone");
+			_screens.OpenDevice(RoleIds.Manager, GameScreens.Place.Brand);
+			yield return Shot("o3-brand-manager");
+			_screens.Open(GameScreens.Place.Team);
+			yield return Shot("o3-team");
+			Press("Team people");
+			yield return Shot("o3-team-people");
+			_screens.Open(GameScreens.Place.None);
+			yield return Shot("o4-sign", 2f);
+			_screens.Open(GameScreens.Place.Page);
+			yield return Shot("o4-page");
+			_screens.Open(GameScreens.Place.Interior);
+			Press("Tab interior");
+			yield return Shot("o5-interiors");
+			_game.StartPreview(InteriorIds.Loft);
+			yield return Shot("o5-look", 1.2f);
+			_game.Renovate(true);
+			yield return Shot("o6-works", 3f);
+			_game.StartShift(RoleIds.Owner);
+			yield return Shot("o6-works-inside", 2f);
+			_game.EndShift();
+			yield return null;
+			CloseMessage();
+			while (business.WorksDone < 0.6) business.Advance(20);
+			yield return Shot("o7-works-half", 3f);
+			while (business.Renovating) business.Advance(20);
+			business.Advance(250);
+			yield return Shot("o8-new-room", 3f);
+			business.State.Cash = -7000;
+			yield return Shot("o9-no-money");
+			Press("Find money");
+			yield return Shot("o9-investors");
+			_game.TakeInvestor(business.InvestorOffers()[1]);
+			yield return Shot("o9-investors-one");
+			Press("Report money");
+			yield return Shot("o9-money");
+			_screens.Open(GameScreens.Place.None);
+		}
+
 		IEnumerator Devices()
 		{
 			CloseMessage();
@@ -168,14 +452,15 @@ namespace WebArtWork.CoffeeShop
 			_screens.Open(GameScreens.Place.Work);
 			yield return Shot("d0-work");
 			_screens.Open(GameScreens.Place.Software);
-			Press("More software");
+			Press("In your shop");
 			yield return Shot("d1-more-software");
+			Press("Programs");
 			foreach (var app in GameScreens.AppsOf(RoleIds.Manager))
 			{
-				_screens.OpenPhone(RoleIds.Manager, app);
+				_screens.OpenDevice(RoleIds.Manager, app);
 				yield return Shot("d2-manager-" + app);
 			}
-			_screens.OpenPhone(RoleIds.Owner);
+			_screens.OpenDevice(RoleIds.Owner);
 			yield return Shot("d2-owner-Reports");
 			_screens.Open(GameScreens.Place.None);
 			var number = 0;
@@ -203,6 +488,29 @@ namespace WebArtWork.CoffeeShop
 					play.LookAt(_screens.DeviceScreen.transform.position);
 					yield return Shot("d3-" + number + "-" + role.Id + "-screen", 0.4f);
 				}
+				if (role.Id == RoleIds.Marketing)
+				{
+					while (play.Job.Done == 0)
+					{
+						AutoWorker.Work(play);
+						yield return null;
+					}
+					while (!play.CanTakeDevice) yield return null;
+					// Three guests who know the shop; one of them stopped coming.
+					for (var i = 0; i < 3; i++)
+						business.State.Regulars.Add(new Regular { Id = ++business.State.LastRegularId, Name = Catalog.GuestNames[i], Drink = "latte", Budget = 300, Hour = i, Trust = 0.3 + 0.3 * i, LastDay = business.Day - (i == 1 ? 8 : 1), Visits = i + 1, Known = true });
+					foreach (var tab in new[] { "Page posts", "Page feedback", "Page people" })
+					{
+						_screens.OpenDevice(role.Id);
+						Press(tab);
+						yield return Shot("d6-phone-" + tab.Replace(' ', '-'));
+					}
+					Press("Page posts");
+					yield return null;
+					Press("Post " + business.State.Page.LastId);
+					yield return Shot("d6-phone-post");
+					_screens.Open(GameScreens.Place.None);
+				}
 				_game.EndShift();
 				yield return null;
 				CloseMessage();
@@ -210,8 +518,8 @@ namespace WebArtWork.CoffeeShop
 			_game.UseInterior(InteriorIds.Cozy);
 			_game.StartShift(RoleIds.Owner);
 			yield return Shot("d4-owner", 1.2f);
-			_screens.OpenPhone(RoleIds.Owner);
-			yield return Shot("d4-owner-phone");
+			_screens.OpenDevice(RoleIds.Owner);
+			yield return Shot("d4-owner-tablet");
 			_game.EndShift();
 			yield return null;
 			CloseMessage();
@@ -265,6 +573,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < 20000 && _game.Business.Idle.Count == 0; i++) _game.Business.Advance(1);
 			yield return Shot("s1-idle", 3f);
 			_screens.Open(GameScreens.Place.Team);
+			Press("Team people");
 			yield return Shot("s2-team");
 			_screens.Open(GameScreens.Place.Page);
 			yield return Shot("s3-page");
@@ -577,7 +886,7 @@ namespace WebArtWork.CoffeeShop
 			_game.ShowGoods();
 			_game.SetPrice("latte", 105);
 			yield return Shot("m4-long");
-			Press("Shop stock");
+			Press("App Stock");
 			yield return Shot("m5-stock");
 			_screens.Open(GameScreens.Place.None);
 			yield return Shot("m6-board", 1f);
@@ -599,7 +908,7 @@ namespace WebArtWork.CoffeeShop
 			business.Advance(Business.DayTicks * 9 + 200);
 			_screens.Open(GameScreens.Place.Shop);
 			yield return Shot("g1-shop");
-			Press("Shop stock");
+			Press("App Stock");
 			yield return Shot("g2-stock");
 			business.State.Stock.Find(s => s.Id == GoodsIds.Milk).Batches.Clear();
 			business.State.Stock.Find(s => s.Id == GoodsIds.Desserts).Batches.Clear();
@@ -609,6 +918,7 @@ namespace WebArtWork.CoffeeShop
 			Press("Goods " + GoodsIds.Desserts);
 			Press("Order now");
 			yield return Shot("g3-sold-out");
+			_screens.Open(GameScreens.Place.Shop);
 			Press("Shop doors");
 			yield return Shot("g4-advice");
 			_screens.Open(GameScreens.Place.None);
@@ -664,6 +974,7 @@ namespace WebArtWork.CoffeeShop
 			baristas[0].DayWage = 800;
 			baristas[1].LeavingDay = business.Day + 9;
 			_screens.Open(GameScreens.Place.Team);
+			Press("Team people");
 			yield return Shot("t1-people");
 			Press("Role " + RoleIds.Manager);
 			yield return Shot("t2-manager");
@@ -710,6 +1021,7 @@ namespace WebArtWork.CoffeeShop
 			yield return Shot("b4-advice");
 			business.State.Cash = 150000;
 			_screens.Open(GameScreens.Place.Team);
+			Press("Team people");
 			Press("Role " + RoleIds.Accountant);
 			yield return Shot("b5-contract");
 			Press("Contract 2");
@@ -737,6 +1049,23 @@ namespace WebArtWork.CoffeeShop
 			yield return null;
 			_game = FindAnyObjectByType<CoffeeShopGame>();
 			_screens = FindAnyObjectByType<GameScreens>();
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-crm") >= 0)
+			{
+				yield return Crm();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-owner") >= 0)
+			{
+				yield return Owner();
+				Application.Quit();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-service") >= 0)
+			{
+				yield return Service();
+				Application.Quit();
+				yield break;
+			}
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-devices") >= 0)
 			{
 				yield return Devices();
@@ -820,6 +1149,7 @@ namespace WebArtWork.CoffeeShop
 			foreach (var role in Catalog.Roles)
 				for (var i = 0; i < role.Limit; i++) Take(role.Id);
 			_screens.Open(GameScreens.Place.Team);
+			Press("Team people");
 			yield return Shot("07-team");
 			_screens.Open(GameScreens.Place.Shop);
 			yield return Shot("08-shop-panel");

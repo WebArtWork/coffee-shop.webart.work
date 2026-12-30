@@ -49,6 +49,8 @@ namespace WebArtWork.CoffeeShop
 			public bool Served;
 			public Sale Sale;
 			public int Seat = -1;
+			/// <summary>Ordered from the phone or a table: stands at the shelf or sits already, and takes no place in the queue.</summary>
+			public bool Away;
 			public float LeaveAt;
 		}
 
@@ -68,7 +70,19 @@ namespace WebArtWork.CoffeeShop
 		Customer _player;
 		public bool PlayerWaits => _player != null;
 		/// <summary>The player's place in the queue, or the free one at its end.</summary>
-		public int PlayerPlace => _player == null ? _queue.Count : _queue.IndexOf(_player);
+		public int PlayerPlace => LineTo(_player);
+
+		/// <summary>How many stand in the queue before somebody; with null all of them.</summary>
+		int LineTo(Customer until)
+		{
+			var count = 0;
+			foreach (var customer in _queue)
+			{
+				if (customer == until) break;
+				if (!customer.Away) count++;
+			}
+			return count;
+		}
 
 		public void JoinPlayer()
 		{
@@ -98,12 +112,67 @@ namespace WebArtWork.CoffeeShop
 			MoveUp();
 		}
 
+		/// <summary>The seats at the table of the player: nobody else sits down there.</summary>
+		readonly List<int> _kept = new List<int>();
+		const float AtTable = 1.3f;
+
+		static bool Near(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).sqrMagnitude < AtTable * AtTable;
+
+		/// <summary>A table where nobody sits, kept for the player; the first one when all are taken.</summary>
+		public int KeepTable(IReadOnlyList<Vector3> tables)
+		{
+			FreeKept();
+			var free = 0;
+			for (var i = 0; i < tables.Count; i++)
+			{
+				var taken = false;
+				for (var s = 0; s < _seatTaken.Length; s++) taken |= _seatTaken[s] && Near(_layout.Seats[s].position, tables[i]);
+				if (taken) continue;
+				free = i;
+				break;
+			}
+			for (var s = 0; s < _seatTaken.Length && tables.Count > 0; s++)
+			{
+				if (_seatTaken[s] || !Near(_layout.Seats[s].position, tables[free])) continue;
+				_seatTaken[s] = true;
+				_kept.Add(s);
+			}
+			return free;
+		}
+
+		public void FreeKept()
+		{
+			foreach (var seat in _kept)
+				if (seat < _seatTaken.Length) _seatTaken[seat] = false;
+			_kept.Clear();
+		}
+
+		/// <summary>Somebody who sits at this table, and stays while they are served; null when nobody does.</summary>
+		public bool SomebodyAt(Vector3 table)
+		{
+			foreach (var customer in _inside)
+				if (!customer.View.Moving && Near(_layout.Seats[customer.Seat].position, table)) return true;
+			return _held != null && _held.Seat >= 0 && Near(_layout.Seats[_held.Seat].position, table);
+		}
+
+		public Vector3? GuestAt(Vector3 table)
+		{
+			foreach (var customer in _inside)
+			{
+				if (customer.View.Moving || !Near(_layout.Seats[customer.Seat].position, table)) continue;
+				customer.LeaveAt = Mathf.Max(customer.LeaveAt, Time.time + 3f);
+				return customer.View.transform.position;
+			}
+			return null;
+		}
+
 		public int People => _all.Count - _pool.Count;
 
 		public void Use(ShopLayout layout)
 		{
 			_layout = layout;
 			_seatTaken = new bool[layout.Seats.Length];
+			_kept.Clear();
 		}
 
 		/// <summary>Clears the shop and fills it as the business says it is now: after loading, time away or a new interior.</summary>
@@ -136,6 +205,7 @@ namespace WebArtWork.CoffeeShop
 			_queue.Clear();
 			_inside.Clear();
 			for (var i = 0; i < _seatTaken.Length; i++) _seatTaken[i] = false;
+			_kept.Clear();
 			_pool.Clear();
 			foreach (var view in _all)
 			{
@@ -150,7 +220,7 @@ namespace WebArtWork.CoffeeShop
 			var customer = new Customer { View = Take(regular) };
 			customer.View.Place(StreetEnd(), 0f);
 			_queue.Add(customer);
-			var spot = _queue.Count - 1;
+			var spot = LineTo(customer);
 			var face = FaceTill(customer);
 			customer.View.Walk(regular == null ? face : () =>
 			{
@@ -174,9 +244,11 @@ namespace WebArtWork.CoffeeShop
 
 		public void Serve(Sale sale)
 		{
-			if (sale.Visitor && _player != null)
+			if (sale.Visitor)
 			{
-				(_player.Served, _player.Sale) = (true, sale);
+				if (_player != null) (_player.Served, _player.Sale) = (true, sale);
+				// From the phone or the table: nobody in the queue moves.
+				else OrderHanded?.Invoke(sale, Plan.Till);
 				return;
 			}
 			foreach (var customer in _queue)
@@ -206,6 +278,57 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The player's guest stands in the queue. True as well when the crowd on screen has nobody for the order.</summary>
 		public bool HeldIsHere => _held == null || !_held.View.Moving;
 
+		/// <summary>The player's guest did not order in the queue: they go to the shelf, or sit down at one of the tables, whose number comes back. -1 when no seat is free.</summary>
+		public int PutHeld(bool table, IReadOnlyList<Vector3> tables)
+		{
+			if (_held == null) return tables.Count == 0 ? -1 : _number % tables.Count;
+			var view = _held.View;
+			var at = view.transform.position;
+			if (!_held.Away)
+			{
+				var seat = table ? FreeSeat() : -1;
+				if (table && seat < 0) return -1;
+				(_held.Away, _held.Seat) = (true, seat);
+				if (table)
+				{
+					var place = _layout.Seats[seat];
+					var way = Plan.ToSeat(place);
+					view.Walk(() => view.Sit(place), Plan.Outside(at) ? Plan.Enter(way[way.Length - 1]) : way);
+				}
+				else
+				{
+					var stand = Plan.Pickup.Stand;
+					view.Walk(() => FaceTo(view, Plan.Pickup.At), Plan.Outside(at) ? Plan.Enter(stand) : Plan.Way(at, stand).ToArray());
+				}
+				MoveUp();
+			}
+			var best = 0;
+			if (_held.Seat < 0) return best;
+			for (var i = 1; i < tables.Count; i++)
+				if ((tables[i] - _layout.Seats[_held.Seat].position).sqrMagnitude < (tables[best] - _layout.Seats[_held.Seat].position).sqrMagnitude) best = i;
+			return best;
+		}
+
+		static void FaceTo(PersonView view, Vector3 point)
+		{
+			var to = point - view.transform.position;
+			view.Face(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
+		}
+
+		/// <summary>Home from the queue, from the shelf or from a table.</summary>
+		void GoHome(Customer customer)
+		{
+			var at = customer.View.transform.position;
+			if (customer.Seat < 0 || Plan.Outside(at))
+			{
+				if (customer.Seat >= 0) _seatTaken[customer.Seat] = false;
+				Leave(customer.View, Plan.Leave(at));
+				return;
+			}
+			_seatTaken[customer.Seat] = false;
+			Leave(customer.View, Plan.LeaveSeat(_layout.Seats[customer.Seat]));
+		}
+
 		/// <summary>Where the player's guest is; null when there is none on screen.</summary>
 		public Vector3? HeldPlace => _held?.View.transform.position;
 
@@ -230,9 +353,8 @@ namespace WebArtWork.CoffeeShop
 			var customer = held ? _held : _queue.Find(c => !c.Served && c != _held && c != _player);
 			if (held) _held = null;
 			if (customer == null || !_queue.Remove(customer)) return;
-			var view = customer.View;
-			GaveUp?.Invoke(view.transform.position);
-			Leave(view, Plan.Leave(view.transform.position));
+			GaveUp?.Invoke(customer.View.transform.position);
+			GoHome(customer);
 			MoveUp();
 		}
 
@@ -298,9 +420,9 @@ namespace WebArtWork.CoffeeShop
 			for (var i = _queue.Count - 1; i >= 0; i--)
 			{
 				if (_queue[i].Served) continue;
-				var view = _queue[i].View;
+				var customer = _queue[i];
 				_queue.RemoveAt(i);
-				Leave(view, Plan.Leave(view.transform.position));
+				GoHome(customer);
 			}
 			foreach (var customer in _inside) customer.LeaveAt = Mathf.Min(customer.LeaveAt, Time.time + 1f + _inside.Count * 0.15f);
 		}
@@ -347,6 +469,23 @@ namespace WebArtWork.CoffeeShop
 			}
 			else OrderHanded?.Invoke(first.Sale, first.View.transform.position);
 
+			if (first.Seat >= 0)
+			{
+				// Sits at the table already.
+				if (first.Sale.Unpaid)
+				{
+					GoHome(first);
+					return;
+				}
+				first.LeaveAt = Time.time + 26f + _number % 5 * 3f;
+				_inside.Add(first);
+				return;
+			}
+			if (first.Away)
+			{
+				GoHome(first);
+				return;
+			}
 			var seat = first.Sale.StaysInside ? FreeSeat() : -1;
 			if (seat >= 0)
 			{
@@ -373,13 +512,15 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < _queue.Count; i++)
 			{
 				var customer = _queue[i];
+				if (customer.Away) continue;
+				var at = LineTo(customer);
 				// People still on their way in find their place when they get there.
-				if (Plan.Outside(customer.View.transform.position)) customer.View.Walk(FaceTill(customer), Plan.ToQueue(i));
-				else customer.View.Walk(FaceTill(customer), Plan.MoveUp(customer.View.transform.position, i));
+				if (Plan.Outside(customer.View.transform.position)) customer.View.Walk(FaceTill(customer), Plan.ToQueue(at));
+				else customer.View.Walk(FaceTill(customer), Plan.MoveUp(customer.View.transform.position, at));
 			}
 		}
 
-		Action FaceTill(Customer customer) => () => customer.View.Face(Plan.QueueYaw(Mathf.Max(0, _queue.IndexOf(customer))));
+		Action FaceTill(Customer customer) => () => customer.View.Face(Plan.QueueYaw(LineTo(customer)));
 
 		void Leave(PersonView view, Vector3[] way)
 		{

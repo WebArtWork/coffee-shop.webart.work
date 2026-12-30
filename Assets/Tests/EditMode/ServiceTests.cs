@@ -50,7 +50,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(25, Timings.Espresso.From);
 			Assert.AreEqual(30, Timings.Espresso.To);
 			// No machine keeps the player longer than a guest waits.
-			foreach (var time in new[] { Timings.Tea, Timings.Brownies, Timings.CappuccinoMilk, Timings.Grind }) Assert.Less(time.GoodAfter, 15);
+			foreach (var time in new[] { Timings.Tea, Timings.Pancakes, Timings.Warm, Timings.CappuccinoMilk, Timings.Grind }) Assert.Less(time.GoodAfter, 15);
 		}
 
 		[Test]
@@ -211,15 +211,15 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[Test]
-		public void Specialist_PostsOnceADayAndFollowersGrow()
+		public void Specialist_PostsAsOftenAsTheOwnerSaysAndFollowersGrow()
 		{
 			var business = NewShop(RoleIds.Marketing);
 			var watcher = new Watcher();
 			var followers = business.State.Page.Followers;
 			business.Advance(Business.DayTicks * 20, watcher);
-			Assert.That(watcher.Posts.Count, Is.InRange(16, 20));
+			Assert.That(watcher.Posts.Count, Is.InRange(10, 13));
 			Assert.AreEqual(business.State.Team[0].Id, watcher.Posts[0].AuthorId);
-			Assert.Greater(business.State.Page.Followers, followers + 40);
+			Assert.Greater(business.State.Page.Followers, followers + 20);
 			Assert.AreEqual(1 + watcher.Posts.Count, business.State.Page.Published, "and the first post says that the shop is open");
 		}
 
@@ -227,6 +227,8 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void PlayersPost_GoesToThePageWithItsPhotoAndText()
 		{
 			var business = NewShop();
+			// A post before 10:00 waits for the time when people look.
+			business.Advance(Business.DayTicks + 121);
 			business.StartShift(RoleIds.Marketing);
 			business.Draft = new PostDraft { Subject = "Display", Text = SocialTexts.Posts[2].Wrong1, View = new[] { 1f, 2f, 3f, 4f, 5f, 6f } };
 			var post = business.FinishWork(0.3).Post;

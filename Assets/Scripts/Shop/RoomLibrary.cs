@@ -33,7 +33,9 @@ namespace WebArtWork.CoffeeShop
 		VRoomClient _client;
 		int _turn;
 		/// <summary>A room that could not be loaded is not asked for again and again.</summary>
-		string _failed;
+		readonly HashSet<string> _failed = new HashSet<string>();
+		/// <summary>When the workers are ready, or in the other shop, it may be another version that is needed.</summary>
+		(Business Shop, Works Works) _failedFor;
 
 		public static RoomLibrary Create(CoffeeShopGame game)
 		{
@@ -54,23 +56,28 @@ namespace WebArtWork.CoffeeShop
 		public bool IsHere(string interiorId)
 		{
 			var project = RoomInterior.ProjectOf(interiorId);
-			if (project == null || Find(interiorId) != null) return true;
-			if (Loading != project && _failed != project) Load(project, false);
+			if (project == null) return true;
+			var newer = interiorId.EndsWith(RoomInterior.NewMark, StringComparison.Ordinal);
+			if (Find(interiorId) is ShopLayout layout && (RevisionOf(RoomInterior.IdOf(project), newer) ?? layout.Revision) == layout.Revision) return true;
+			var now = (_game.Business, _game.Business.State.Works);
+			if (_failedFor != now) _failed.Clear();
+			_failedFor = now;
+			if (Loading != project && !_failed.Contains(interiorId)) Load(project, false, newer);
 			return false;
 		}
 
 		/// <summary>Reads a project by its id or by a link that has it. <paramref name="fresh"/> asks VRoom even when there is a copy.</summary>
-		public async void Load(string text, bool fresh)
+		public async void Load(string text, bool fresh, bool changed = false)
 		{
 			var id = VRoomProject.FindId(text);
 			var turn = ++_turn;
 			Problem = id == null ? "This is not a VRoom project id" : null;
 			Loading = id;
-			_failed = null;
+			if (fresh) _failed.Clear();
 			Changed?.Invoke();
 			if (id == null) return;
 			string problem;
-			try { problem = await Read(id, fresh, turn); }
+			try { problem = await Read(id, fresh, changed || fresh, turn); }
 			catch (Exception error)
 			{
 				Debug.LogException(error);
@@ -79,13 +86,27 @@ namespace WebArtWork.CoffeeShop
 			if (this == null || turn != _turn) return;
 			Loading = null;
 			Problem = problem;
-			if (problem != null) _failed = id;
+			if (problem != null)
+			{
+				_failedFor = (_game.Business, _game.Business.State.Works);
+				_failed.Add(RoomInterior.IdOf(id) + (changed ? RoomInterior.NewMark : ""));
+			}
+			// The workers may have come to the new walls while the old ones were loading.
+			_game.RoomLoaded();
 			Changed?.Invoke();
 		}
 
-		async Task<string> Read(string id, bool fresh, int turn)
+		/// <summary>The player goes to the other shop: a room that is still loading was for this one.</summary>
+		public void Stop()
 		{
-			var (project, problem) = await _client.Project(id, fresh);
+			_turn++;
+			Loading = Problem = null;
+			Changed?.Invoke();
+		}
+
+		async Task<string> Read(string id, bool fresh, bool newest, int turn)
+		{
+			var (project, problem) = await _client.Project(id, fresh, RevisionOf(RoomInterior.IdOf(id), newest));
 			if (this == null || turn != _turn) return null;
 			switch (problem)
 			{
@@ -124,16 +145,24 @@ namespace WebArtWork.CoffeeShop
 			shop.transform.position = Vector3.zero;
 			var facts = RoomLayout.Fill(shop, room, Find(InteriorIds.Cozy));
 			shop.gameObject.SetActive(false);
+			shop.Revision = facts.Revision;
 			ForgetOthers(shop.InteriorId);
-			_game.RoomArrived(facts, shop);
-			return null;
+			return _game.RoomArrived(facts, shop, newest, fresh);
+		}
+
+		/// <summary>The version the shop needs: the one it is in, or the new one that waits or is being built. Null asks for the latest.</summary>
+		long? RevisionOf(string interiorId, bool newer)
+		{
+			var state = _game.Business.State;
+			var room = !newer ? state.Rooms.Find(known => known.Id == interiorId) : state.Works?.Room?.Id == interiorId ? state.Works.Room : state.ChangedRoom?.Id == interiorId ? state.ChangedRoom : null;
+			return room?.Revision;
 		}
 
 		/// <summary>One room at a time besides the one in use: models are big.</summary>
 		void ForgetOthers(string id)
 		{
 			foreach (var layout in _game.Layouts)
-				if (layout.VRoom != null && layout.InteriorId != id && layout != _game.Layout) _game.ReplaceLayout(layout.InteriorId, null);
+				if (layout.VRoom != null && layout.InteriorId != id && layout.InteriorId != id + RoomInterior.NewMark && layout != _game.Layout && layout.InteriorId != _game.Business.State.InteriorId && layout.InteriorId != _game.Business.State.Works?.InteriorId) _game.ReplaceLayout(layout.InteriorId, null);
 		}
 
 		// ---- What is around the shop ----

@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections;
 using System.IO;
@@ -26,6 +27,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			CoffeeShopGame.SaveDirectory = _directory;
 			CoffeeShopGame.Now = () => _now;
 			CoffeeShopGame.NewSeed = () => 0;
+			CoffeeShopGame.Today = () => new System.DateTime(2027, 3, 1);
 			Say.Fixed = Language.English;
 		}
 
@@ -68,7 +70,9 @@ namespace WebArtWork.CoffeeShop.Tests
 		IEnumerator StartBusiness()
 		{
 			yield return Press("Choose an interior");
-			yield return Press("Use " + InteriorIds.Cozy);
+			yield return Press("Tab interior");
+			yield return Press("Look " + InteriorIds.Cozy);
+			yield return Press("Order the work");
 			yield return Press("Choose a Waiter Cloud plan");
 			yield return Press("Choose " + PlanIds.Start);
 			_game.OpenShop();
@@ -149,7 +153,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			foreach (var sign in UnityEngine.Object.FindObjectsByType<TextMesh>()) texts.Add(sign.text);
 			foreach (var text in texts)
 			{
-				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|VRoom|QR|Waiter Cloud( Pro)?|waiter\\.cloud|^Start$|^Pro$|тариф Pro|Тариф Pro|тарифом Pro|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|\\[V\\]|^X$", "");
+				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|CRM|VRoom|QR|IT Кам’янець|itkamianets\\.com|^(Start|Pro)(?= оплачено)|: (Start|Pro)\\.$|IT Кам’янець|IT Кам’янець|itkamianets\\.com|^(Start|Pro|Free)(?= оплачено)|Waiter Cloud( Pro)?|waiter\\.cloud|^Start$|^Pro$|тариф Pro|Тариф Pro|тарифом Pro|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|\\[V\\]|^X$", "");
 				Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(rest, "[A-Za-z]"), where + " still shows: " + text);
 			}
 		}
@@ -176,6 +180,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			}
 			screens.Open(GameScreens.Place.Team);
+			yield return Press("Team people");
 			foreach (var role in Catalog.Roles)
 			{
 				yield return Press("Role " + role.Id);
@@ -214,7 +219,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			{
 				// The guests of the barista and the cashier come with the time of the shop.
 				if (play.Job.Step == null && _game.Business.MyOrder == null) _now += 1000;
-				if (play.Job is GuestJob && play.Job.Step != null && _game.Crowd.HeldPlace is Vector3 guest)
+				if (play.Job is GuestJob && play.Job.Step != null && _game.Business.MyOrder is Order { Way: VisitWay.Queue } && _game.Crowd.HeldPlace is Vector3 guest)
 					Assert.Greater(guest.z, -0.5f, "The guest orders only after coming to the queue");
 				AutoWorker.Work(play);
 				yield return null;
@@ -438,6 +443,8 @@ namespace WebArtWork.CoffeeShop.Tests
 				yield return null;
 			}
 			_game.EndShift();
+			// In the morning it waits for the time when people look.
+			if (_game.Business.State.Planned.Count > 0) _game.PostNow(_game.Business.State.Planned[0]);
 			var post = _game.Business.State.Page.Posts[_game.Business.State.Page.Posts.Count - 1];
 			Assert.AreEqual(6, post.View.Length);
 			_game.UseInterior(InteriorIds.Loft);
@@ -500,7 +507,7 @@ namespace WebArtWork.CoffeeShop.Tests
 
 			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Shop);
 			yield return null;
-			yield return Press("Shop stock");
+			yield return Press("App Stock");
 			foreach (var goods in Catalog.Ingredients)
 			{
 				// Only what the menu needs is in the list.
@@ -528,6 +535,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			for (var i = 0; i < 1500 && !brought; i++) yield return null;
 			Assert.IsTrue(brought, "The courier came to the shelf");
 			Assert.Greater(business.Left(GoodsIds.Milk), 0);
+			yield return Press("App Shop");
 			yield return Press("Shop doors");
 			if (language == Language.Ukrainian) AssertUkrainian("Doors and prices");
 		}
@@ -682,7 +690,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return Press("Terrace");
 			Assert.IsTrue(business.HasTerrace);
 			AssertUkrainian("Terrace");
-			yield return GoTo(Find(d => d.Weather == Weather.Sun && d.Degrees > 20 && Business.MonthIndex(d.Day) == 4), 0);
+			yield return GoTo(Find(d => d.Weather == Weather.Sun && d.Degrees > 20 && business.MonthIndex(d.Day) == 4), 0);
 			Assert.IsTrue(_game.Terrace.activeSelf);
 			screens.Open(GameScreens.Place.Menu);
 			yield return null;
@@ -782,14 +790,30 @@ namespace WebArtWork.CoffeeShop.Tests
 			StringAssert.Contains((latte + 5).ToString(), board.text);
 			yield return Press("Menu tea");
 			Assert.IsFalse(business.OnMenu("tea").On);
-			StringAssert.DoesNotContain(GoodsTexts.Item("tea"), board.text);
+			StringAssert.DoesNotContain(business.ItemName("tea"), board.text);
 			foreach (var line in business.Menu)
-				if (!line.On) yield return Press("Menu " + line.Id);
+				if (!line.On && line.Id != Business.DishLine) yield return Press("Menu " + line.Id);
 			AssertUkrainian("Everything on the menu");
-			Assert.AreEqual(business.Menu.Count, business.MenuLength);
-			yield return Press("Shop stock");
+			Assert.AreEqual(business.Menu.Count - 1, business.MenuLength);
+			Assert.IsNull(Find("Menu " + Business.DishLine), "There is no kitchen without a chef");
+			yield return Press("App Stock");
 			AssertUkrainian("Stock of everything");
+			yield return Press("App Shop");
 			yield return Press("Shop menu");
+			yield return Press("Add item");
+			AssertUkrainian("A new item");
+			UnityEngine.Object.FindObjectsByType<InputField>(FindObjectsSortMode.None).Single(f => f.name == "Item name").text = "Raf";
+			yield return Press("Like cappuccino");
+			yield return Press("Extra " + Extra.Syrup);
+			yield return new WaitForSecondsRealtime(0.4f);
+			yield return Press("Add to the menu");
+			var own = business.Menu.Single(m => m.Id.StartsWith("own-"));
+			Assert.AreEqual("Raf", business.ItemName(own.Id));
+			yield return Press("Menu page");
+			AssertUkrainian("The second page of the menu");
+			yield return Press("Menu page");
+			yield return Press("Remove " + own.Id);
+			Assert.IsFalse(business.Menu.Any(m => m.Id == own.Id));
 			yield return Press("Combo");
 			yield return Press("Happy hour");
 			Assert.IsTrue(business.State.Combo && business.State.HappyHour);
@@ -812,7 +836,8 @@ namespace WebArtWork.CoffeeShop.Tests
 				candidate.StartDay = business.Day;
 				_game.Hire(candidate);
 			}
-			business.Advance(Business.DayTicks * 30 + 60);
+			// March is over.
+			business.Advance(Business.DayTicks * 31 + 60);
 			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Reports);
 			yield return null;
 			AssertUkrainian("Money");
@@ -827,6 +852,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			AssertUkrainian("Group 3");
 
 			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Team);
+			yield return Press("Team people");
 			yield return Press("Role " + RoleIds.Accountant);
 			for (var i = 2; i >= 0; i--)
 			{
@@ -855,7 +881,22 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Team);
 			yield return null;
+			AssertUkrainian("IT Kamianets");
+			yield return Press("Team people");
 			AssertUkrainian("People");
+			yield return Press("Kamianets people");
+			yield return Press("Role " + RoleIds.Waiter);
+			// Both places are taken: the list says so, and a free place lets somebody in.
+			Assert.IsFalse(Find("Hire " + _game.Business.Candidates(RoleIds.Waiter)[0].Id).interactable);
+			AssertUkrainian("No free place");
+			_game.LetGo(_game.Business.State.Team.Find(e => e.RoleId == RoleIds.Waiter).Id);
+			yield return null;
+			yield return null;
+			var waiter = _game.Business.Candidates(RoleIds.Waiter)[0].Id;
+			yield return Press("Hire " + waiter);
+			Assert.IsTrue(_game.Business.State.Team.Exists(e => e.Id == waiter));
+			AssertUkrainian("Hired");
+			_game.LetGo(waiter);
 			yield return Press("Team week");
 			AssertUkrainian("Week");
 			var person = business.State.Team[0];
@@ -933,9 +974,9 @@ namespace WebArtWork.CoffeeShop.Tests
 			screens.Open(GameScreens.Place.Software);
 			yield return null;
 			AssertUkrainian("Programs");
-			yield return Press("More software");
-			AssertUkrainian("More software");
-			screens.OpenPhone(RoleIds.Manager, GameScreens.Place.Alerts);
+			yield return Press("In your shop");
+			AssertUkrainian("In your shop");
+			screens.OpenDevice(RoleIds.Manager, GameScreens.Place.Alerts);
 			yield return null;
 			yield return null;
 			Assert.AreEqual(0, business.State.Journal.UnseenFailures);
@@ -951,26 +992,33 @@ namespace WebArtWork.CoffeeShop.Tests
 			LogAssert.NoUnexpectedReceived();
 		}
 
-		/// <summary>The bar at the bottom has no shop and no reports: they are on the phones of the manager and the owner.</summary>
+		/// <summary>The bar at the bottom has no shop and no reports: they are on the tablets of the manager and the owner.</summary>
 		[UnityTest]
-		public IEnumerator Phones_HoldWhatTheBarDoesNot()
+		public IEnumerator Devices_HoldWhatTheBarDoesNot()
 		{
+			Say.Fixed = Language.Ukrainian;
 			yield return Load();
 			yield return StartBusiness();
 			Assert.IsNull(Find("Shop"));
+			Assert.IsNull(Find("Brand"));
 			Assert.IsNull(Find("Reports"));
 			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
 			screens.Open(GameScreens.Place.Work);
-			yield return Press("Phone " + RoleIds.Manager);
-			Assert.AreEqual(GameScreens.Place.Shop, screens.Current);
+			yield return Press("Tablet " + RoleIds.Manager);
+			Assert.AreEqual(GameScreens.Place.Dashboard, screens.Current);
+			AssertUkrainian("Dashboard of the manager");
+			yield return Press("Open the stock");
+			Assert.AreEqual(GameScreens.Place.Stock, screens.Current);
 			Assert.IsNull(Find("App Reports"), "Only the owner sees the reports");
+			yield return Press("App Brand");
 			yield return Press("App Alerts");
 			yield return Press("App Page");
 			yield return Press("Put away");
 			Assert.AreEqual(GameScreens.Place.None, screens.Current);
 			yield return Press("Work");
-			yield return Press("Phone " + RoleIds.Owner);
-			Assert.AreEqual(GameScreens.Place.Reports, screens.Current);
+			yield return Press("Tablet " + RoleIds.Owner);
+			Assert.AreEqual(GameScreens.Place.Dashboard, screens.Current);
+			AssertUkrainian("Dashboard of the owner");
 			Assert.IsNull(Find("App Shop"));
 			yield return Press("Put away");
 
@@ -983,13 +1031,35 @@ namespace WebArtWork.CoffeeShop.Tests
 				yield return null;
 				yield return null;
 				Assert.AreEqual(role.Id, _game.Play.RoleId);
+				// With an order in work there are steps that could be shown by mistake.
+				if (role.Id == RoleIds.Barista || role.Id == RoleIds.Cashier)
+				{
+					for (var i = 0; i < 2000 && _game.Play.Job.Steps.Count == 0; i++)
+					{
+						_now += 1000;
+						yield return null;
+					}
+					Assert.Greater(_game.Play.Job.Steps.Count, 0, role.Id);
+					yield return null;
+					yield return null;
+				}
 				Assert.AreEqual(RoleDevices.Of(role.Id) == RoleDevices.Kind.Screen, screens.DeviceScreen != null, role.Id);
-				yield return Press("TakePhone");
-				Assert.IsTrue(_game.Play.OnPhone, role.Id);
+				// The devices show the business, never how the work is done.
+				var page = GameObject.Find("DevicePage");
+				Assert.IsNotNull(page, role.Id);
+				var words = page.GetComponentsInChildren<Text>().Select(t => t.text).ToList();
+				foreach (var step in _game.Play.Job.Steps) Assert.IsFalse(words.Contains(step.Text) || words.Contains(step.Tip), role.Id + ": " + step.Text);
+				if (GameObject.Find("TabletInHand") is GameObject hand) Assert.AreEqual(1, hand.GetComponentsInChildren<Transform>(true).Count(t => t.name == "Camera"), "One camera, however often the page is drawn");
+				yield return Press("TakeDevice");
+				Assert.IsTrue(_game.Play.OnDevice, role.Id);
+				var tablet = role.Id == RoleIds.Manager || role.Id == RoleIds.Owner;
+				Assert.AreEqual(tablet, GameObject.Find("Tablet") != null, role.Id);
+				Assert.AreEqual(!tablet, GameObject.Find("Phone") != null, role.Id);
 				yield return Press("App Page");
 				Assert.AreEqual(role.Id == RoleIds.Owner, Find("App Reports") != null, role.Id);
+				Assert.AreEqual(role.Id == RoleIds.Owner || role.Id == RoleIds.Manager || role.Id == RoleIds.Marketing, Find("App Brand") != null, role.Id);
 				yield return Press("Put away");
-				Assert.IsFalse(_game.Play.OnPhone, role.Id);
+				Assert.IsFalse(_game.Play.OnDevice, role.Id);
 				_game.EndShift();
 				yield return null;
 			}
@@ -998,14 +1068,16 @@ namespace WebArtWork.CoffeeShop.Tests
 
 		/// <summary>The player comes in, orders, waits for the team, drinks and reads the own review.</summary>
 		[UnityTest]
-		public IEnumerator Client_VisitsTheOwnShop([Values(Language.English, Language.Ukrainian)] Language language)
+		public IEnumerator Client_VisitsTheOwnShop([Values(Language.English, Language.Ukrainian)] Language language, [Values] VisitWay way)
 		{
+			AutoWorker.Taste = (int)way;
 			Say.Fixed = language;
 			yield return Load();
 			yield return StartBusiness();
 			_game.Business.State.Cash = 1_000_000;
 			_game.Hire(_game.Business.Candidates(RoleIds.Barista)[0]);
 			_game.Hire(_game.Business.Candidates(RoleIds.Cashier)[0]);
+			_game.ChoosePlan(PlanIds.Pro);
 			for (var i = 0; i < 60; i++) _game.Business.Advance(1);
 			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
 			_game.StartShift(RoleIds.Client);
@@ -1024,7 +1096,9 @@ namespace WebArtWork.CoffeeShop.Tests
 				yield return null;
 				if (language == Language.Ukrainian) AssertUkrainian("Client, " + play.Job.Step?.Text);
 			}
-			Assert.AreEqual(1, play.Job.Done, "Stuck at " + play.Job.Step?.Text + " " + play.Job.Waiting);
+			AutoWorker.Taste = 0;
+			Assert.AreEqual(1, play.Job.Done, "Stuck at " + play.Job.Step?.Text + " " + play.Job.Waiting + ", queue " + _game.Business.State.Queue + ", last visit " + ((ClientJob)play.Job).LastVisit?.State + " " + _game.Business.ClockHours + ", focus " + play.Focus + ", next " + play.NextSpot());
+			Assert.AreEqual(way, ((ClientJob)play.Job).LastVisit.Way);
 			end = Time.realtimeSinceStartup + 10f;
 			while (screens.Current != GameScreens.Place.Visit && Time.realtimeSinceStartup < end) yield return null;
 			Assert.AreEqual(GameScreens.Place.Visit, screens.Current, "The review opens by itself");
@@ -1036,6 +1110,132 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return null;
 			if (language == Language.Ukrainian) AssertUkrainian("End of the visit");
 			yield return Press(FindEnd());
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>The words of the guest are over their head, and the order is pressed on the real buttons of the till.</summary>
+		[UnityTest]
+		public IEnumerator Till_IsPressedByHand()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.MarkShown(RoleIds.Cashier);
+			_game.StartShift(RoleIds.Cashier);
+			var play = _game.Play;
+			var end = Time.realtimeSinceStartup + 60f;
+			while (!play.Job.Asking && Time.realtimeSinceStartup < end)
+			{
+				if (play.Job.Step == null) _now += 1000;
+				AutoWorker.Work(play);
+				yield return null;
+			}
+			yield return null;
+			yield return null;
+			var step = play.Job.Step;
+			Assert.AreEqual(StepKind.Enter, step.Kind);
+			var bubble = GameObject.Find("Bubble");
+			Assert.IsNotNull(bubble, "The guest speaks");
+			Assert.IsTrue(bubble.GetComponentsInChildren<Text>().Any(t => t.text == step.Says));
+			foreach (var id in step.Wanted) yield return Press("Key " + id);
+			yield return Press("Remove " + step.Wanted[0]);
+			Assert.AreEqual(step.Wanted.Length - 1, play.Job.Entered.Count);
+			yield return Press("Key " + step.Wanted[0]);
+			// The menu gets dearer now, not the order that is taken already.
+			var order = _game.Business.MyOrder;
+			var line = _game.Business.OnMenu(order.Drink.Id);
+			line.Price += 40;
+			yield return Press("Confirm order");
+			var receipt = GameObject.Find("DevicePage").GetComponentsInChildren<Text>().Where(t => t.transform.parent.name == "Receipt").Select(t => t.text).ToList();
+			CollectionAssert.Contains(receipt, UiKit.Money(order.Price));
+			CollectionAssert.DoesNotContain(receipt, UiKit.Money(line.Price));
+			Assert.AreNotSame(step, play.Job.Step);
+			while (play.Job.Done == 0 && Time.realtimeSinceStartup < end)
+			{
+				AutoWorker.Work(play);
+				yield return null;
+			}
+			Assert.Greater(play.Job.AverageQuality, 0.9);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>The page of the order is open while the drink is made; when it is there, the guest sits and can call the waiter.</summary>
+		[UnityTest]
+		public IEnumerator PageOfTheOrder_CallsTheWaiterWhenTheDrinkIsThere()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			var business = _game.Business;
+			business.State.Cash = 1_000_000;
+			_game.Hire(business.Candidates(RoleIds.Barista)[0]);
+			_game.Hire(business.Candidates(RoleIds.Cashier)[0]);
+			_game.ChoosePlan(PlanIds.Pro);
+			for (var i = 0; i < 60; i++) business.Advance(1);
+			_game.StartShift(RoleIds.Client);
+			Assert.IsTrue(business.OrderByPhone("latte", Snack.None, false, 30));
+			Assert.IsTrue(business.Visit.Reserved);
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Visit);
+			yield return null;
+			yield return null;
+			Assert.IsNull(Find("Call the waiter"));
+			for (var i = 0; i < 200 && business.Visit.State != VisitState.Served; i++) business.Advance(1);
+			Assert.AreEqual(VisitState.Served, business.Visit.State);
+			// The page looks at the business a few times in a second.
+			yield return new WaitForSecondsRealtime(1f);
+			yield return Press("Call the waiter");
+			Assert.IsTrue(business.WaiterComes);
+			_game.EndShift();
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>The guest says yes to the cake and pays with a banknote: their answer does not hide the money.</summary>
+		[UnityTest]
+		public IEnumerator Till_GivesChangeAfterAnAnswer()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.MarkShown(RoleIds.Cashier);
+			_game.StartShift(RoleIds.Cashier);
+			var play = _game.Play;
+			var end = Time.realtimeSinceStartup + 90f;
+			while (!(play.Job.Asking && play.Job.Step?.Kind == StepKind.Change && ((JobStep)play.Job.Step).Says != null) && Time.realtimeSinceStartup < end)
+			{
+				if (_game.Business.MyOrder != null) _game.Business.MyOrder.Card = false;
+				if (play.Job.Step == null) _now += 1000;
+				AutoWorker.Work(play);
+				yield return null;
+			}
+			Assert.AreEqual(StepKind.Change, play.Job.Step?.Kind, "Nobody took the advice");
+			yield return null;
+			yield return null;
+			var step = play.Job.Step;
+			var left = ((JobStep)step).Change;
+			foreach (var money in CashierJob.Money)
+				for (; left >= money; left -= money) yield return Press("Money " + money);
+			yield return Press("Give the change");
+			Assert.AreNotSame(step, play.Job.Step);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>The owner switches a way to order off, and the guest does not get it any more.</summary>
+		[UnityTest]
+		public IEnumerator Service_IsSetByTheOwner([Values(Language.English, Language.Ukrainian)] Language language)
+		{
+			Say.Fixed = language;
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.State.Cash = 1_000_000;
+			_game.ChoosePlan(PlanIds.Pro);
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			screens.OpenDevice(RoleIds.Owner);
+			yield return null;
+			yield return Press("App Service");
+			if (language == Language.Ukrainian) AssertUkrainian("Service");
+			Assert.IsTrue(_game.Business.Offers(ServiceOption.PhoneOrders));
+			yield return Press("Service " + ServiceOption.PhoneOrders);
+			Assert.IsFalse(_game.Business.Offers(ServiceOption.PhoneOrders));
+			if (language == Language.Ukrainian) AssertUkrainian("Service without the phone");
+			yield return Press("Service " + ServiceOption.PhoneOrders);
+			Assert.IsTrue(_game.Business.Offers(ServiceOption.PhoneOrders));
 			LogAssert.NoUnexpectedReceived();
 		}
 

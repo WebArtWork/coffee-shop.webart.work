@@ -29,15 +29,15 @@ namespace WebArtWork.CoffeeShop.Tests
 		static string Json(Business business) => JsonConvert.SerializeObject(business.State);
 
 		[Test]
-		public void Roles_AreTheOnesOfEduDb()
+		public void Roles_AreTheOnesOfEduDbAndTheWaiter()
 		{
 			CollectionAssert.AreEqual(
-				new[] { "Barista", "Cashier", "Manager", "Pastry cook", "Purchasing manager", "Accountant", "Marketing specialist", "Cleaner" },
+				new[] { "Barista", "Cashier", "Manager", "Pastry cook", "Purchasing manager", "Accountant", "Marketing specialist", "Cleaner", "Waiter", "Chef" },
 				System.Linq.Enumerable.Select(Catalog.Roles, r => r.Name));
 		}
 
 		[Test]
-		public void Shop_NeedsAnInteriorAndATill()
+		public void Shop_NeedsAnInteriorAndAPlan()
 		{
 			var business = new Business(new BusinessState());
 			Assert.IsFalse(business.OpenShop());
@@ -64,8 +64,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void FirstPurchases_CannotMakeOpeningImpossible()
 		{
 			var business = new Business(new BusinessState { Cash = 45000 });
-			Assert.IsNotNull(business.ChoosePlan(PlanIds.Free), "Without a till the shop cannot open");
-			Assert.IsNull(business.UseInterior(InteriorIds.Loft), "The plan costs nothing on the first day");
+			Assert.IsNull(business.UseInterior(InteriorIds.Loft));
 			Assert.IsNull(business.ChoosePlan(PlanIds.Start));
 			Assert.IsTrue(business.OpenShop());
 		}
@@ -167,8 +166,9 @@ namespace WebArtWork.CoffeeShop.Tests
 			var team = NewShop();
 			Crew.Hire(team, RoleIds.Barista);
 			Crew.Hire(team, RoleIds.Cashier);
-			alone.Advance(Business.DayTicks * 30);
-			team.Advance(Business.DayTicks * 30);
+			// Nobody knows a new shop, so the first weeks only cost money.
+			alone.Advance(Business.DayTicks * 60);
+			team.Advance(Business.DayTicks * 60);
 			Assert.Greater(team.State.Rating, alone.State.Rating);
 			Assert.Greater(team.Worth, alone.Worth);
 		}
@@ -207,7 +207,14 @@ namespace WebArtWork.CoffeeShop.Tests
 			var useless = new List<string>();
 			foreach (var role in Catalog.Roles)
 				if (Profit(b => b.State.Team.RemoveAll(e => e.RoleId == role.Id)) >= all) useless.Add(role.Name);
-			if (Profit(b => b.ChoosePlan(PlanIds.Start)) >= all) useless.Add(PlanIds.Pro);
+			double With(string plan) => Profit(b =>
+			{
+				(b.State.ProgramPlan, b.State.ProgramUntil, b.State.SoftwareOwed) = (null, 0, 0);
+				Assert.IsNull(b.ChoosePlan(plan));
+			});
+			var start = With(PlanIds.Start);
+			if (start >= all) useless.Add(PlanIds.Pro);
+			if (With(PlanIds.Free) >= start) useless.Add(PlanIds.Start);
 			Assert.IsEmpty(useless, string.Join(", ", useless));
 		}
 

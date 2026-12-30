@@ -38,7 +38,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				if (!line.On || !line.Ready) continue;
 				if (count > 0) lines += count % 2 == 1 && _game.Business.MenuLength > Column ? "      " : "\n";
-				lines += GoodsTexts.Item(line.Id) + "   " + line.Price;
+				lines += _game.Business.ItemName(line.Id) + "   " + line.Price;
 				count++;
 			}
 			_text.characterSize = count > Column ? _size * 0.68f : _size * Mathf.Min(1f, 5f / Mathf.Max(1, count));

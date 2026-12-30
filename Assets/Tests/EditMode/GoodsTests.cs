@@ -266,12 +266,12 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = NewShop(false);
 			business.StartShift(RoleIds.PastryCook);
-			var eggs = business.Left(GoodsIds.Eggs);
+			var pastries = business.Left(GoodsIds.Pastries);
 			var worth = business.Worth;
 			Assert.AreEqual(6, business.FinishWork(1).Desserts);
-			Assert.AreEqual(eggs - 6, business.Left(GoodsIds.Eggs));
-			Assert.AreEqual(worth, business.Worth, 0.001, "Eggs became a cake of the same value");
-			ShelfOf(business, GoodsIds.Eggs).Batches.Clear();
+			Assert.AreEqual(pastries - 6, business.Left(GoodsIds.Pastries));
+			Assert.AreEqual(worth, business.Worth, 0.001, "Croissants went to the display with the same value");
+			ShelfOf(business, GoodsIds.Cream).Batches.Clear();
 			Assert.AreEqual(0, business.CanBake);
 			Assert.AreEqual(0, business.FinishWork(1).Desserts);
 		}

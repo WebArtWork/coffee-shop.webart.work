@@ -30,14 +30,21 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.Advance(1);
 			var seen = new Dictionary<long, Activity>();
 			List<Activity> Paid(string kind, string bill) => seen.Values.Where(a => a.Kind == kind && a.ItemId == bill).ToList();
-			for (var day = 0; day < Business.MonthDays * 4; day++)
+			for (var day = 0; day < 122; day++)
 			{
 				business.Advance(Business.DayTicks);
 				foreach (var activity in business.State.Journal.Latest) seen[activity.Id] = activity;
 				foreach (var bill in business.State.Bills.GroupBy(b => b.Kind)) Assert.AreEqual(1, bill.Count(), bill.Key);
 			}
 			Assert.AreEqual(3, Paid(ActivityIds.BillPaid, BillIds.Rent).Count, "Three months are over and paid");
-			foreach (var bill in Paid(ActivityIds.BillPaid, BillIds.Rent)) Assert.AreEqual(-Catalog.DayRent * Business.MonthDays, bill.Money, 1);
+			var rents = Paid(ActivityIds.BillPaid, BillIds.Rent).OrderBy(a => a.Tick).ToList();
+			// Every month has its own number of days.
+			for (var i = 0; i < rents.Count; i++)
+			{
+				var paid = business.DateOn(rents[i].Tick / Business.DayTicks + 1);
+				var month = paid.AddMonths(-1);
+				Assert.AreEqual(-Catalog.DayRent * DateTime.DaysInMonth(month.Year, month.Month), rents[i].Money, Catalog.DayRent * 0.1, month.ToString("yyyy-MM"));
+			}
 			Assert.AreEqual(3, Paid(ActivityIds.TaxPaid, BillIds.Tax).Count);
 			Assert.AreEqual(3, Paid(ActivityIds.TaxPaid, BillIds.Social).Count);
 			foreach (var bill in Paid(ActivityIds.TaxPaid, BillIds.Tax)) Assert.AreEqual(-4496.44, bill.Money, 1);
@@ -102,16 +109,18 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(1, changes);
 			Assert.AreEqual("Only at the start of a year", business.ChooseTaxGroup(2));
 			// In group 3 a sale costs 6%.
+			var date = business.DateOn(business.Day);
 			var (sales, taxes) = (business.State.YearSales, business.State.Total.Taxes);
 			business.Advance(Business.DayTicks);
-			Assert.AreEqual(0.06, (business.State.Total.Taxes - taxes - Taxes2026.OwnerSocial / Business.MonthDays) / (business.State.YearSales - sales), 0.0001);
+			Assert.AreEqual(0.06, (business.State.Total.Taxes - taxes - Taxes2026.OwnerSocial / DateTime.DaysInMonth(date.Year, date.Month)) / (business.State.YearSales - sales), 0.0001);
 		}
 
 		[Test]
 		public void Group2_HasTenPeople()
 		{
 			var business = NewShop(500000);
-			foreach (var role in Catalog.Roles) Crew.Hire(business, role.Id);
+			foreach (var role in Catalog.Roles)
+				if (role.Id != RoleIds.Waiter && role.Id != RoleIds.Chef) Crew.Hire(business, role.Id);
 			Assert.AreEqual(Taxes2026.Group2People, business.Employed);
 			Assert.AreEqual("Tax group 2 allows 10 people", business.WhyNotHire(RoleIds.Barista));
 			// A company from outside is not an employee.
@@ -148,6 +157,14 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.Greater(halfSocial, outsideSocial);
 			var shop = NewShop(100000, RoleIds.Barista);
 			Assert.AreEqual("Only full time", shop.SetContract(shop.State.Team[0].Id, Contract.Outsourced));
+			// Nobody works for nothing: there is no company for these two.
+			foreach (var role in new[] { RoleIds.Waiter, RoleIds.Chef })
+			{
+				Crew.Hire(shop, role);
+				var person = shop.State.Team[shop.State.Team.Count - 1];
+				Assert.AreEqual("No company does this work", shop.SetContract(person.Id, Contract.Outsourced));
+				Assert.Greater(Business.PriceOf(person), 0);
+			}
 		}
 
 		[Test]
@@ -227,7 +244,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var business = NewShop(300000, Catalog.Roles.Select(r => r.Id).ToArray());
 			business.Advance(Business.DayTicks * 45 + 333);
 			var json = JObject.Parse(JsonConvert.SerializeObject(business.State));
-			foreach (var name in new[] { "TaxGroup", "YearSales", "LastYearSales", "UntaxedSales", "Bills", "BillsDay", "BilledMonth", "WagesLate", "RentOwed", "PowerOwed", "SoftwareOwed", "TaxOwed", "SocialOwed" }) Assert.IsTrue(json.Remove(name), name);
+			foreach (var name in new[] { "TaxGroup", "YearSales", "LastYearSales", "UntaxedSales", "Bills", "BillsDay", "BilledMonth", "WagesLate", "RentOwed", "PowerOwed", "SoftwareOwed", "ProgramUntil", "TaxOwed", "SocialOwed" }) Assert.IsTrue(json.Remove(name), name);
 			var old = new Business(json.ToObject<BusinessState>());
 			old.Advance(1);
 			Assert.AreEqual(0, old.State.Bills.Count, "The past is paid");

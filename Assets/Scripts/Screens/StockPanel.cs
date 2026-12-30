@@ -39,12 +39,15 @@ namespace WebArtWork.CoffeeShop
 				live.Add(Row(panel, goods, x, y, width, rebuild));
 				y += _row;
 			}
-			live.Add(Rule(panel, Catalog.Ingredients[Catalog.GoodsAt(_chosen)], x, y + 8f, width));
+			live.Add(Rule(panel, Catalog.Ingredients[Catalog.GoodsAt(_chosen)], x, y + 8f, width, Narrow(width)));
 			return () =>
 			{
 				foreach (var action in live) action();
 			};
 		}
+
+		/// <summary>On a phone.</summary>
+		static bool Narrow(float width) => width < 600f;
 
 		Action Row(RectTransform panel, Ingredient goods, float x, float y, float width, Action rebuild)
 		{
@@ -57,14 +60,16 @@ namespace WebArtWork.CoffeeShop
 				rebuild();
 			}, 20);
 			row.name = "Goods " + id;
-			row.GetComponent<Image>().color = _chosen == id ? Palette.Amber : Palette.Oat;
+			row.GetComponent<Image>().color = _chosen == id ? CrmLook.Pale : Color.white;
 			var name = _kit.Text(row.transform, goods.Name, 14, 0, 190, high, small ? 18 : 22, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-			const float barWidth = 130f;
+			var narrow = Narrow(width);
+			var barWidth = narrow ? 80f : 130f;
 			_kit.Card("Back", row.transform, 206, high / 2 - 6, barWidth, 12, Palette.Line, 0.25f);
-			var bar = _kit.Card("Bar", row.transform, 206, high / 2 - 6, barWidth, 12, Palette.Good, 0.25f);
-			var left = _kit.Text(row.transform, "", 346, 0, 100, high, small ? 17 : 20, Palette.Ink, TextAnchor.MiddleRight, false, false);
-			var days = _kit.Text(row.transform, "", 452, 0, 116, high, small ? 17 : 20, Palette.Ink, TextAnchor.MiddleRight, true, false);
+			var bar = _kit.Card("Bar", row.transform, 206, high / 2 - 6, barWidth, 12, CrmLook.Primary, 0.25f);
+			var left = _kit.Text(row.transform, "", narrow ? 292 : 346, 0, 100, high, small ? 17 : 20, Palette.Ink, TextAnchor.MiddleRight, false, false);
+			var days = _kit.Text(row.transform, "", narrow ? 400 : 452, 0, narrow ? width - 412 : 116, high, small ? 17 : 20, Palette.Ink, TextAnchor.MiddleRight, true, false);
 			var next = _kit.Text(row.transform, "", 574, 0, 150, high, small ? 16 : 18, Palette.Muted, TextAnchor.MiddleRight, false, false);
+			next.gameObject.SetActive(!narrow);
 			return () =>
 			{
 				var amount = Business.Left(id);
@@ -72,7 +77,7 @@ namespace WebArtWork.CoffeeShop
 				var lasts = used > 0 ? amount / used : 0;
 				var danger = amount == 0 && used > 0 || Business.RunsOutToday(id);
 				bar.sizeDelta = new Vector2(Mathf.Max(4f, barWidth * Mathf.Clamp01((float)(used > 0 ? lasts / Business.RuleOf(id).Days : amount > 0 ? 1 : 0))), 12f);
-				bar.GetComponent<Image>().color = danger ? Palette.Danger : Palette.Good;
+				bar.GetComponent<Image>().color = danger ? CrmLook.Danger : CrmLook.Primary;
 				name.color = danger ? Palette.Danger : Palette.Ink;
 				days.color = danger ? Palette.Danger : Palette.Ink;
 				UiBuilder.SetText(left, GoodsTexts.Amount(goods, amount));
@@ -88,12 +93,12 @@ namespace WebArtWork.CoffeeShop
 			return days <= 0 ? Say.It("today") : days == 1 ? Say.It("tomorrow") : Say.It("in {0} d", days);
 		}
 
-		Action Rule(RectTransform panel, Ingredient goods, float x, float y, float width)
+		Action Rule(RectTransform panel, Ingredient goods, float x, float y, float width, bool narrow)
 		{
 			var id = goods.Id;
-			var card = _kit.Card("Rule", panel, x, y, width, 200, Palette.Oat);
-			_kit.Text(card, Say.It(goods.Name) + ", " + Say.It("{0} for 1 {1}", UiKit.Money(goods.Price), Say.It(goods.Unit)), 20, 6, 440, 38, 24, Palette.Brand, TextAnchor.MiddleLeft, true, false);
-			var auto = _kit.Button(card, "", width - 246, 8, 230, 40, UiKit.Look.Primary, () => _game.OrderAutomatically(id), 20);
+			var card = _kit.Card("Rule", panel, x, y, width, narrow ? 336 : 200, Palette.Oat);
+			_kit.Text(card, Say.It(goods.Name) + ", " + Say.It("{0} for 1 {1}", UiKit.Money(goods.Price), Say.It(goods.Unit)), 20, 6, narrow ? width - 40 : 440, 38, 24, Palette.Brand, TextAnchor.MiddleLeft, true, false);
+			var auto = _kit.Button(card, "", narrow ? 20 : width - 246, narrow ? 146 : 8, 230, 40, UiKit.Look.Primary, () => _game.OrderAutomatically(id), 20);
 			auto.name = "Order automatically";
 
 			Text Stepper(string text, string name, float top, Func<OrderRule, int> value, Action<OrderRule, int> change)
@@ -119,19 +124,20 @@ namespace WebArtWork.CoffeeShop
 				r.Days = Math.Max(1, r.Days + by);
 				r.Level = Math.Min(r.Level, r.Days);
 			});
-			var courier = _kit.Button(card, "", width - 246, 56, 230, 78, UiKit.Look.Accent, () => _game.OrderNow(id), 20);
+			var courier = _kit.Button(card, "", narrow ? 262 : width - 246, narrow ? 146 : 56, narrow ? width - 282 : 230, 78, UiKit.Look.Accent, () => _game.OrderNow(id), 20);
 			courier.name = "Order now";
 
 			var suppliers = new List<(Button Button, string Id)>();
-			_kit.Text(card, "Supplier", 20, 148, 120, 40, 21, Palette.Ink, TextAnchor.MiddleLeft, false, false);
-			var at = 146f;
+			_kit.Text(card, "Supplier", 20, narrow ? 190 : 148, 120, 40, 21, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+			var at = narrow ? 20f : 146f;
+			var wide = narrow ? (width - 46f) / 2f : 284f;
 			foreach (var supplier in Catalog.Suppliers)
 			{
 				if (supplier.Days == 0) continue;
-				var button = _kit.Button(card, supplier.Name, at, 146, 284, 44, UiKit.Look.Quiet, () => _game.ChooseSupplier(supplier.Id), 19);
+				var button = _kit.Button(card, supplier.Name, at, narrow ? 236 : 146, wide, 44, UiKit.Look.Quiet, () => _game.ChooseSupplier(supplier.Id), 19);
 				button.name = "Supplier " + supplier.Id;
 				suppliers.Add((button, supplier.Id));
-				at += 290f;
+				at += wide + 6f;
 			}
 			return () =>
 			{

@@ -44,6 +44,8 @@ namespace WebArtWork.CoffeeShop
 		ShopPlan _plan;
 		/// <summary>The room when it comes from VRoom; null for the interiors of the scene.</summary>
 		[System.NonSerialized] public VRoomRoom VRoom;
+		/// <summary>The version of the project it was built from: two shops can be in the same room, one of them renovated.</summary>
+		[System.NonSerialized] public long Revision;
 
 		/// <summary>The ceiling and the walls that only somebody inside sees. The built interiors share those of the scene.</summary>
 		public void ShowInside(GameObject shared, bool on)
@@ -94,6 +96,7 @@ namespace WebArtWork.CoffeeShop
 		public static readonly Vector3[] Cashiers = { new Vector3(0.2f, 0f, StaffZ), new Vector3(-0.95f, 0f, StaffZ) };
 		public static readonly Vector3[] Baristas = { new Vector3(1.7f, 0f, StaffZ), new Vector3(2.75f, 0f, StaffZ), new Vector3(3.8f, 0f, StaffZ) };
 		public static readonly Vector3 PastryCook = new Vector3(5.5f, 0f, StaffZ);
+		public static readonly Vector3 Chef = new Vector3(4.9f, 0f, 4.05f);
 		public static readonly Vector3 Manager = new Vector3(6.35f, 0f, 1.35f);
 		public static readonly Vector3 OwnerFree = new Vector3(-6.2f, 0f, -2.9f);
 		public static readonly Vector3[] Desks = { new Vector3(-6.0f, 0f, 4.2f), new Vector3(-4.55f, 0f, 4.2f), new Vector3(-3.1f, 0f, 4.2f) };
@@ -105,6 +108,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				case RoleIds.Barista: return Baristas[0];
 				case RoleIds.Cashier: return Cashiers[0];
+				case RoleIds.Chef:
 				case RoleIds.PastryCook: return new Vector3(4.6f, 0f, 3.6f);
 				case RoleIds.Manager: return new Vector3(5.6f, 0f, 1.2f);
 				case RoleIds.Accountant: return Desks[0];
