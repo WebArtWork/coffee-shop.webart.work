@@ -33,14 +33,6 @@ namespace WebArtWork.CoffeeShop
 		public const string OnlineOrders = "online-orders";
 	}
 
-	/// <summary>Stable ids of the plans of Waiter Cloud. They go into the save: never rename them.</summary>
-	public static class PlanIds
-	{
-		public const string Free = "free";
-		public const string Start = "start";
-		public const string Pro = "pro";
-	}
-
 	/// <summary>Stable ids of the interiors. They go into the save: never rename them.</summary>
 	public static class InteriorIds
 	{
@@ -65,24 +57,25 @@ namespace WebArtWork.CoffeeShop
 		public bool FirstDay;
 	}
 
-	/// <summary>One part of the program: what records a kind of activity, and what a plan opens.</summary>
+	/// <summary>One part of a CRM: what records a kind of activity, and what a plan opens.</summary>
 	public sealed class Software
 	{
 		public string Id;
 		public string Name;
 	}
 
-	/// <summary>A plan of Waiter Cloud, paid every month for one shop.</summary>
+	/// <summary>A plan of a CRM, paid every month for one shop. The programs and their plans are in the folder Software.</summary>
 	public sealed class Plan
 	{
 		public string Id;
 		public string Name;
-		public string FullName => Catalog.ProgramName + " " + Name;
+		public string FullName => SoftwareLibrary.CrmOf(Id)?.Name + " " + Name;
 		public string Adds;
 		public int MonthFee;
 		/// <summary>Ids of the parts it opens, with those of the plans before it.</summary>
 		public string[] Parts;
-		public bool HasTill => Array.IndexOf(Parts, SoftwareIds.Pos) >= 0;
+		public bool Has(string part) => Array.IndexOf(Parts, part) >= 0;
+		public bool HasTill => Has(SoftwareIds.Pos);
 	}
 
 	public class Interior
@@ -217,18 +210,6 @@ namespace WebArtWork.CoffeeShop
 			new Role { Id = RoleIds.Chef, Name = "Chef", Limit = 1, DayWage = 1500, Duty = "Cooks breakfasts and hot dishes for the guests at the tables.", Effect = "Opens the kitchen: hot dishes come on the menu.", Subjects = "Cooking, Biology, Maths" },
 		};
 
-		/// <summary>The one program of the game: Waiter Cloud by Web Art Work. Name, words and prices are those of https://waiter.cloud (read on 2026-12-29).</summary>
-		public const string ProgramName = "Waiter Cloud";
-		public const string ProgramKind = "Cloud system for coffee shops and restaurants";
-		public const string ProgramAbout = "The till, fiscal receipts, QR menu, online orders, stock, staff and reports in one simple service.";
-
-		public static readonly IReadOnlyList<Plan> Plans = new[]
-		{
-			new Plan { Id = PlanIds.Free, Name = "Free", MonthFee = 0, Adds = "QR menu, website and online orders. No till: receipts are written by hand", Parts = new[] { SoftwareIds.OnlineOrders } },
-			new Plan { Id = PlanIds.Start, Name = "Start", MonthFee = 690, Adds = "Adds the till, shifts, receipts, dashboard and loyalty", Parts = new[] { SoftwareIds.OnlineOrders, SoftwareIds.Pos, SoftwareIds.Shifts, SoftwareIds.Loyalty } },
-			new Plan { Id = PlanIds.Pro, Name = "Pro", MonthFee = 1290, Adds = "Adds stock, money and reports with tax records", Parts = new[] { SoftwareIds.OnlineOrders, SoftwareIds.Pos, SoftwareIds.Shifts, SoftwareIds.Loyalty, SoftwareIds.Stock, SoftwareIds.Accounting } },
-		};
-
 		/// <summary>The parts of the program, as the activities name them.</summary>
 		public static readonly IReadOnlyList<Software> SoftwareList = new[]
 		{
@@ -350,14 +331,6 @@ namespace WebArtWork.CoffeeShop
 		public static bool IsVisitor(string id) => id == RoleIds.Owner || id == RoleIds.Client;
 		/// <summary>Whoever the player is now, a job or not.</summary>
 		public static string PersonName(string id) => id == RoleIds.Owner ? Visitors[0].Name : id == RoleIds.Client ? Visitors[1].Name : Role(id).Name;
-		/// <summary>Null for an unknown id and when no plan is chosen.</summary>
-		public static Plan Plan(string id)
-		{
-			foreach (var plan in Plans)
-				if (plan.Id == id) return plan;
-			return null;
-		}
-
 		public static Software Software(string id) => Find(SoftwareById, id);
 		public static GoodsSupplier Supplier(string id) => Find(SuppliersById, id);
 		public static Interior Interior(string id) => Find(InteriorsById, id);

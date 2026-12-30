@@ -5,25 +5,34 @@ using UnityEngine.UI;
 
 namespace WebArtWork.CoffeeShop
 {
-	/// <summary>The colours, shapes and icons of the real Waiter Cloud, for everything that is one of its screens.</summary>
+	/// <summary>The colours of the CRM of the shop, and the shapes and icons that all of them share, for everything that is one of its screens.</summary>
 	public static class CrmLook
 	{
-		public static readonly Color Primary = Hex(0xA8560A);
-		public static readonly Color PrimaryDark = Hex(0x8C4708);
-		public static readonly Color Pale = Hex(0xFBEBDA);
-		public static readonly Color Back = Hex(0xF7F4F0);
-		public static readonly Color Soft = Hex(0xFBF8F4);
-		public static readonly Color Border = Hex(0xEBE3DA);
-		public static readonly Color Ink = Hex(0x24170F);
-		public static readonly Color Muted = Hex(0x7D736B);
-		public static readonly Color Danger = Hex(0xC62828);
-		public static readonly Color DangerPale = Hex(0xFDECEA);
-		public static readonly Color Off = Hex(0xF1ECE6);
+		static CrmTheme _theme = new CrmTheme();
+
+		/// <summary>The program whose screens are drawn from now on.</summary>
+		public static void Use(CrmSoftware program)
+		{
+			if (_theme == program.Theme) return;
+			_theme = program.Theme;
+			// The line around the cards has the colour of the program.
+			_lined = null;
+		}
+
+		public static Color Primary => _theme.Primary;
+		public static Color PrimaryDark => _theme.PrimaryDark;
+		public static Color Pale => _theme.Pale;
+		public static Color Back => _theme.Back;
+		public static Color Soft => _theme.Soft;
+		public static Color Border => _theme.Border;
+		public static Color Ink => _theme.Ink;
+		public static Color Muted => _theme.Muted;
+		public static Color Danger => _theme.Danger;
+		public static Color DangerPale => _theme.DangerPale;
+		public static Color Off => _theme.Off;
 
 		/// <summary>Rounder than this is nothing there.</summary>
 		public const float Corner = 0.5f;
-
-		static Color Hex(int rgb) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
 
 		/// <summary>The colour of a card in place of one of the game.</summary>
 		public static Color Fill(Color colour)
@@ -80,7 +89,7 @@ namespace WebArtWork.CoffeeShop
 		public static bool Has(Button button)
 		{
 			var sprite = button.GetComponent<Image>().sprite;
-			return sprite != null && (sprite == _full || sprite == _lined);
+			return sprite != null && (sprite == _full || sprite.name == "CrmLined");
 		}
 
 		public static void Paint(Button button, UiKit.Look look)

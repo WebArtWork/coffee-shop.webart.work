@@ -19,7 +19,7 @@ Written 2026-12-28 from a review of version 0.1.0 on `master`. Status: see the t
 | 9 | [Regular guests](#9-regular-guests) | 2, 5 | Medium | [x] 2026-12-28 |
 | 10 | [Goals, loans and a second shop](#10-goals-loans-and-a-second-shop) | 4, 6 | Large | [x] 2026-12-28 |
 | 11 | [Interiors from VRoom](#interiors-from-vroom) | | Large | [x] 2026-12-28 in the game; templates and access in VRoom are open |
-| 12 | [Waiter Cloud](#waiter-cloud) | | Medium | [x] in the list and on the devices of every role 2026-12-29; [ ] more programs |
+| 12 | [Waiter Cloud](#waiter-cloud) | | Medium | [x] in the list and on the devices of every role 2026-12-29; [x] a folder and a guide for [software of other teams](#software-of-other-teams) 2026-12-30 |
 | Later | [Real software](#after-the-ten-phases-real-software) | 1, 2 | | [ ] |
 
 ## What the game does now
@@ -547,6 +547,14 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 **Trap:** an own drink needs a barista who knows the common one (`Like`), and a menu can hold only own drinks.
 
 ---
+
+## Software of other teams
+
+**Decision of the owner (2026-12-30):** more software will come, written by other developers, and players pick which one they use. Each product has its own folder, so that a new team copies a similar one, changes it and opens a pull request.
+
+**Done:** the folder `Assets/Scripts/Software` with three kinds (CRM, rooms, people), a list to choose from as soon as there are two of a kind, own pages and colours for a CRM, tests that every software must pass, and a page for developers on the website in both languages.
+
+**Open:** software of a fourth kind (for example delivery or accounting alone) needs a contract of its own first.
 
 ## After the ten phases: real software
 

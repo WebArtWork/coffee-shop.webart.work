@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
-	/// Waiter Cloud where a person at work really looks: an order screen on the coffee machine, a till, a kitchen screen on the
+	/// The CRM where a person at work really looks: an order screen on the coffee machine, a till, a kitchen screen on the
 	/// wall, a watch for the cleaner, a tablet for the manager and the owner, and a phone for the others. It shows the business: orders, tables,
 	/// goods, bills. How the work is done is never written here: a colleague says it, or the player thinks it.
 	/// </summary>
@@ -271,7 +271,7 @@ namespace WebArtWork.CoffeeShop
 			var bar = size * 2.2f;
 			var header = _kit.Card("Header", page, 0, 0, width, bar + above, Color.white);
 			if (phone) header.GetComponent<Image>().pixelsPerUnitMultiplier = 1f / 1.9f;
-			_kit.Picture(header, "Logo", "waiter-cloud", phone ? 20 : 12, 7 + above, bar - 14);
+			_kit.Picture(header, "Logo", _kit.Program().Logo, phone ? 20 : 12, 7 + above, bar - 14);
 			_kit.Text(header, PageOf(Play.RoleId), bar + (phone ? 16 : 8), above, width * (phone ? 0.7f : 0.5f), bar, size, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			var corner = phone ? _kit.Text(header, "", 28, 4, 90, 28, 18, Palette.Ink, TextAnchor.MiddleLeft, true, false) : _kit.Text(header, "", width * 0.5f, 0, width * 0.5f - edge, bar, size - 3, CrmLook.Primary, TextAnchor.MiddleRight, true, false);
 			_live.Add(() => UiBuilder.SetText(corner, UiKit.Clock(Business.ClockHours)));
@@ -284,6 +284,13 @@ namespace WebArtWork.CoffeeShop
 				y += 88f;
 			}
 			var room = height - y - (phone ? 26f : 14f);
+			// The program may have a page of its own.
+			var own = new CrmPage { Kit = _kit, Game = _game, Panel = page, Area = new Rect(edge, y, inner, room), RoleId = Play.RoleId, Rebuild = Draw };
+			if (Business.Program.Device(Play.RoleId, own))
+			{
+				if (own.Live != null) _live.Add(own.Live);
+				return;
+			}
 			switch (Play.RoleId)
 			{
 				case RoleIds.Barista: Bar(page, edge, y, inner, room); break;

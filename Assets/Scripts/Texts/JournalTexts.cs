@@ -29,8 +29,8 @@ namespace WebArtWork.CoffeeShop
 			[ActivityIds.BrokeDown] = "Broken: {1}",
 			[ActivityIds.Repaired] = "Works again: {1}",
 			[ActivityIds.GoalReached] = "Goal reached: {1}",
-			[ActivityIds.PlanChanged] = "Waiter Cloud, the plan now: {1}",
-			[ActivityIds.PlanStopped] = "Waiter Cloud was not paid, the plan now: {1}",
+			[ActivityIds.PlanChanged] = "The plan of the CRM now: {1}",
+			[ActivityIds.PlanStopped] = "The CRM was not paid, the plan now: {1}",
 			[ActivityIds.WorksDone] = "The new interior is ready, the doors are open",
 			[ActivityIds.GuestJoined] = "A new regular guest",
 			[ActivityIds.PointsUsed] = "Free coffee with a card",
@@ -81,7 +81,7 @@ namespace WebArtWork.CoffeeShop
 				case GoalIds.Rating: return Say.It("rating 4.5");
 				case GoalIds.SecondShop: return Say.It("a second shop");
 			}
-			if (Catalog.Plan(id) is Plan plan) return plan.Name;
+			if (SoftwareLibrary.Plan(id) is Plan plan) return plan.FullName;
 			if (System.Array.IndexOf(EquipmentKinds.All, id) >= 0) return Say.It(EquipmentKinds.Name(id));
 			foreach (var goods in Catalog.Ingredients)
 				if (goods.Id == id) return Say.It(goods.Name);

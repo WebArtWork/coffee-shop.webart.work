@@ -118,9 +118,12 @@ namespace ITKamianets.Engine.VRoom
 		}
 
 		/// <summary>Loads the furniture. A piece without a model stays as the box that <paramref name="standIn"/> makes; it may return false to have a plain one.</summary>
-		public async Task Furnish(VRoomClient client, VRoomCatalog catalog, bool light, Func<VRoomThing, bool> standIn = null)
+		public Task Furnish(VRoomClient client, VRoomCatalog catalog, bool light, Func<VRoomThing, bool> standIn = null) => Furnish(client.Model, catalog, light, standIn);
+
+		/// <summary>The same for models that come from somewhere else: <paramref name="model"/> gives the glTF binary file for an address, or null.</summary>
+		public async Task Furnish(Func<string, Task<byte[]>> model, VRoomCatalog catalog, bool light, Func<VRoomThing, bool> standIn = null)
 		{
-			_models = new VRoomModels(client);
+			_models = new VRoomModels(model);
 			var jobs = new List<Task>();
 			foreach (var thing in Things) jobs.Add(Furnish(thing, catalog.FileFor(thing.Piece.Url, light), standIn));
 			await Task.WhenAll(jobs);

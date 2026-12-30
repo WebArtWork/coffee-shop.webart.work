@@ -107,8 +107,8 @@ namespace WebArtWork.CoffeeShop
 			Screen = kit.Card("Screen", Body, Bezel, Bezel, Width - Bezel * 2, Height - Bezel * 2, Color.white);
 			Clock = kit.Text(Screen, "", 24, 0, 160, Status, 23, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			StatusIcons(Screen.sizeDelta.x - 22f, 13f);
-			kit.Picture(Screen, "Logo", "waiter-cloud", 20, Status + 8, 52);
-			kit.Text(Screen, Catalog.ProgramName, 84, Status + 8, Rail - 96, 52, 27, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			kit.Picture(Screen, "Logo", kit.Program().Logo, 20, Status + 8, 52);
+			kit.Text(Screen, kit.Program().Name, 84, Status + 8, Rail - 96, 52, 27, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			// The shop and who works with it.
 			var card = Still(kit.Card("ShopCard", Screen, 14, Status + 72, Rail - 28, 78, CrmLook.Back));
 			kit.Raw(card, shop, 16, 8, Rail - 60, 34, 23, Palette.Ink, TextAnchor.MiddleLeft, true, false);

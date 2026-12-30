@@ -40,7 +40,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var business = NewShop(days: 10);
 			var (until, cash) = (business.State.ProgramUntil, business.State.Cash);
 			var left = until - business.Day;
-			var difference = Catalog.Plan(PlanIds.Pro).MonthFee - Catalog.Plan(PlanIds.Start).MonthFee;
+			var difference = SoftwareLibrary.Plan(PlanIds.Pro).MonthFee - SoftwareLibrary.Plan(PlanIds.Start).MonthFee;
 			Assert.IsNull(business.ChoosePlan(PlanIds.Pro));
 			Assert.IsTrue(business.HasSoftware(SoftwareIds.Stock));
 			Assert.AreEqual(until, business.State.ProgramUntil, "The month stays the same");
@@ -79,7 +79,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.Advance(Business.DayTicks * 31);
 			Assert.AreEqual(until + 30, business.State.ProgramUntil);
 			Assert.AreEqual(PlanIds.Start, business.State.ProgramPlan);
-			Assert.AreEqual(Catalog.Plan(PlanIds.Start).MonthFee * 31 / 30.0, business.State.Total.Software, Catalog.Plan(PlanIds.Start).MonthFee * 0.05);
+			Assert.AreEqual(SoftwareLibrary.Plan(PlanIds.Start).MonthFee * 31 / 30.0, business.State.Total.Software, SoftwareLibrary.Plan(PlanIds.Start).MonthFee * 0.05);
 		}
 
 		[Test]

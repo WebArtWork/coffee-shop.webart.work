@@ -89,7 +89,7 @@ namespace WebArtWork.CoffeeShop
 
 		void Start()
 		{
-			_kit = new UiKit();
+			_kit = new UiKit { Program = () => Game.Business.Program };
 			UiBuilder.EnsureEventSystem(transform);
 			var canvas = UiBuilder.CreateCanvas(transform, "Screens");
 			// One unit is always 1/1080 of the height: a wide phone gets more room, not smaller text.
@@ -337,7 +337,7 @@ namespace WebArtWork.CoffeeShop
 					_panel.anchorMin = _panel.anchorMax = _panel.pivot = Vector2.one;
 					_panel.anchoredPosition = new Vector2(-24f, -148f);
 				}
-				// Everything on a device is Waiter Cloud, but not the page on the social network.
+				// Everything on a device is the CRM, but not the page on the social network.
 				var crm = _device != null && Current != Place.Page || Current == Place.Software;
 				if (crm) _panel.GetComponent<Image>().color = CrmLook.Back;
 				_panels.Holder = Holder;
@@ -377,7 +377,7 @@ namespace WebArtWork.CoffeeShop
 			var steps = new (string text, bool done, Place place)[]
 			{
 				("Choose an interior", business.CurrentInterior != null, Place.Interior),
-				("Choose a Waiter Cloud plan", business.ProgramPlan != null, Place.Software),
+				("Choose a CRM plan", business.ProgramPlan != null, Place.Software),
 				("Open the shop", business.State.Open || business.State.Total.Served > 0, Place.Shop),
 				("Hire your first barista", business.Count(RoleIds.Barista) > 0, Place.Team),
 			};

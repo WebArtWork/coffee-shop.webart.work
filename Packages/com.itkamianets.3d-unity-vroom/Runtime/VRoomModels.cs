@@ -10,20 +10,20 @@ namespace ITKamianets.Engine.VRoom
 	/// <summary>Model files as things in the scene. Each file is read once, however many pieces use it.</summary>
 	public sealed class VRoomModels : IDisposable
 	{
-		readonly VRoomClient _client;
+		readonly Func<string, Task<byte[]>> _model;
 		readonly Dictionary<string, Task<GltfImport>> _files = new Dictionary<string, Task<GltfImport>>();
 		readonly SemaphoreSlim _turn = new SemaphoreSlim(4);
 		readonly VRoomMaterials _materials = new VRoomMaterials();
 		bool _disposed;
 
-		public VRoomModels(VRoomClient client) => _client = client;
+		public VRoomModels(Func<string, Task<byte[]>> model) => _model = model;
 
 		async Task<GltfImport> Read(string url)
 		{
 			await _turn.WaitAsync();
 			try
 			{
-				var data = _disposed ? null : await _client.Model(url);
+				var data = _disposed ? null : await _model(url);
 				if (data == null || _disposed) return null;
 				var import = new GltfImport(materialGenerator: _materials);
 				if (await import.Load(data) && !_disposed) return import;

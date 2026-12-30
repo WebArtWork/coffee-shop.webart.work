@@ -161,7 +161,7 @@ namespace WebArtWork.CoffeeShop
 			State.Shops.Add(new BusinessState
 			{
 				StartDate = s.StartDate, Branch = true, HasSister = true, OpeningPaid = true, LocationId = locationId, ReadyDay = first.Day + SecondShopDays, Tick = s.Tick, CalculatedToMs = s.CalculatedToMs,
-				Seed = s.Seed, PowerCuts = s.PowerCuts, InteriorId = s.InteriorId, OwnedInteriors = { s.InteriorId }, Rooms = s.Rooms.FindAll(room => room.Id == s.InteriorId).ConvertAll(room => room.Copy()), ProgramPlan = PlanIds.Start, TaxGroup = 3, Cash = s.Cash, Invested = PriceOf(locationId),
+				Seed = s.Seed, PowerCuts = s.PowerCuts, InteriorId = s.InteriorId, OwnedInteriors = { s.InteriorId }, Rooms = s.Rooms.FindAll(room => room.Id == s.InteriorId).ConvertAll(room => room.Copy()), ProgramPlan = (first.Program.PlanWith(SoftwareIds.Pos) ?? first.Program.FreePlan).Id, InteriorSoftware = s.InteriorSoftware, HiringSoftware = s.HiringSoftware, TaxGroup = 3, Cash = s.Cash, Invested = PriceOf(locationId),
 				Source = s.Source, Level = s.Level,
 				OwnItems = s.OwnItems.FindAll(i => !i.Gone).ConvertAll(i => new OwnItem { Id = i.Id, Name = i.Name, Like = i.Like, Extra = i.Extra }), LastOwnItem = s.LastOwnItem,
 				// The name is known already, the street is not.

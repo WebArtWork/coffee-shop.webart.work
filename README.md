@@ -159,6 +159,10 @@ Grinding (8-11 s), hot water, warming six frozen croissants (5-7 min), filling a
 
 The plan is in [roadmap.md](roadmap.md). After its ten phases comes real software.
 
+## Add your software
+
+Waiter Cloud, VRoom and IT Kamianets are real products, and yours can be the next one players choose. Each has its own folder in `Assets/Scripts/Software`. Copy the one most like yours and follow [the guide for developers](https://coffee-shop.webart.work/en/developers/) ([українською](https://coffee-shop.webart.work/developers/)).
+
 ## Open the project
 
 Unity **6000.7.1f1** with Android Build Support for the APK. Open the folder in Unity Hub, then open `Assets/Scenes/Main.unity` and press Play. The scene is made by code: `Coffee Shop > Build Scene`.

@@ -385,7 +385,7 @@ namespace WebArtWork.CoffeeShop
 			_game.ChoosePlan(PlanIds.Free);
 			yield return Shot("o1-plans-change");
 			_screens.Open(GameScreens.Place.Team);
-			Press("Team kamianets");
+			Press("Team find");
 			yield return Shot("o2-it-kamianets");
 			_screens.Open(GameScreens.Place.Software);
 			Press("In your shop");

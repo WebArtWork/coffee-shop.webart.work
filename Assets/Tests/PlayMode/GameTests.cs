@@ -73,7 +73,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return Press("Tab interior");
 			yield return Press("Look " + InteriorIds.Cozy);
 			yield return Press("Order the work");
-			yield return Press("Choose a Waiter Cloud plan");
+			yield return Press("Choose a CRM plan");
 			yield return Press("Choose " + PlanIds.Start);
 			_game.OpenShop();
 			yield return null;
@@ -153,7 +153,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			foreach (var sign in UnityEngine.Object.FindObjectsByType<TextMesh>()) texts.Add(sign.text);
 			foreach (var text in texts)
 			{
-				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|CRM|VRoom|QR|IT Кам’янець|itkamianets\\.com|^(Start|Pro)(?= оплачено)|: (Start|Pro)\\.$|IT Кам’янець|IT Кам’янець|itkamianets\\.com|^(Start|Pro|Free)(?= оплачено)|Waiter Cloud( Pro)?|waiter\\.cloud|^Start$|^Pro$|тариф Pro|Тариф Pro|тарифом Pro|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|\\[V\\]|^X$", "");
+				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|CRM|VRoom|QR|IT Кам’янець|itkamianets\\.com|^(Start|Pro)(?= оплачено)|: (Start|Pro)\\.$|IT Кам’янець|IT Кам’янець|itkamianets\\.com|^(Start|Pro|Free)(?= оплачено)|Waiter Cloud( Pro| Start)?|waiter\\.cloud|^Start$|^Pro$|тариф Pro|Тариф Pro|тарифом Pro|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|\\[V\\]|^X$", "");
 				Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(rest, "[A-Za-z]"), where + " still shows: " + text);
 			}
 		}
@@ -884,7 +884,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			AssertUkrainian("IT Kamianets");
 			yield return Press("Team people");
 			AssertUkrainian("People");
-			yield return Press("Kamianets people");
+			yield return Press("Find people");
 			yield return Press("Role " + RoleIds.Waiter);
 			// Both places are taken: the list says so, and a free place lets somebody in.
 			Assert.IsFalse(Find("Hire " + _game.Business.Candidates(RoleIds.Waiter)[0].Id).interactable);

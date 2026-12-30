@@ -202,11 +202,13 @@ namespace WebArtWork.CoffeeShop
 		public List<string> OwnedInteriors = new List<string>();
 		/// <summary>Interiors from VRoom: what the rules need to know, so that time away needs no network.</summary>
 		public List<RoomInterior> Rooms = new List<RoomInterior>();
-		/// <summary>The plan of Waiter Cloud, an id of PlanIds; null before one is chosen.</summary>
+		/// <summary>The plan of the CRM; it says which program it is. Null before one is chosen.</summary>
 		public string ProgramPlan;
 		/// <summary>The plan that begins after the paid month; null when it stays. The first day that is not paid.</summary>
 		public string NextPlan;
 		public long ProgramUntil;
+		/// <summary>Where the player draws rooms and looks for people: ids of the folder Software. Null is the first one.</summary>
+		public string InteriorSoftware, HiringSoftware;
 		/// <summary>Workers in the shop, and a new version of the VRoom room that nobody has built yet.</summary>
 		public Works Works;
 		public RoomInterior ChangedRoom;

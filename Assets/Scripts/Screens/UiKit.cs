@@ -20,12 +20,16 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Raised by every button before its own action (for the click sound).</summary>
 		public Action Clicked;
 
-		/// <summary>What is drawn now is a screen of Waiter Cloud and looks like it.</summary>
+		/// <summary>What is drawn now is a screen of the CRM and looks like it.</summary>
 		public bool IsCrm { get; private set; }
 
-		/// <summary>Draws a screen of Waiter Cloud, or something that is not one inside of it.</summary>
+		/// <summary>Draws a screen of the CRM, or something that is not one inside of it.</summary>
+		/// <summary>The CRM of the shop: its colours and its logo.</summary>
+		public Func<CrmSoftware> Program = () => SoftwareLibrary.Crm[0];
+
 		public void Crm(bool on, Action draw)
 		{
+			if (on) CrmLook.Use(Program());
 			var before = IsCrm;
 			IsCrm = on;
 			try { draw(); }

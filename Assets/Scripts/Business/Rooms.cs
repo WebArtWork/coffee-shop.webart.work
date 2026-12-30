@@ -2,12 +2,9 @@ using System;
 
 namespace WebArtWork.CoffeeShop
 {
-	/// <summary>An interior made in VRoom, as the rules see it. The room itself is loaded by its project id.</summary>
+	/// <summary>An interior made in a program for rooms, as the rules see it. The room itself is loaded by its project id.</summary>
 	public sealed class RoomInterior : Interior
 	{
-		/// <summary>The id of an interior from VRoom begins with this; the rest is the project id.</summary>
-		public const string Prefix = "vroom:";
-
 		/// <summary>What the project had when it was read.</summary>
 		public long Revision;
 		/// <summary>The furniture that was paid for: a bigger version costs the difference.</summary>
@@ -20,10 +17,13 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>For the other shop: what one of them pays for it is not paid by both.</summary>
 		public RoomInterior Copy() => (RoomInterior)MemberwiseClone();
 
-		public static string IdOf(string project) => Prefix + project;
+		/// <summary>The id of the software, a colon and the id of the project. The first software of the game when it is not given.</summary>
+		public static string IdOf(string project, InteriorSoftware software = null) => (software ?? SoftwareLibrary.Interiors[0]).Id + ":" + project;
+		/// <summary>Null for the interiors of the game.</summary>
+		public static InteriorSoftware SoftwareOf(string interiorId) => ProjectOf(interiorId) == null ? null : SoftwareLibrary.Find(SoftwareLibrary.Interiors, interiorId.Substring(0, interiorId.IndexOf(':')));
 		/// <summary>In the scene, not in the save: a newer version of the room the shop is in.</summary>
 		public const string NewMark = "#new";
-		public static string ProjectOf(string interiorId) => interiorId != null && interiorId.StartsWith(Prefix, StringComparison.Ordinal) ? interiorId.Substring(Prefix.Length).Replace(NewMark, "") : null;
+		public static string ProjectOf(string interiorId) => interiorId != null && interiorId.IndexOf(':') is var at && at > 0 ? interiorId.Substring(at + 1).Replace(NewMark, "") : null;
 
 		/// <summary>Works out price, appeal and comfort from what is in the room, on the scale of the interiors of the game.</summary>
 		public void Rate(double area)
@@ -48,14 +48,17 @@ namespace WebArtWork.CoffeeShop
 			return Catalog.Interior(id);
 		}
 
-		/// <summary>The interior from VRoom the shop is in; null for the interiors of the game.</summary>
+		/// <summary>Where the player draws rooms.</summary>
+		public InteriorSoftware RoomsFrom => SoftwareLibrary.Find(SoftwareLibrary.Interiors, State.InteriorSoftware);
+
+		/// <summary>The drawn interior the shop is in; null for the interiors of the game.</summary>
 		public RoomInterior CurrentRoom => CurrentInterior as RoomInterior;
 
 		/// <summary>There is a till to pay at and a machine to make coffee with. The shop may open without them, but it earns nothing.</summary>
 		public bool CanSell => !(CurrentInterior is RoomInterior room) || (room.HasTill && room.HasMachine);
 
 		/// <summary>
-		/// Remembers a room that was read from VRoom. What is neither bought nor new is forgotten. A <paramref name="changed"/> room the shop
+		/// Remembers a room that was read. What is neither bought nor new is forgotten. A <paramref name="changed"/> room the shop
 		/// is in stays as it is: the new version waits in <see cref="BusinessState.ChangedRoom"/> until workers build it.
 		/// </summary>
 		public void PutRoom(RoomInterior room, bool changed = false)
