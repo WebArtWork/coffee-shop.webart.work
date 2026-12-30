@@ -54,7 +54,8 @@ namespace WebArtWork.CoffeeShop
 			var state = _kit.Text(panel, "", x, line, width, 28, 19, Palette.Muted);
 			live.Add(() =>
 			{
-				var problem = _game.Rooms.Problem;
+				// What went wrong with the project that was just opened is more important than the room of the shop.
+				var problem = _game.Rooms.Problem ?? (RoomInterior.IsLost(_game.Business.State.InteriorId) ? "The program that drew this room is not in the game any more" : null);
 				var text = _game.Rooms.Loading != null ? "Loading the room and its furniture..." : problem ?? "";
 				state.text = Say.It(text);
 				state.color = _game.Rooms.Loading == null && problem != null ? Palette.Danger : Palette.Muted;

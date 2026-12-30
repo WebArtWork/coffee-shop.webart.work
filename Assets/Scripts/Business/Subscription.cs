@@ -34,8 +34,13 @@ namespace WebArtWork.CoffeeShop
 			if (s.ProgramPlan == null && s.Software.Count > 0) s.ProgramPlan = (Program.PlanWith(s.Software.ToArray()) ?? Program.FreePlan).Id;
 			if (ProgramPlan == null)
 			{
-				// The program left the game: nobody pays for its parts, so they do not work.
-				if (s.ProgramPlan != null) s.Software.Clear();
+				// The program left the game: nobody pays for its parts, so they do not work. No paid month ends any more
+				// either, so a plan that waited for it can be chosen now.
+				if (s.ProgramPlan != null)
+				{
+					s.Software.Clear();
+					s.NextPlan = null;
+				}
 				return;
 			}
 			UseParts(ProgramPlan);

@@ -237,6 +237,23 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[Test]
+		public void APlanThatWaitedForACrmThatLeft_CanBeChosenAtOnce()
+		{
+			BusinessState state;
+			using (SoftwareLibrary.With(new SampleCrm()))
+			{
+				var before = Shop(SampleCrm.Full);
+				Assert.IsNull(before.ChoosePlan(PlanIds.Start));
+				Assert.AreEqual(PlanIds.Start, before.State.NextPlan);
+				state = before.State;
+			}
+			var business = new Business(state);
+			Assert.IsNull(business.PlanAfter);
+			Assert.IsNull(business.ChoosePlan(PlanIds.Start));
+			Assert.AreEqual(PlanIds.Start, business.State.ProgramPlan);
+		}
+
+		[Test]
 		public void AnotherService_HasOtherPeople()
 		{
 			var business = new Business(new BusinessState());
@@ -270,13 +287,14 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		[Test]
-		public void ARoomOfAProgramThatLeftTheGame_CannotBeRead()
+		public void ARoomOfAProgramThatLeftTheGame_IsLost()
 		{
 			var id = RoomInterior.IdOf("abc");
-			Assert.IsTrue(RoomInterior.CanBeRead(id));
-			Assert.IsTrue(RoomInterior.CanBeRead(id + RoomInterior.NewMark));
-			Assert.IsFalse(RoomInterior.CanBeRead("removed:abc"));
-			Assert.IsFalse(RoomInterior.CanBeRead(InteriorIds.Cozy));
+			Assert.IsFalse(RoomInterior.IsLost(id));
+			Assert.IsFalse(RoomInterior.IsLost(id + RoomInterior.NewMark));
+			Assert.IsTrue(RoomInterior.IsLost("removed:abc"));
+			Assert.IsFalse(RoomInterior.IsLost(InteriorIds.Cozy));
+			Assert.IsFalse(RoomInterior.IsLost(null));
 		}
 
 		sealed class SampleCrm : CrmSoftware

@@ -1041,11 +1041,11 @@ namespace WebArtWork.CoffeeShop.Tests
 				foreach (var role in new[] { RoleIds.Cashier, RoleIds.Cleaner, RoleIds.Marketing })
 				{
 					_game.Business.MarkShown(role);
+					var lives = program.Lives;
 					_game.StartShift(role);
-					yield return null;
-					yield return null;
+					for (var end = Time.realtimeSinceStartup + 2f; program.Lives == lives && Time.realtimeSinceStartup < end;) yield return null;
 					CollectionAssert.Contains(program.Drawn, role);
-					Assert.Greater(program.Lives, 0, role);
+					Assert.Greater(program.Lives, lives, role);
 					if (role != RoleIds.Marketing) continue;
 					var drawn = program.Drawn.Count;
 					for (var i = 0; i < 10; i++) yield return null;

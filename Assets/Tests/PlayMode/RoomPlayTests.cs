@@ -137,7 +137,18 @@ namespace WebArtWork.CoffeeShop.Tests
 				_game.RoomLoaded();
 				yield return null;
 			}
-			Assert.AreEqual("The program that drew this room is not in the game any more", _game.Rooms.Problem);
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			screens.Open(GameScreens.Place.Interior);
+			yield return Press("Tab rooms");
+			bool Reads(string text) => UnityEngine.Object.FindObjectsByType<Text>().Any(line => line.text == text);
+			Assert.IsTrue(Reads("The program that drew this room is not in the game any more"));
+			// What is wrong with another project is not hidden by it.
+			_game.Rooms.Load("00000000000000000000000000000009", true);
+			yield return Arrive();
+			Assert.IsNotNull(_game.Rooms.Problem);
+			for (var i = 0; i < 30 && !Reads(_game.Rooms.Problem); i++) yield return null;
+			Assert.IsTrue(Reads(_game.Rooms.Problem));
+			screens.Open(GameScreens.Place.None);
 			_game.UseInterior(InteriorIds.Cozy);
 			yield return null;
 		}
