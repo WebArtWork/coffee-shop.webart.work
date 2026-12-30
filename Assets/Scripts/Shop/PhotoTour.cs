@@ -908,6 +908,13 @@ namespace WebArtWork.CoffeeShop
 				var terrace = new Vector3(-3.5f, 2.2f, -13f);
 				lens.transform.SetPositionAndRotation(terrace, Quaternion.LookRotation(new Vector3(2f, 1f, -6.5f) - terrace));
 				yield return Shot(view.LocationId + "-6-terrace", 0.3f);
+				lens.transform.SetPositionAndRotation(new Vector3(-20f, 3f, -5f), Quaternion.LookRotation(new Vector3(9f, -2f, 8f)));
+				yield return Shot(view.LocationId + "-7-lawn", 0.3f);
+				var above = new Vector3(-13f, 15f, -17f);
+				lens.transform.SetPositionAndRotation(above, Quaternion.LookRotation(new Vector3(0f, 0f, 1f) - above));
+				_game.Weather.Show(Weather.Snow, -5);
+				yield return Shot(view.LocationId + "-8-snow", 0.3f);
+				_game.Weather.Show(Weather.Sun, 10);
 				_game.enabled = true;
 				_game.DayLight.enabled = true;
 				_screens.Overhead.enabled = true;

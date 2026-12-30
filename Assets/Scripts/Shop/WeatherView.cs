@@ -9,6 +9,8 @@ namespace WebArtWork.CoffeeShop
 		public Transform[] Snow = new Transform[0];
 		/// <summary>White ground in winter.</summary>
 		public GameObject Cover;
+		/// <summary>Short grass, which lies under the white ground. Taller tufts look out of it.</summary>
+		public GameObject[] Grass = new GameObject[0];
 
 		const float Top = 9f;
 		Weather _weather;
@@ -17,7 +19,12 @@ namespace WebArtWork.CoffeeShop
 
 		public void Show(Weather weather, int degrees)
 		{
-			if (Cover != null && Cover.activeSelf != (weather == Weather.Snow && degrees <= 0)) Cover.SetActive(!Cover.activeSelf);
+			var white = weather == Weather.Snow && degrees <= 0;
+			if (Cover != null && Cover.activeSelf != white)
+			{
+				Cover.SetActive(white);
+				foreach (var grass in Grass) grass.SetActive(!white);
+			}
 			if (_weather == weather && Rain.Length > 0 && Rain[0].gameObject.activeSelf == (weather == Weather.Rain)) return;
 			_weather = weather;
 			foreach (var drop in Rain) drop.gameObject.SetActive(weather == Weather.Rain);

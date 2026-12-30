@@ -47,6 +47,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			game.Layouts = layouts.ToArray();
 			game.Places = places;
 			game.Weather = BuildWeather(world);
+			game.Weather.Grass = BuildGrass(world, places);
 			game.Terrace = BuildTerrace(world);
 			var basis = ShapeKit.Paint(Palette.Cream);
 
@@ -109,7 +110,9 @@ namespace WebArtWork.CoffeeShop.EditorTools
 		{
 			var street = ShapeKit.Group(world, "Street", default, 0f, "environment/street");
 			ShapeKit.Soft(street, "Grass", new Vector3(0f, -0.36f, 4f), new Vector3(60f, 0.4f, 40f), Palette.Grass, 0.02f);
-			ShapeKit.Soft(street, "Pavement", new Vector3(0f, -0.2f, -1.6f), new Vector3(60f, 0.36f, 13.4f), Palette.Pavement, 0.03f);
+			ShapeKit.Soft(street, "Pavement", new Vector3(0f, -0.2f, (LawnFront - 8.3f) * 0.5f), new Vector3(60f, 0.36f, LawnFront + 8.3f), Palette.Pavement, 0.03f);
+			ShapeKit.Soft(street, "PavementShop", new Vector3(0f, -0.2f, (LawnFront + PavementBack) * 0.5f), new Vector3(LawnFrom * 2f, 0.36f, PavementBack - LawnFront), Palette.Pavement, 0.03f);
+			BuildLawns(street);
 			ShapeKit.Soft(street, "Road", new Vector3(0f, -0.3f, -13f), new Vector3(60f, 0.3f, 9f), Palette.Road, 0.02f);
 			for (var x = -28; x <= 28; x += 4) ShapeKit.Soft(street, "Line", new Vector3(x, -0.145f, -13f), new Vector3(1.8f, 0.02f, 0.16f), Palette.Oat, 0.005f);
 			Tree(street, new Vector3(-13f, 0f, 1.5f), "chestnut", 1.1f);

@@ -210,18 +210,23 @@ namespace WebArtWork.CoffeeShop
 			if (camera.enabled) camera.Snap();
 		}
 
-		/// <summary>Trees and houses that would stand in the room.</summary>
+		/// <summary>The id of every square of grass and every tuft.</summary>
+		public const string GrassId = "nature/grass";
+
+		/// <summary>Trees, houses and grass that would stand in the room.</summary>
 		void Hide(Rect area)
 		{
 			var world = _game.Places.Length > 0 ? _game.Places[0].transform.parent : null;
 			while (world != null && world.parent != null) world = world.parent;
 			if (world == null) return;
 			var wide = Rect.MinMaxRect(area.xMin - 0.7f, area.yMin + 0.1f, area.xMax + 0.7f, area.yMax + 0.7f);
+			// A square of grass reaches a metre to every side.
+			var lawn = Rect.MinMaxRect(area.xMin - 1.2f, area.yMin - 1.2f, area.xMax + 1.2f, area.yMax + 1.2f);
 			foreach (var thing in world.GetComponentsInChildren<AssetIdTag>(true))
 			{
 				var at = thing.transform.position;
 				if (thing.GetComponentInParent<ShopLayout>(true) != null || thing.GetComponentInParent<PlaceView>(true) is PlaceView place && place.gameObject == thing.gameObject) continue;
-				if (at == Vector3.zero || !thing.gameObject.activeSelf || !wide.Contains(new Vector2(at.x, at.z))) continue;
+				if (at == Vector3.zero || !thing.gameObject.activeSelf || !(thing.Id == GrassId ? lawn : wide).Contains(new Vector2(at.x, at.z))) continue;
 				thing.gameObject.SetActive(false);
 				_hidden.Add(thing.gameObject);
 			}
