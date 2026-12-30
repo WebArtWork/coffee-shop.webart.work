@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ITKamianets.Engine.UI;
 using UnityEngine;
 using UnityEngine.UI;
@@ -44,7 +45,8 @@ namespace WebArtWork.CoffeeShop
 			Head("Sold, 7 days", 626, 110);
 			y += 26f;
 			var live = new List<Action>();
-			var menu = Business.Menu;
+			// Nobody cooks without a chef, so there is nothing to switch on.
+			var menu = Business.Menu.Where(l => l.Id != Business.DishLine || Business.Count(RoleIds.Chef) > 0).ToList();
 			var pages = (menu.Count + Lines - 1) / Lines;
 			_page = Mathf.Clamp(_page, 0, pages - 1);
 			for (var i = _page * Lines; i < Math.Min(menu.Count, (_page + 1) * Lines); i++) live.Add(Row(panel, menu[i], x, y + i % Lines * RowHeight, width));
@@ -97,6 +99,7 @@ namespace WebArtWork.CoffeeShop
 			foreach (var drink in Catalog.Drinks) common.Add(drink.Id);
 			common.Add(Business.DessertLine);
 			common.Add(Business.SandwichLine);
+			if (Business.Count(RoleIds.Chef) > 0) common.Add(Business.DishLine);
 			const int columns = 4;
 			var part = (width - 8f * (columns - 1)) / columns;
 			for (var i = 0; i < common.Count; i++)

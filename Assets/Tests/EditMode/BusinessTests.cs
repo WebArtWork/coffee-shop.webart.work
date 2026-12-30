@@ -32,7 +32,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void Roles_AreTheOnesOfEduDbAndTheWaiter()
 		{
 			CollectionAssert.AreEqual(
-				new[] { "Barista", "Cashier", "Manager", "Pastry cook", "Purchasing manager", "Accountant", "Marketing specialist", "Cleaner", "Waiter" },
+				new[] { "Barista", "Cashier", "Manager", "Pastry cook", "Purchasing manager", "Accountant", "Marketing specialist", "Cleaner", "Waiter", "Chef" },
 				System.Linq.Enumerable.Select(Catalog.Roles, r => r.Name));
 		}
 

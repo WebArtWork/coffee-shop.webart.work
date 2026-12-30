@@ -115,6 +115,7 @@ namespace WebArtWork.CoffeeShop
 			var kitchen = new List<VRoomThing>(Reachable(RoomTags.Worktop));
 			kitchen.AddRange(Reachable(RoomTags.Oven));
 			PastryCook = StandAt(kitchen, 0, Flat(Baristas[0].At));
+			Chef = StandAt(kitchen, 1, Flat(PastryCook.At));
 			var desks = Reachable(RoomTags.Desk);
 			Desks = new Stand[3];
 			for (var i = 0; i < 3; i++) Desks[i] = StandAt(desks, i, Flat(PastryCook.At));
@@ -125,6 +126,7 @@ namespace WebArtWork.CoffeeShop
 			var displays = All(RoomTags.Display);
 			Display = Up((displays.Count > 0 ? InFront(displays[0], 1f) : null) ?? Free(guest, 0.6f, InHall));
 			Pickup = PickupAt(guest);
+			PickupInside = Up(StandNear(Flat(Pickup.At) + _toStaff * 0.8f));
 			var manager = Take(Free(guest - _toStaff * 0.6f, 1.3f, InHall));
 			Manager = new Stand(Up(manager), Look(manager, _counter));
 			var owner = Take(Free(_inside, 1.1f, InHall));
@@ -406,6 +408,7 @@ namespace WebArtWork.CoffeeShop
 				case RoleIds.Barista: return Baristas[0].At;
 				case RoleIds.Cashier: return Cashiers[0].At;
 				case RoleIds.PastryCook: return PastryCook.At;
+				case RoleIds.Chef: return Chef.At;
 				case RoleIds.Manager: return Manager.At;
 				case RoleIds.Accountant: return Desks[0].At;
 				case RoleIds.Marketing: return Desks[1].At;

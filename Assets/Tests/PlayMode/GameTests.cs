@@ -219,7 +219,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			{
 				// The guests of the barista and the cashier come with the time of the shop.
 				if (play.Job.Step == null && _game.Business.MyOrder == null) _now += 1000;
-				if (play.Job is GuestJob && play.Job.Step != null && _game.Crowd.HeldPlace is Vector3 guest)
+				if (play.Job is GuestJob && play.Job.Step != null && _game.Business.MyOrder is Order { Way: VisitWay.Queue } && _game.Crowd.HeldPlace is Vector3 guest)
 					Assert.Greater(guest.z, -0.5f, "The guest orders only after coming to the queue");
 				AutoWorker.Work(play);
 				yield return null;
@@ -507,7 +507,7 @@ namespace WebArtWork.CoffeeShop.Tests
 
 			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Shop);
 			yield return null;
-			yield return Press("Shop stock");
+			yield return Press("App Stock");
 			foreach (var goods in Catalog.Ingredients)
 			{
 				// Only what the menu needs is in the list.
@@ -535,6 +535,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			for (var i = 0; i < 1500 && !brought; i++) yield return null;
 			Assert.IsTrue(brought, "The courier came to the shelf");
 			Assert.Greater(business.Left(GoodsIds.Milk), 0);
+			yield return Press("App Shop");
 			yield return Press("Shop doors");
 			if (language == Language.Ukrainian) AssertUkrainian("Doors and prices");
 		}
@@ -791,11 +792,13 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.IsFalse(business.OnMenu("tea").On);
 			StringAssert.DoesNotContain(business.ItemName("tea"), board.text);
 			foreach (var line in business.Menu)
-				if (!line.On) yield return Press("Menu " + line.Id);
+				if (!line.On && line.Id != Business.DishLine) yield return Press("Menu " + line.Id);
 			AssertUkrainian("Everything on the menu");
-			Assert.AreEqual(business.Menu.Count, business.MenuLength);
-			yield return Press("Shop stock");
+			Assert.AreEqual(business.Menu.Count - 1, business.MenuLength);
+			Assert.IsNull(Find("Menu " + Business.DishLine), "There is no kitchen without a chef");
+			yield return Press("App Stock");
 			AssertUkrainian("Stock of everything");
+			yield return Press("App Shop");
 			yield return Press("Shop menu");
 			yield return Press("Add item");
 			AssertUkrainian("A new item");
@@ -1005,7 +1008,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(GameScreens.Place.Dashboard, screens.Current);
 			AssertUkrainian("Dashboard of the manager");
 			yield return Press("Open the stock");
-			Assert.AreEqual(GameScreens.Place.Shop, screens.Current);
+			Assert.AreEqual(GameScreens.Place.Stock, screens.Current);
 			Assert.IsNull(Find("App Reports"), "Only the owner sees the reports");
 			yield return Press("App Brand");
 			yield return Press("App Alerts");
@@ -1029,6 +1032,11 @@ namespace WebArtWork.CoffeeShop.Tests
 				yield return null;
 				Assert.AreEqual(role.Id, _game.Play.RoleId);
 				Assert.AreEqual(RoleDevices.Of(role.Id) == RoleDevices.Kind.Screen, screens.DeviceScreen != null, role.Id);
+				// The devices show the business, never how the work is done.
+				var page = GameObject.Find("DevicePage");
+				Assert.IsNotNull(page, role.Id);
+				var words = page.GetComponentsInChildren<Text>().Select(t => t.text).ToList();
+				foreach (var step in _game.Play.Job.Steps) Assert.IsFalse(words.Contains(step.Text) || words.Contains(step.Tip), role.Id + ": " + step.Text);
 				yield return Press("TakeDevice");
 				Assert.IsTrue(_game.Play.OnDevice, role.Id);
 				var tablet = role.Id == RoleIds.Manager || role.Id == RoleIds.Owner;

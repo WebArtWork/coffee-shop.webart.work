@@ -29,13 +29,16 @@ namespace WebArtWork.CoffeeShop
 		float _saysUntil;
 		RectTransform _question, _needleBar, _needle, _green;
 		Text _prompt, _word, _paid;
-		RectTransform _promptCard, _speechCard;
+		RectTransform _promptCard, _speechCard, _thoughtCard;
+		Text _learned, _thought, _thoughtTitle;
 		Text _speech, _speaker, _time, _mood;
 		RectTransform _moodCard, _moodBar;
 		float _moodWidth;
 		Image _flash;
 		GameObject _touch;
 		object _askedStep;
+		/// <summary>Only answers are open: the question is in a bubble.</summary>
+		bool _answers;
 		bool _wasPaused;
 		float _wordBorn = -10f;
 
@@ -93,6 +96,22 @@ namespace WebArtWork.CoffeeShop
 			_speechCard.GetComponent<Image>().raycastTarget = false;
 			_speaker = _kit.Text(_speechCard, "", 30, 8, 920, 34, 25, Palette.Brand, TextAnchor.MiddleLeft, true, false);
 			_speech = _kit.Text(_speechCard, "", 30, 42, 920, 68, 27, Palette.Ink, TextAnchor.UpperLeft);
+			_learned = _kit.Text(_speechCard, "", 560, 8, 390, 34, 20, Palette.Good, TextAnchor.MiddleRight, true, false);
+
+			// What the player thinks: a cloud with two small ones below it, so nobody takes it for a page of a program.
+			_thoughtCard = _kit.Card("Thought", _root, 0, 0, 900, 122, Color.white, 2.2f);
+			_thoughtCard.anchorMin = _thoughtCard.anchorMax = _thoughtCard.pivot = new Vector2(0.5f, 0f);
+			_thoughtCard.GetComponent<Image>().raycastTarget = false;
+			foreach (var (x, y, round) in new[] { (-34f, -16f, 26f), (-52f, -36f, 14f) })
+			{
+				var puff = Centre(_kit.Card("Puff", _thoughtCard, 0, 0, round, round, Color.white), x, 0f, round, round);
+				puff.anchorMin = puff.anchorMax = new Vector2(0.5f, 0f);
+				puff.anchoredPosition = new Vector2(x, y);
+				puff.GetComponent<Image>().sprite = UiShapes.Circle(true);
+				puff.GetComponent<Image>().raycastTarget = false;
+			}
+			_thoughtTitle = _kit.Text(_thoughtCard, "", 50, 10, 800, 34, 25, Palette.Brand, TextAnchor.MiddleCenter, true, false);
+			_thought = _kit.Text(_thoughtCard, "", 50, 44, 800, 68, 26, Palette.Ink, TextAnchor.UpperCenter);
 
 			_needleBar = Centre(_kit.Card("Needle", _root, 0, 0, 560, 44, Palette.Cream), 0f, -110f, 560f, 44f);
 			_green = _kit.Card("Green", _needleBar, 0, 6, 10, 32, Palette.Good, 0.4f);
@@ -239,6 +258,7 @@ namespace WebArtWork.CoffeeShop
 			if (_question != null) Object.Destroy(_question.gameObject);
 			_question = null;
 			_paid = null;
+			_answers = false;
 		}
 
 		void OpenQuestion(JobStep step)
@@ -256,6 +276,19 @@ namespace WebArtWork.CoffeeShop
 			if (step.Kind == StepKind.Enter)
 			{
 				OpenPad();
+				SelectForGamepad();
+				return;
+			}
+			if (step.InApp || InProgram(step))
+			{
+				OpenPage(step);
+				SelectForGamepad();
+				return;
+			}
+			if (step.Kind == StepKind.Choose || step.Spot == Spot.Cleaning)
+			{
+				// The player asks themselves: the question is a thought, and here are the answers.
+				Answers(question);
 				SelectForGamepad();
 				return;
 			}
@@ -288,6 +321,50 @@ namespace WebArtWork.CoffeeShop
 			SelectForGamepad();
 		}
 
+		/// <summary>Counting, bills, papers and posts are work in the program.</summary>
+		bool InProgram(JobStep step) => step.Kind == StepKind.Ask && (Play.RoleId == RoleIds.Purchasing || Play.RoleId == RoleIds.Accountant || Play.RoleId == RoleIds.Marketing || (Play.RoleId == RoleIds.Cashier && step.Spot == Spot.Till));
+
+		/// <summary>A page of Waiter Cloud to press: on the phone of a guest, or on the screen at the desk.</summary>
+		void OpenPage(JobStep step)
+		{
+			CloseQuestion();
+			var question = step.Question;
+			var phone = step.InApp;
+			var edge = phone ? 14f : 22f;
+			var width = phone ? 520f : 900f;
+			var inner = width - edge * 2f;
+			var last = phone && question.Options.Length == 1;
+			var lines = question.Text.Split('\n').Length;
+			var text = question.Text == "" ? 0f : last ? lines * 40f + 20f : phone ? 50f : 104f;
+			var cart = step.Cart == null || last ? 0f : step.Cart.Split('\n').Length * 30f + 24f;
+			var row = Mathf.Min(phone ? 72f : 80f, 610f / question.Options.Length);
+			var height = edge * 2f + 98f + 16f + text + question.Options.Length * row + cart + 26f;
+			_question = Centre(Handheld.Shell(_kit, "Question", _safe, width, height, phone ? 2.4f : 1.6f, 4f), 0f, -20f, width, height);
+			_kit.Crm(true, () =>
+			{
+				var page = _kit.Card("QuestionPage", _question, edge, edge, inner, height - edge * 2f, CrmLook.Back, phone ? 1.4f : 0.8f);
+				CrmLook.Header(_kit, page, inner, 24, question.Title, phone ? BrandView.NameOf(_game.Business) : Catalog.ProgramName, null, 24);
+				var y = 98f + 12f;
+				if (text > 0f) _kit.Text(page, question.Text, 24, y, inner - 48, text, last ? 27 : 24, Palette.Ink, last ? TextAnchor.UpperLeft : TextAnchor.MiddleLeft);
+				y += text;
+				for (var i = 0; i < question.Options.Length; i++)
+				{
+					var option = i;
+					var button = _kit.Button(page, step.Prices == null ? question.Options[i] : "", 20, y, inner - 40, row - 8f, last ? UiKit.Look.Primary : UiKit.Look.Quiet, () => Job.Answer(option), 25);
+					button.name = "Answer " + i;
+					if (step.Prices != null)
+					{
+						_kit.Text(button.transform, question.Options[i], 18, 0, inner - 180, row - 8f, 24, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+						_kit.Text(button.transform, step.Prices[i], inner - 180, 0, 122, row - 8f, 24, CrmLook.Primary, TextAnchor.MiddleRight, true, false);
+					}
+					y += row;
+				}
+				if (cart <= 0f) return;
+				var card = _kit.Card("Cart", page, 20, y + 6, inner - 40, cart - 8f, CrmLook.Pale);
+				_kit.Text(card, step.Cart, 18, 4, inner - 76, cart - 16f, 20, CrmLook.PrimaryDark, TextAnchor.MiddleLeft, true);
+			});
+		}
+
 		RectTransform Low(string name, RectTransform card, float width, float height)
 		{
 			card.name = name;
@@ -318,6 +395,7 @@ namespace WebArtWork.CoffeeShop
 			var rows = (question.Options.Length + columns - 1) / columns;
 			var wide = (852f - (columns - 1) * 14f) / columns;
 			var step = rows > 5 ? 66f : 80f;
+			_answers = true;
 			var hint = Play.Mentor.Line != null ? 62f : 0f;
 			_question = Low("Question", _kit.Card("Question", _safe, 0, 0, 900, 100, Palette.Cream), 900f, rows * step + 40f + hint);
 			// The colleague whispers it here: their own card would be behind this one.
@@ -357,6 +435,21 @@ namespace WebArtWork.CoffeeShop
 			var least = _question != null ? _question.sizeDelta.y + 44f - half.y : -half.y + 60f;
 			at.y = Mathf.Clamp(at.y, least, Mathf.Max(least, half.y - 350f));
 			_bubble.anchoredPosition = at;
+		}
+
+		void ShowThought()
+		{
+			var thought = Play.Thought;
+			_thoughtCard.gameObject.SetActive(thought != null);
+			if (thought == null) return;
+			var (title, text) = thought.Value;
+			// In the queue nobody has an app for it: the guest counts the people.
+			if (Job is ClientJob && _game.Business.Visit is Visit visit && !visit.Asked && _game.Business.BeforeVisitor >= 0)
+				text = Say.It("Before you: {0}. You wait {1} min", _game.Business.BeforeVisitor, _game.Business.State.Tick - visit.Since);
+			UiBuilder.SetText(_thoughtTitle, title);
+			UiBuilder.SetText(_thought, text);
+			// Over the answers when there are some.
+			_thoughtCard.anchoredPosition = new Vector2(Mathf.Max(0f, _devices.Edge - (_root.rect.width - _thoughtCard.sizeDelta.x) / 2f), _question != null ? _question.sizeDelta.y + 72f : 60f);
 		}
 
 		void OpenPause()
@@ -468,14 +561,18 @@ namespace WebArtWork.CoffeeShop
 
 			var line = Play.Paused ? null : Play.Mentor.Line;
 			// Never behind the answers.
-			var low = _question != null && Job.Step?.Says != null;
+			var low = _question != null && (Job.Step?.Says != null || _answers);
 			if (low && _whisper != null) UiBuilder.SetText(_whisper, line == null ? "" : Say.It(Play.Mentor.Name) + ": " + line);
 			_speechCard.gameObject.SetActive(line != null && !low);
 			if (line != null)
 			{
-				UiBuilder.SetText(_speaker, Play.Mentor.Name);
+				// The step to do, in the words of the colleague.
+				var teaches = Play.Mentor.Teaches;
+				UiBuilder.SetText(_speaker, teaches ? Play.Mentor.Name + ": " + job.Step.Text : Play.Mentor.Name);
 				UiBuilder.SetText(_speech, line);
+				UiBuilder.SetText(_learned, teaches && job.Skill != null ? Say.It("{0}: learned {1} of {2}", Say.It(job.Skill.Name), _game.Business.Learned(job.Skill), job.Skill.Needed) : "");
 			}
+			ShowThought();
 
 			var prompt = _question == null ? Prompt() : null;
 			_promptCard.gameObject.SetActive(prompt != null);

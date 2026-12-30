@@ -93,13 +93,13 @@ namespace WebArtWork.CoffeeShop
 			return empty;
 		}
 
-		const double HalfTimeEffect = 0.65, HalfTimeMarketing = 0.90, OutsideEffect = 0.60;
+		const double HalfTimeEffect = 0.65, HalfTimeEnough = 0.90, OutsideEffect = 0.60;
 
 		/// <summary>New people are slower in their first days, and who comes for half a day or from outside does less.</summary>
 		static double Able(Employee employee)
 		{
 			var skill = employee.HiredDay >= 0 && employee.DaysWorked < FirstDays && employee.Contract != Contract.Outsourced ? employee.Skill * (0.8 + 0.04 * employee.DaysWorked) : employee.Skill;
-			return employee.Contract == Contract.FullTime ? skill : skill * (employee.Contract == Contract.Outsourced ? OutsideEffect : employee.RoleId == RoleIds.Marketing ? HalfTimeMarketing : HalfTimeEffect);
+			return employee.Contract == Contract.FullTime ? skill : skill * (employee.Contract == Contract.Outsourced ? OutsideEffect : employee.RoleId == RoleIds.Marketing || employee.RoleId == RoleIds.PastryCook ? HalfTimeEnough : HalfTimeEffect);
 		}
 
 		/// <summary>The skill of the role over a whole week, as it is planned.</summary>

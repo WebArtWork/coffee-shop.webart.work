@@ -216,7 +216,7 @@ namespace WebArtWork.CoffeeShop
 		void WhatSuits(Order order)
 		{
 			order.Suits = Snack.None;
-			if (order.Dessert || order.Sandwich || order.Kind == GuestKind.Hurry) return;
+			if (order.Food != Snack.None || order.Kind == GuestKind.Hurry) return;
 			var luck = Chance.Of(State.CustomerNumber, 212);
 			if (luck < 0.45) order.Suits = Snack.Dessert;
 			else if (luck < 0.8 && _sandwichTaste > 0) order.Suits = Snack.Sandwich;
@@ -226,13 +226,9 @@ namespace WebArtWork.CoffeeShop
 		public bool Suggest(Snack snack)
 		{
 			var order = MyOrder ?? TableOrder;
-			if (order == null || snack == Snack.None || snack != order.Suits || order.Dessert || order.Sandwich || !IsOn(ServiceOption.Suggest)) return false;
+			if (order == null || snack == Snack.None || snack != order.Suits || order.Food != Snack.None || !IsOn(ServiceOption.Suggest)) return false;
 			if (Chance.Of(State.CustomerNumber, 211) >= SuggestionWorks || !HasSnack(snack)) return false;
-			order.Dessert = snack == Snack.Dessert;
-			order.Sandwich = snack == Snack.Sandwich;
-			order.SnackId = SnackLine(snack).Id;
-			order.SnackPrice = SnackPriceNow(snack);
-			order.Amount += order.SnackPrice;
+			AddFood(order, snack);
 			return true;
 		}
 
@@ -250,19 +246,36 @@ namespace WebArtWork.CoffeeShop
 		public bool HasSnack(Snack snack)
 		{
 			if (!_ratesReady) WorkOutRates(HourNow);
+			if (snack == Snack.Dish) return _chef > 0 && _dishTaste > 0 && Seats > 0 && Lacks(Catalog.DishRecipe, false) < 0;
 			return snack == Snack.Dessert ? _dessertTaste > 0 && LacksDesserts() < 0 : snack == Snack.Sandwich && _sandwichTaste > 0 && _shelves[Sandwiches].Has(1 + Reserved(Sandwiches));
 		}
 
 		// ---- The player as a waiter ----
 
-		/// <summary>What the guests at a table want now; only for a player who works as a waiter.</summary>
+		/// <summary>One plate can be cooked from what is there.</summary>
+		public bool CanCook => Lacks(Catalog.DishRecipe, false) < 0;
+
+		/// <summary>How the guest of the bar ordered. Whoever comes back every day stands in the queue.</summary>
+		void WhereFrom(Order order)
+		{
+			var luck = Chance.Of(State.CustomerNumber, 213);
+			if (order.Regular != null) return;
+			if (luck < 0.25 && Offers(ServiceOption.PhoneOrders)) order.Way = VisitWay.Phone;
+			else if (luck >= 0.25 && luck < 0.55 && order.WantsToStay && Offers(ServiceOption.TableOrders)) order.Way = VisitWay.Table;
+		}
+
+		/// <summary>What the guests at a table want now; only for a player who works as a waiter or a chef.</summary>
 		public Order TableOrder { get; private set; }
 
 		void TakeTable()
 		{
 			if (TableOrder != null || State.SeatsBusy == 0) return;
+			var cooks = ShiftRole == RoleIds.Chef;
+			if (cooks && !CanCook) return;
 			TableOrder = NextOrder(out _);
-			if (TableOrder != null) WhatSuits(TableOrder);
+			if (TableOrder == null) return;
+			if (cooks) AddFood(TableOrder, Snack.Dish);
+			else WhatSuits(TableOrder);
 		}
 
 		/// <summary>Another order of a guest who sits here already. The bar makes it, so the queue waits for it.</summary>

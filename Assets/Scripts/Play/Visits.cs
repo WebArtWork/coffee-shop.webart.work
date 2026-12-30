@@ -94,11 +94,11 @@ namespace WebArtWork.CoffeeShop
 			Note = Say.It("You are a guest today");
 			_menu.Clear();
 			_menu.AddRange(Business.DrinksOnBoard);
-			_wayStep = Choose(Spot.Phone, Say.It("Choose how to order"), Say.It("Order"), Say.It("How would you like to order?"), _ways.Select(WayName).ToArray());
+			_wayStep = Choose(Spot.Phone, Say.It("Choose how to order"), Say.It("Order"), Say.It("I would like a coffee. How shall I order it?"), _ways.Select(WayName).ToArray());
 			_wayStep.Tip = Say.It("The owner decides which ways there are: in the settings of the service.");
 		}
 
-		static string WayName(VisitWay way) => Say.It(way == VisitWay.Queue ? "In the queue, at the till" : way == VisitWay.Phone ? "From my phone, without the queue" : "At a table, I sit down first");
+		static string WayName(VisitWay way) => Say.It(way == VisitWay.Queue ? "Stand in the queue, at the till" : way == VisitWay.Phone ? "Order from the phone, without the queue" : "Sit down at a table first");
 
 		void OnDone(JobStep step)
 		{
@@ -116,6 +116,7 @@ namespace WebArtWork.CoffeeShop
 			else if (step == _timeStep) _minutes = Times[_answer];
 			else if (step == _whereStep) _toGo = _answer == 1;
 			if (step == _order && !_over) Send();
+			else FillTheCart();
 			foreach (var other in Steps)
 				if (other.Spot == Spot.Table) other.Index = Table;
 		}
@@ -140,8 +141,7 @@ namespace WebArtWork.CoffeeShop
 					break;
 				case VisitWay.Phone:
 					Order(Spot.Phone, false, true);
-					_order = Add(StepKind.Do, Spot.Phone, Say.It("Pay in the phone and send the order"), Item.Phone, ShopSound.Good);
-					_order.Tip = Say.It("The bar sees it at once. You do not need to stand in the queue.");
+					PayInTheApp();
 					break;
 				default:
 					_sit = Add(StepKind.Do, Spot.Table, Say.It("Sit down at a table"));
@@ -176,26 +176,58 @@ namespace WebArtWork.CoffeeShop
 			}
 			_howStep = null;
 			Order(speaks ? Spot.Table : Spot.Phone, speaks, false);
-			_order = Add(StepKind.Do, Spot.Phone, Say.It("Pay in the phone and send the order"), Item.Phone, ShopSound.Good);
-			_order.Tip = Say.It("The bar sees it at once. You do not need to stand in the queue.");
+			PayInTheApp();
 		}
+
+		/// <summary>The last page of the order on the phone: what is in it, and one button.</summary>
+		void PayInTheApp()
+		{
+			_order = Choose(Spot.Phone, Say.It("Pay in the phone and send the order"), Say.It("Your order"), "", "");
+			_order.Sound = ShopSound.Good;
+			Asked(_order, null, "The bar sees it at once. You do not need to stand in the queue.");
+		}
+
+		/// <summary>What is chosen so far stands under each page of the phone.</summary>
+		void FillTheCart()
+		{
+			if (_order == null || !_order.InApp || _drink == null) return;
+			var lines = new List<string> { Say.It("{0}, {1}", Say.It(_drink.Name), UiKit.Money(Business.PriceNow(_drink.Id))) };
+			var sum = Business.PriceNow(_drink.Id);
+			if (_snack != Snack.None)
+			{
+				sum += Business.SnackPriceNow(_snack);
+				lines.Add(Say.It("{0}, {1}", Say.It(NameOf(_snack)), UiKit.Money(Business.SnackPriceNow(_snack))));
+			}
+			if (_minutes > 0) lines.Add(Say.It("In {0} minutes", _minutes));
+			if (Way == VisitWay.Table) lines.Add(Say.It("Table {0}", Table + 1));
+			else if (_whereStep != null && Step == _order) lines.Add(Say.It(_toGo ? "To go" : "Here"));
+			foreach (var step in Steps)
+				if (step.InApp && step != _order) step.Cart = string.Join("\n", lines);
+			_order.Question.Text = string.Join("\n", lines);
+			_order.Question.Options = new[] { Say.It("Pay {0}", UiKit.Money(sum)) };
+		}
+
+		static string NameOf(Snack snack) => snack == Snack.Dessert ? "Dessert" : snack == Snack.Sandwich ? "Sandwich" : "Hot dish";
 
 		/// <summary>The questions of an order. Somebody asks them, or the page of the shop on the phone does.</summary>
 		void Order(Spot spot, bool spoken, bool time)
 		{
 			var hello = Say.It("Hello! What would you like?");
-			_drinkStep = Choose(spot, Say.It(spoken ? "Say what you would like" : "Choose from the menu"), Say.It("Menu"), spoken ? hello : Say.It("Choose what you would like."), _menu.Select(d => Say.It("{0}, {1}", Say.It(d.Name), UiKit.Money(Business.OnMenu(d.Id).Price))).ToArray());
+			_drinkStep = Choose(spot, Say.It(spoken ? "Say what you would like" : "Choose from the menu"), Say.It("Menu"), spoken ? hello : Say.It("Choose what you would like."), _menu.Select(d => spoken ? Say.It("{0}, {1}", Say.It(d.Name), UiKit.Money(Business.PriceNow(d.Id))) : Say.It(d.Name)).ToArray());
+			if (!spoken) _drinkStep.Prices = _menu.Select(d => UiKit.Money(Business.PriceNow(d.Id))).ToArray();
 			Asked(_drinkStep, spoken ? hello : null, "This is the real menu with the prices of today.");
 			_snacks.Clear();
 			_snacks.Add(Snack.None);
 			if (Business.HasSnack(Snack.Dessert)) _snacks.Add(Snack.Dessert);
 			if (Business.HasSnack(Snack.Sandwich)) _snacks.Add(Snack.Sandwich);
+			if ((Way == VisitWay.Table || Business.SellsToGo == false) && Business.HasSnack(Snack.Dish)) _snacks.Add(Snack.Dish);
 			_snackStep = null;
 			// The team asks only when the owner wants it; the phone shows it always.
 			if (_snacks.Count > 1 && (!spoken || Business.IsOn(ServiceOption.Suggest)))
 			{
 				var more = Say.It("Would you like something with it?");
-				_snackStep = Choose(spot, Say.It("Something with it?"), Say.It("Something with it?"), more, _snacks.Select(s => Say.It(s == Snack.None ? "No, thank you." : s == Snack.Dessert ? "A dessert" : "A sandwich")).ToArray());
+				_snackStep = Choose(spot, Say.It("Something with it?"), Say.It("Something with it?"), more, _snacks.Select(s => Say.It(s == Snack.None ? "No, thank you." : s == Snack.Dessert ? "A dessert" : s == Snack.Sandwich ? "A sandwich" : "Something hot from the kitchen")).ToArray());
+				if (!spoken) _snackStep.Prices = _snacks.Select(s => s == Snack.None ? "" : UiKit.Money(Business.SnackPriceNow(s))).ToArray();
 				Asked(_snackStep, spoken ? more : null, "Say no if you do not want it. Good service asks once.");
 			}
 			_timeStep = null;
@@ -216,6 +248,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			step.Opens = true;
 			step.Says = says;
+			step.InApp = says == null;
 			step.Tip = Say.It(tip);
 		}
 

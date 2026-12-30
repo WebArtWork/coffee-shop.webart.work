@@ -7,11 +7,11 @@ namespace WebArtWork.CoffeeShop
 	/// <summary>The buttons of the till besides the drinks, which have their own ids.</summary>
 	public static class TillKeys
 	{
-		public const string PlantMilk = "key-plant-milk", Dessert = "key-dessert", Sandwich = "key-sandwich", Here = "key-here", ToGo = "key-to-go";
+		public const string PlantMilk = "key-plant-milk", Dessert = "key-dessert", Sandwich = "key-sandwich", Dish = "key-dish", Here = "key-here", ToGo = "key-to-go";
 
 		/// <summary>The common dessert and sandwich have buttons of their own; what the player added has its id.</summary>
-		public static string Of(string snackId) => snackId == Business.DessertLine ? Dessert : snackId == Business.SandwichLine ? Sandwich : snackId;
-		public static bool IsCommon(string snackId) => snackId == Business.DessertLine || snackId == Business.SandwichLine;
+		public static string Of(string snackId) => snackId == Business.DessertLine ? Dessert : snackId == Business.SandwichLine ? Sandwich : snackId == Business.DishLine ? Dish : snackId;
+		public static bool IsCommon(string snackId) => snackId == Business.DessertLine || snackId == Business.SandwichLine || snackId == Business.DishLine;
 	}
 
 	/// <summary>Whoever takes an order, at the till or at a table: hears the guest, enters it and suggests what suits them.</summary>
@@ -46,6 +46,7 @@ namespace WebArtWork.CoffeeShop
 			if (order.SnackId != null && !TillKeys.IsCommon(order.SnackId)) what = Say.It("{0} and {1}", what, snack);
 			else if (order.Dessert) what = Say.It("{0} and a dessert", what);
 			else if (order.Sandwich) what = Say.It("{0} and a sandwich", what);
+			else if (order.Dish) what = Say.It("{0} and something hot to eat", what);
 			var words = order.Regular != null ? Say.It("It is me, {0}! {1}, please.", Say.It(order.Regular.Name), what) : Say.It("Hello! {0}, please.", what);
 			return where ? words + " " + Say.It(order.WantsToStay ? "I will drink it here." : "To go, please.") : words;
 		}
@@ -73,7 +74,7 @@ namespace WebArtWork.CoffeeShop
 			enter.Question = new WorkQuestion { Title = Say.It("New order"), Text = words, Why = Say.It("The guest said: {0}", words) };
 			enter.Tip = Say.It("Listen first, then press exactly what the guest said.");
 			_last = enter;
-			if (order.Dessert || order.Sandwich || !Business.IsOn(ServiceOption.Suggest)) return;
+			if (order.Food != Snack.None || !Business.IsOn(ServiceOption.Suggest)) return;
 
 			var sweet = Say.It("Would you like a dessert with it?");
 			var sandwich = Say.It("We have fresh sandwiches. Would you like one?");
@@ -94,6 +95,7 @@ namespace WebArtWork.CoffeeShop
 	public sealed class WaiterJob : OrderJob
 	{
 		int _table;
+		public int Table => _table;
 		/// <summary>A table where somebody sits; without a scene any.</summary>
 		public Func<int> BusyTable;
 

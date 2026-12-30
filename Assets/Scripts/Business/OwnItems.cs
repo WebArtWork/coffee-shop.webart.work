@@ -41,7 +41,8 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The same drink stays the same object: orders and visits point to it.</summary>
 		readonly Dictionary<string, Drink> _ownDrinks = new Dictionary<string, Drink>();
 
-		static bool IsSnack(string id) => id == DessertLine || id == SandwichLine;
+		static bool IsSnack(string id) => KindOfLine(id) != Snack.None;
+		static Snack KindOfLine(string id) => id == DessertLine ? Snack.Dessert : id == SandwichLine ? Snack.Sandwich : id == DishLine ? Snack.Dish : Snack.None;
 
 		/// <summary>What can be added to a common thing: syrup to a drink, coffee where there is coffee, milk where there is milk.</summary>
 		public static List<Extra> ExtrasFor(string like)
@@ -101,7 +102,7 @@ namespace WebArtWork.CoffeeShop
 			var own = State.OwnItems.Find(i => i.Id == id);
 			if (own != null) return own.Name;
 			var drink = Catalog.DrinkOf(id);
-			return Say.It(drink != null ? drink.Name : id == SandwichLine ? "Sandwich" : "Dessert");
+			return Say.It(drink != null ? drink.Name : id == SandwichLine ? "Sandwich" : id == DishLine ? "Hot dish" : "Dessert");
 		}
 
 		public OwnItem OwnItemOf(string id) => State.OwnItems.Find(i => i.Id == id && !i.Gone);
@@ -131,6 +132,7 @@ namespace WebArtWork.CoffeeShop
 			var problem = WhyNotAdd(name);
 			if (problem != null) return problem;
 			if (Catalog.DrinkOf(like) == null && !IsSnack(like) || !ExtrasFor(like).Contains(extra)) return "Unknown item";
+			if (like == DishLine && Count(RoleIds.Chef) == 0) return NoChef;
 			var item = new OwnItem { Id = "own-" + ++State.LastOwnItem, Name = Clean(name), Like = like, Extra = extra };
 			State.OwnItems.Add(item);
 			State.Menu.Add(new MenuLine { Id = item.Id, On = true, Price = Math.Max(5, Math.Min(UsualPriceOf(like, extra) * 3, price)) });

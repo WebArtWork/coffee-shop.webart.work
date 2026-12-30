@@ -15,6 +15,8 @@ namespace WebArtWork.CoffeeShop
 		Queue, Pickup,
 		/// <summary>Also made by <see cref="RolePlay"/>: the shelf for orders from the phone, the door, and the phone itself, which is everywhere.</summary>
 		Shelf, Exit, Phone,
+		/// <summary>What the pastry cook finishes: on the top board of the stock shelf.</summary>
+		IceCream, Pastries, Cake, Cream,
 	}
 
 	/// <summary>What the player holds.</summary>
@@ -30,6 +32,10 @@ namespace WebArtWork.CoffeeShop
 		public string Says;
 		/// <summary>A question that comes by itself, because somebody asks it or the phone is in the hand already.</summary>
 		public bool Opens;
+		/// <summary>The question is a page of the program, on the phone or at a desk; the texts on the right of its rows, and what is in the order so far.</summary>
+		public bool InApp;
+		public string[] Prices;
+		public string Cart;
 		public bool Anywhere => Spot == Spot.Phone;
 	}
 

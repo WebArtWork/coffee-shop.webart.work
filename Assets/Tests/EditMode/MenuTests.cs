@@ -31,7 +31,8 @@ namespace WebArtWork.CoffeeShop.Tests
 
 		static void Everything(Business business)
 		{
-			foreach (var line in business.Menu) Assert.IsNull(business.SetOnMenu(line.Id, true));
+			foreach (var line in business.Menu)
+				if (line.Id != Business.DishLine) Assert.IsNull(business.SetOnMenu(line.Id, true));
 		}
 
 		[Test]
@@ -76,7 +77,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		public void EveryItem_IsWorthHavingSomewhere()
 		{
 			var usual = Profit(b => { });
-			foreach (var line in NewShop().Menu.Where(l => !l.On)) Assert.Greater(Profit(b => b.SetOnMenu(line.Id, true)), usual, line.Id);
+			foreach (var line in NewShop().Menu.Where(l => !l.On && l.Id != Business.DishLine)) Assert.Greater(Profit(b => b.SetOnMenu(line.Id, true)), usual, line.Id);
 			foreach (var line in NewShop().Menu.Where(l => l.On)) Assert.Less(Profit(b => b.SetOnMenu(line.Id, false)), usual, line.Id);
 		}
 

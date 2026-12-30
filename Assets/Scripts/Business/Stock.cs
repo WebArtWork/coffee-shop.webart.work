@@ -20,6 +20,8 @@ namespace WebArtWork.CoffeeShop
 		const double TakesAnother = 0.5;
 		/// <summary>The kitchen always keeps enough for this many desserts, so the player can bake.</summary>
 		const int BakingReserve = 26;
+		/// <summary>And so many plates, where guests can sit down.</summary>
+		const int CookingReserve = 6;
 		/// <summary>With less money than this only what is really needed is ordered.</summary>
 		const double TightCash = 4000;
 		/// <summary>Fresh goods for this long are safe, also when one delivery is late.</summary>
@@ -186,7 +188,12 @@ namespace WebArtWork.CoffeeShop
 			{
 				var id = Catalog.Ingredients[i].Id;
 				_shelves[i] = State.Stock.Find(s => s.Id == id);
-				if (_shelves[i] == null) State.Stock.Add(_shelves[i] = new Shelf { Id = id });
+				if (_shelves[i] != null) continue;
+				State.Stock.Add(_shelves[i] = new Shelf { Id = id });
+				// A save from before these goods: the pastry cook goes on at once.
+				if (State.LastDeliveryId == 0) continue;
+				foreach (var part in Catalog.DessertRecipe)
+					if (part.Goods == i) _shelves[i].Put(part.Amount * BakingReserve, Catalog.Ingredients[i].UnitPrice, Day + Catalog.Ingredients[i].Days - 1);
 			}
 			FindNextDelivery();
 		}
@@ -208,6 +215,9 @@ namespace WebArtWork.CoffeeShop
 			foreach (var part in MyOrder.Drink.Recipe)
 				if (GoodsOf(part, MyOrder.PlantMilk) == goods) amount += part.Amount;
 			if (MyOrder.Sandwich && goods == Sandwiches) amount++;
+			if (MyOrder.Dish)
+				foreach (var part in Catalog.DishRecipe)
+					if (part.Goods == goods) amount += part.Amount;
 			if (!MyOrder.Dessert || State.FreshDesserts > 0) return amount;
 			if (goods == ReadyDesserts) amount++;
 			else if (_cook)
@@ -337,6 +347,9 @@ namespace WebArtWork.CoffeeShop
 				}
 			// About two of three guests sit down, and those take a dessert more often.
 			var desserts = DessertShare * (1 + 0.8 * Best(RoleIds.PastryCook)) * _dessertTaste * ServiceDesserts;
+			var dishes = Seats == 0 ? 0 : DishShare * SeatedShare * SnackTaste(Snack.Dish, false) * Math.Min(1, Planned(RoleIds.Chef));
+			if (dishes > 0)
+				foreach (var part in Catalog.DishRecipe) _perGuest[part.Goods] += part.Amount * dishes;
 			// Also before the first ones have come.
 			_perGuest[Sandwiches] += SandwichShare * SnackTaste(Snack.Sandwich, false);
 			if (Best(RoleIds.PastryCook) == 0) _perGuest[ReadyDesserts] += desserts;
@@ -362,7 +375,7 @@ namespace WebArtWork.CoffeeShop
 		(double Level, double Days) GoodRule(Ingredient goods, bool exact, bool tight)
 		{
 			if (!goods.Fresh) return tight ? (2, 3) : (2, 5);
-			var guess = exact || tight ? 0 : (Planned(RoleIds.Purchasing) > 0 ? 0.93 : 1) * (HasSoftware(SoftwareIds.Stock) ? 0.35 : 1);
+			var guess = exact || tight ? 0 : (Planned(RoleIds.Purchasing) > 0 ? 0.93 : Planned(RoleIds.Manager) > 0 ? 0.97 : 1) * (HasSoftware(SoftwareIds.Stock) ? 0.35 : 1);
 			var days = SafeDays + Math.Max(0, goods.Days * Guess - SafeDays) * guess;
 			return (days, days);
 		}
@@ -385,6 +398,9 @@ namespace WebArtWork.CoffeeShop
 				double least = 0;
 				foreach (var part in Catalog.DessertRecipe)
 					if (part.Goods == i && i != Milk) least = part.Amount * BakingReserve;
+				if (Seats > 0)
+					foreach (var part in Catalog.DishRecipe)
+						if (part.Goods == i && i != Milk) least = Math.Max(least, part.Amount * CookingReserve);
 				var have = _shelves[i].Left() + Ordered(goods.Id);
 				// What the player baked is sold first.
 				if (i == ReadyDesserts) have += State.FreshDesserts;
@@ -400,7 +416,8 @@ namespace WebArtWork.CoffeeShop
 		{
 			var skill = Math.Min(1, Planned(RoleIds.Purchasing));
 			var supplier = Catalog.Supplier(skill > 0 ? SupplierIds.Maker : State.SupplierId) ?? Catalog.Supplier(SupplierIds.Wholesale);
-			var deal = 1 - ManagerDeal * skill;
+			// A specialist needs the numbers of the program for the best price. A manager who orders between other things gets a part of it.
+			var deal = 1 - ManagerDeal * Math.Max(skill * (HasSoftware(SoftwareIds.Stock) ? 1 : 0.85), 0.2 * Math.Min(1, Planned(RoleIds.Manager)));
 			var lines = Missing(supplier, supplier.Price * deal, false);
 			if (Total(lines) < supplier.Smallest)
 			{

@@ -38,6 +38,9 @@ namespace WebArtWork.CoffeeShop
 		const int ShortMenu = 7, FullMenu = 11, EasyMenu = 10;
 		/// <summary>The part of the guests who take a dessert or a sandwich, for the needs of a day.</summary>
 		const double DessertShare = 0.24, SandwichShare = 0.13;
+		/// <summary>So many of the guests who sit down eat something hot when there is a chef, and that part of all guests sits down.</summary>
+		const double DishShare = 0.26, SeatedShare = 0.6;
+		public const string NoChef = "Hire a chef first";
 
 		/// <summary>The common drinks in the order of <see cref="Catalog.Drinks"/>, then those of the player.</summary>
 		Drink[] AllDrinks;
@@ -54,16 +57,16 @@ namespace WebArtWork.CoffeeShop
 		double[,] _drinkEnds;
 		/// <summary>The part of all drinks on an average day, with those that wait for their goods.</summary>
 		double[] _drinkShares;
-		double _effort = 1, _variety = 1, _dessertTaste = 1, _sandwichTaste = 1, _menuPrice = 1;
+		double _effort = 1, _variety = 1, _dessertTaste = 1, _sandwichTaste = 1, _dishTaste, _menuPrice = 1;
 
 		void SetUpMenu()
 		{
 			var drinks = new List<Drink>(Catalog.Drinks);
-			var snacks = new List<(string Id, Snack Kind)> { (DessertLine, Snack.Dessert), (SandwichLine, Snack.Sandwich) };
+			var snacks = new List<(string Id, Snack Kind)> { (DessertLine, Snack.Dessert), (SandwichLine, Snack.Sandwich), (DishLine, Snack.Dish) };
 			foreach (var item in State.OwnItems)
 			{
 				if (item.Gone) continue;
-				if (IsSnack(item.Like)) snacks.Add((item.Id, item.Like == DessertLine ? Snack.Dessert : Snack.Sandwich));
+				if (IsSnack(item.Like)) snacks.Add((item.Id, KindOfLine(item.Like)));
 				else drinks.Add(DrinkFor(item));
 			}
 			AllDrinks = drinks.ToArray();
@@ -122,9 +125,9 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>What people expect to pay here for a common thing.</summary>
-		public static int UsualPrice(string id) => Catalog.DrinkOf(id)?.Price ?? UsualPriceOf(id == SandwichLine ? Snack.Sandwich : Snack.Dessert);
+		public static int UsualPrice(string id) => Catalog.DrinkOf(id)?.Price ?? UsualPriceOf(KindOfLine(id));
 
-		static int UsualPriceOf(Snack snack) => snack == Snack.Sandwich ? Catalog.SandwichPrice : Catalog.DessertPrice;
+		static int UsualPriceOf(Snack snack) => snack == Snack.Dish ? Catalog.DishPrice : snack == Snack.Sandwich ? Catalog.SandwichPrice : Catalog.DessertPrice;
 
 		/// <summary>The same for anything on this menu.</summary>
 		public int UsualPriceHere(string id) => OwnItemOf(id) is OwnItem own ? UsualPriceOf(own.Like, own.Extra) : UsualPrice(id);
@@ -134,6 +137,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			foreach (var drink in AllDrinks)
 				if (drink.Id == id) return drink.Cost;
+			if ((OwnItemOf(id)?.Like ?? id) == DishLine) return Catalog.CostOf(Catalog.DishRecipe);
 			if ((OwnItemOf(id)?.Like ?? id) == SandwichLine) return Catalog.Ingredients[Sandwiches].UnitPrice;
 			return Best(RoleIds.PastryCook) > 0 ? Catalog.CostOf(Catalog.DessertRecipe) : Catalog.Ingredients[ReadyDesserts].UnitPrice;
 		}
@@ -182,6 +186,7 @@ namespace WebArtWork.CoffeeShop
 			if (line == null) return "Unknown item";
 			if (line.On == on) return null;
 			if (!on && Array.FindIndex(_menu, m => m == line) < AllDrinks.Length && DrinksOnMenu < 2) return "One drink has to stay";
+			if (on && (OwnItemOf(id)?.Like ?? id) == DishLine && Count(RoleIds.Chef) == 0) return NoChef;
 			line.On = on;
 			MenuChanged();
 			CheckGoodsOfMenu();
@@ -217,6 +222,35 @@ namespace WebArtWork.CoffeeShop
 			_ratesReady = false;
 		}
 
+		/// <summary>Whoever adds something to eat to the bill: its line comes with the kind.</summary>
+		void AddFood(Order order, Snack kind)
+		{
+			(order.Dessert, order.Sandwich, order.Dish) = (kind == Snack.Dessert, kind == Snack.Sandwich, kind == Snack.Dish);
+			order.SnackId = SnackLine(kind).Id;
+			order.SnackPrice = SnackPriceNow(kind);
+			order.Amount = order.Price + order.SnackPrice;
+		}
+
+		/// <summary>Without a chef nobody cooks: the hot dishes leave the menu.</summary>
+		void CloseTheKitchen()
+		{
+			if (Count(RoleIds.Chef) > 0) return;
+			for (var i = 0; i < _snacks.Length; i++)
+			{
+				var line = _menu[AllDrinks.Length + i];
+				if (_snacks[i] != Snack.Dish || !line.On) continue;
+				line.On = false;
+				MenuChanged();
+			}
+		}
+
+		void OpenTheKitchen()
+		{
+			OnMenu(DishLine).On = true;
+			MenuChanged();
+			CheckGoodsOfMenu();
+		}
+
 		// ---- Rules ----
 
 		/// <summary>Something new is offered as soon as its goods are here. What is sold out later stays on the board, and guests are disappointed.</summary>
@@ -226,7 +260,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				var line = _menu[i];
 				if (!line.On || line.Ready) continue;
-				if (i < AllDrinks.Length ? Lacks(AllDrinks[i].Recipe, false) >= 0 : _snacks[i - AllDrinks.Length] == Snack.Sandwich && !_shelves[Sandwiches].Has(1)) continue;
+				if (i < AllDrinks.Length ? Lacks(AllDrinks[i].Recipe, false) >= 0 : _snacks[i - AllDrinks.Length] == Snack.Sandwich ? !_shelves[Sandwiches].Has(1) : _snacks[i - AllDrinks.Length] == Snack.Dish && Lacks(Catalog.DishRecipe, false) >= 0) continue;
 				line.Ready = true;
 				_menuReady = false;
 			}
@@ -277,6 +311,7 @@ namespace WebArtWork.CoffeeShop
 			_variety = length < ShortMenu ? 1 - 0.08 * (ShortMenu - length) : 1 + 0.018 * (Math.Min(length, FullMenu) - ShortMenu);
 			_dessertTaste = SnackTaste(Snack.Dessert, false);
 			_sandwichTaste = SnackTaste(Snack.Sandwich, true);
+			_dishTaste = SnackTaste(Snack.Dish, true);
 			_menuDay = Day;
 			_menuReady = true;
 		}
@@ -293,7 +328,7 @@ namespace WebArtWork.CoffeeShop
 			return 0.35 + 0.65 * part;
 		}
 
-		static readonly (Snack Kind, double Share)[] SnackShares = { (Snack.Dessert, DessertShare), (Snack.Sandwich, SandwichShare) };
+		static readonly (Snack Kind, double Share)[] SnackShares = { (Snack.Dessert, DessertShare), (Snack.Sandwich, SandwichShare), (Snack.Dish, DishShare * SeatedShare) };
 
 		/// <summary>How much people like one of them for its price.</summary>
 		double TasteOf(MenuLine line, Snack kind) => Math.Exp(-PriceTaste * (line.Price / (double)UsualPriceOf(kind) - 1));
@@ -387,5 +422,7 @@ namespace WebArtWork.CoffeeShop
 		// Desserts are for the afternoon, sandwiches for breakfast and lunch. Both are 1 on average.
 		static readonly double[] DessertHours = { 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.3, 1.5, 1.5, 1.3, 1.1, 0.9 };
 		static readonly double[] SandwichHours = { 1.1, 1.2, 0.8, 0.8, 1.6, 1.7, 1.0, 0.6, 0.6, 0.6, 0.6, 0.3 };
+		/// <summary>Breakfast and lunch.</summary>
+		static readonly double[] DishHours = { 1.3, 1.5, 1.3, 1.0, 1.4, 1.5, 1.0, 0.7, 0.6, 0.6, 0.6, 0.5 };
 	}
 }

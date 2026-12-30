@@ -10,7 +10,7 @@ namespace WebArtWork.CoffeeShop
 	/// <summary>How the guest orders: in the queue, from the phone on the way, or at a table.</summary>
 	public enum VisitWay { Queue, Phone, Table }
 
-	public enum Snack { None, Dessert, Sandwich }
+	public enum Snack { None, Dessert, Sandwich, Dish }
 
 	/// <summary>The player as a guest of the own shop: what they ordered and how it went.</summary>
 	public sealed class Visit
@@ -126,7 +126,7 @@ namespace WebArtWork.CoffeeShop
 			sale.Visitor = true;
 			Visit.Price = order.Amount;
 			// Sold out in the last minute: the drink comes alone.
-			Visit.Snack = order.Dessert ? Snack.Dessert : order.Sandwich ? Snack.Sandwich : Snack.None;
+			Visit.Snack = order.Food;
 			listener?.CustomerServed(sale);
 		}
 

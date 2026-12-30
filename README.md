@@ -13,9 +13,9 @@ Single player, for Windows and Android. Built with Unity 6000.7 on the [IT Kamia
 1. Choose an interior: Cozy Corner, City Loft or Green Garden, or open your own room from VRoom by its project id (`Interior`, then `VRoom`).
 2. Choose a plan of [Waiter Cloud](https://waiter.cloud), the software of Web Art Work: Start (690 hryvnias a month) has the till, and nobody can pay without it.
 3. Open the door. You work alone at first: at the till and at the coffee machine.
-4. Hire people when the queue gets long. The roles, their duties and the subjects they learn come from EduDB: barista, cashier, manager, pastry cook, purchasing manager, accountant, marketing specialist and cleaner. We added the waiter, because many coffee shops have one and EduDB does not list it yet.
+4. Hire people when the queue gets long. The roles, their duties and the subjects they learn come from EduDB: barista, cashier, manager, pastry cook, purchasing manager, accountant, marketing specialist and cleaner. We added the waiter and the chef, because many coffee shops have them and EduDB does not list them yet.
 5. Take the plan Pro (1,290 a month) when the shop grows: it adds stock, money and reports with tax records.
-6. Work in the shop yourself: press Work, choose any of the nine roles and do its job in first person. Or go in as the owner, or as a client.
+6. Work in the shop yourself: press Work, choose any of the ten roles and do its job in first person. Or go in as the owner, or as a client.
 7. Close the game. The shop goes on without you, with the same rules as when you watch.
 
 **Guests do not wait for ever.** Each one has their own patience. If you stand still in a shift, or somebody of the team sits in the phone, guests leave, and bad reviews name the person they are about. Talk to that person, or let them go. Good service brings good reviews.
@@ -24,19 +24,23 @@ Single player, for Windows and Android. Built with Unity 6000.7 on the [IT Kamia
 
 **Posts are planned.** `Posts` on the tablets of the manager and the owner and on the phone of the marketing specialist shows the next ten days. A post goes out at 10:00 of its day; move it, post it now or throw it away. The specialist makes four a week by default, as much as advice for small shops says ([Buffer](https://buffer.com/resources/social-media-frequency-guide/) and [Shopify](https://www.shopify.com/blog/how-often-post-instagram): three to five a week). More than five a week tires the followers. A single shop needs only a few hours of this work a week, so half a week of a specialist is enough.
 
-A new player is not alone. The person you hired for the role (or a trainer) shows the first task, then tells you what to do, then only checks. After ten good lattes you make a latte by heart: no colleague, no markers, no list. Every drink and dessert is learned by itself.
+A new player is not alone. The person you hired for the role (or a trainer) shows the first task, then tells you what to do, then only checks. After ten good lattes you make a latte by heart: no colleague and no markers. Every drink and dessert is learned by itself.
 
-**Everybody has a device with Waiter Cloud**, and the work stands there, not in a corner of the screen:
+**Everybody has a device with Waiter Cloud.** It shows what the business needs: what to make, where to put it, what is missing. How to do it is never written there. While you learn, a colleague tells you, and later you know it yourself:
 
 | Who | Device | What it shows |
 | --- | --- | --- |
-| Barista | The order screen over the coffee machine | The order, step by step, and the queue |
+| Barista | The order screen over the coffee machine | What to make now and where to put it: the queue, online orders or a table |
 | Cashier | The till beside the guest | The order, the payment and the queue |
-| Pastry cook | The tablet on the wall | The recipe |
-| Cleaner | A watch | An arrow to the next place, how far it is and what to do |
-| Manager | A tablet | Tasks and new alerts, with the apps Dashboard, Shop (doors, menu, stock), Brand, Posts, Alerts and Page |
-| Owner | A tablet | The day in numbers and what to do next, with the apps Dashboard, Reports, Brand, Posts, Alerts, Service and Page |
-| Everybody else | A phone | Tasks |
+| Pastry cook | The tablet on the wall | What the display needs next and how much is in stock |
+| Chef | The screen in the kitchen | What to cook now, for which table |
+| Waiter | A phone | The tables: who calls, who has ordered |
+| Cleaner | A watch | An arrow to the next place and how far it is |
+| Manager | A tablet | The shop in numbers and who needs help, with the apps Dashboard, Shop (doors, menu), Stock, Brand, Posts, Alerts and Page |
+| Owner | A tablet | The day in numbers, with the apps Dashboard, Reports, Stock, Brand, Posts, Alerts, Service and Page |
+| Everybody else | A phone | Their part: stock, bills or posts |
+
+The barista, the pastry cook and the chef have the app Recipes: what goes into each item.
 
 Every role can take out the phone or the tablet (its button, or V) and look at the page of the shop. Only the owner sees the reports. From above, open the two tablets with `Tablet` next to Manager and Owner in `Work`.
 
@@ -47,8 +51,9 @@ Every role can take out the phone or the tablet (its button, or V) and look at t
 | Barista | Take a cup, grind, pull, steam and hand over | The sale and a tip |
 | Cashier | Enter the order, add it up, take the card or give change, count the drawer in the last hour | The sale and a tip, fewer mistakes with cash the next day |
 | Manager | Listen to a guest or a colleague, answer, fix the problem | Rating |
-| Pastry cook | Follow the recipe, mix, bake, fill the display | Fresh desserts, more dessert sales |
-| Purchasing manager | Count the real stock, choose the best offer | A real order of what is missing, cheaper, and less waste for a while |
+| Pastry cook | Fill croissants, cut cakes, fill ice cream, keep the display full. Half a day is enough | Cheaper desserts, more dessert sales |
+| Chef | Cook omelettes, pancakes and waffles for guests at the tables | Hot dishes on the menu |
+| Purchasing manager (not a must: the manager or the owner can order) | Count the real stock, choose the best offer | A real order of what is missing, cheaper, and less waste for a while |
 | Accountant | Take the papers, sort them, work out the profit | The next bill is paid, fewer fines for a while |
 | Marketing specialist | Photograph the shop, write a post and plan it | A page with a steady rhythm |
 | Cleaner | Choose a safe product, mop, wipe a table | A cleaner shop |
@@ -147,12 +152,8 @@ The green part of a bar is the time a real coffee shop needs. The game runs work
 | Milk for a flat white, latte, cappuccino | 15-19, 20-24, 25-30 s (15 to 30 s to 60-65 °C, [Clive Coffee](https://clivecoffee.com)) | 6, 8, 10 s |
 | Black tea | 3-5 min ([Healthline](https://www.healthline.com)) | 10 s |
 | Contactless payment | 8-16 s ([Fraser Institute](https://www.fraserinstitute.org)) | 4 s |
-| Croissants | 14-18 min ([The Fresh Loaf](https://www.thefreshloaf.com)) | 7 s |
-| Muffins | 18-22 min ([Thermador manual](https://tv.manualsonline.com/manuals/mfg/thermador/cm302_1.html?p=18)) | 9 s |
-| Small cheesecakes | 22-26 min ([Eat Healthy 365](https://eathealthy365.com/how-long-to-bake-your-mini-cake/)) | 10 s |
-| Brownies | 25-30 min ([KitchPrep](https://kitchprep.com/?p=98359)) | 12 s |
 
-Grinding (8-11 s), hot water, counting the drawer (3 min), listening, orders, papers and cleaning are our own estimates. All numbers are in `Assets/Scripts/Play/Timings.cs`.
+Grinding (8-11 s), hot water, warming six frozen croissants (5-7 min), filling and cutting, ice cream, omelettes (4-6 min), pancakes (8-11 min), waffles (5-7 min), counting the drawer (3 min), listening, orders, papers and cleaning are our own estimates. All numbers are in `Assets/Scripts/Play/Timings.cs`.
 
 ## What comes next
 

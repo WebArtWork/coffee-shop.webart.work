@@ -42,13 +42,21 @@ namespace WebArtWork.CoffeeShop
 		public static readonly WorkTime CountDrawer = WorkTime.Of(3 * Minute, 30);
 
 		// ---- Pastry cook ----
-		public static readonly WorkTime Dough = WorkTime.Of(4 * Minute, 40);
-		const double Oven = 140;
-		public static readonly WorkTime Croissants = new WorkTime(14 * Minute, 18 * Minute, 36 * Minute, Oven);
-		public static readonly WorkTime Muffins = new WorkTime(18 * Minute, 22 * Minute, 36 * Minute, Oven);
-		/// <summary>Small ones, one portion each.</summary>
-		public static readonly WorkTime Cheesecakes = new WorkTime(22 * Minute, 26 * Minute, 36 * Minute, Oven);
-		public static readonly WorkTime Brownies = new WorkTime(25 * Minute, 30 * Minute, 36 * Minute, Oven);
+		/// <summary>Six baked croissants from the freezer in a hot oven: an estimate.</summary>
+		public static readonly WorkTime Warm = new WorkTime(5 * Minute, 7 * Minute, 10 * Minute, 45);
+		/// <summary>About half a minute for each of six: an estimate.</summary>
+		public static readonly WorkTime Fill = WorkTime.Of(3 * Minute, 40);
+		/// <summary>Six equal pieces with a warm knife that is wiped after each cut: an estimate.</summary>
+		public static readonly WorkTime Cut = new WorkTime(45, 75, 120, 8);
+		/// <summary>Six glasses with two scoops each: an estimate.</summary>
+		public static readonly WorkTime Scoop = WorkTime.Of(2.5 * Minute, 35);
+		public static readonly WorkTime Topping = new WorkTime(12, 20, 32, Counter);
+
+		// ---- Chef: estimates for a hot pan and a waffle iron ----
+		public static readonly WorkTime Mix = WorkTime.Of(1.5 * Minute, 25);
+		public static readonly WorkTime Omelette = new WorkTime(4 * Minute, 6 * Minute, 9 * Minute, 45);
+		public static readonly WorkTime Pancakes = new WorkTime(8 * Minute, 11 * Minute, 16 * Minute, 80);
+		public static readonly WorkTime Waffles = new WorkTime(5 * Minute, 7 * Minute, 11 * Minute, 55);
 
 		// ---- The others: estimates of how long a person needs ----
 		public static readonly WorkTime Listen = WorkTime.Of(12, Counter);

@@ -118,6 +118,8 @@ namespace WebArtWork.CoffeeShop
 				case GameScreens.Place.Alerts: return (new float[] { 12, 7, 12, 13, 12, 16.4f, 12, 16.6f }, new float[] { 12, 12, 9 });
 				case GameScreens.Place.Service: return (new float[] { 4, 6, 13, 6, 18, 6, 20, 6, 4, 12, 6, 12, 11, 12, 20, 12, 4, 18, 13, 18, 18, 18, 20, 18 }, new float[] { 15.5f, 6, 2.4f, 8.5f, 12, 2.4f, 15.5f, 18, 2.4f });
 				case GameScreens.Place.Page: return (new float[] { 4, 4, 20, 4, 20, 4, 20, 20, 20, 20, 4, 20, 4, 20, 4, 4, 5, 18, 10, 12, 10, 12, 13, 15, 13, 15, 16, 12, 16, 12, 19, 16 }, new float[] { 9, 8.5f, 1.4f });
+				case GameScreens.Place.Stock: return (new float[] { 4, 8, 12, 4, 12, 4, 20, 8, 20, 8, 20, 17, 20, 17, 12, 21, 12, 21, 4, 17, 4, 17, 4, 8, 4, 8, 12, 12, 12, 12, 20, 8, 12, 12, 12, 21 }, none);
+				case GameScreens.Place.Recipes: return (new float[] { 5, 3, 19, 3, 19, 3, 19, 21, 19, 21, 5, 21, 5, 21, 5, 3, 9, 8, 15, 8, 9, 12, 15, 12, 9, 16, 13, 16 }, none);
 				case GameScreens.Place.Visit: return (new float[] { 5, 9, 16, 9, 5, 9, 6, 20, 16, 9, 15, 20, 6, 20, 15, 20, 9, 3, 9, 6, 12, 3, 12, 6 }, new float[] { 17, 13, 2.8f });
 				default: return (new float[] { 6, 6, 18, 18, 18, 6, 6, 18 }, none);
 			}

@@ -13,6 +13,7 @@ namespace WebArtWork.CoffeeShop
 		public string Drink;
 		public bool Dessert;
 		public bool Sandwich;
+		public bool Dish;
 		public bool StaysInside;
 		public double Amount;
 		/// <summary>Took the order and ran.</summary>
@@ -80,6 +81,8 @@ namespace WebArtWork.CoffeeShop
 		double _taxRate;
 		double _dessertFactor;
 		bool _cook;
+		/// <summary>How well somebody cooks now; 0 when the kitchen is empty.</summary>
+		double _chef;
 		int _seats;
 
 		public Business(BusinessState state)
@@ -242,8 +245,8 @@ namespace WebArtWork.CoffeeShop
 					StartDay = i == 0 && Count(roleId) == 0 ? Day : Day + 1 + (long)(Chance.Unit(Chance.Mix(seed + 5)) * 5),
 					Name = FreeName(Chance.Hash(roleId) + (State.Branch ? 11UL : 0) + (ulong)Day * 5 + (ulong)i * 7, list),
 					Skill = Math.Round(0.80 + 0.45 * Chance.Unit(seed), 2),
-					// The page of one shop is not a whole job.
-					Contract = roleId == RoleIds.Marketing ? Contract.HalfTime : Contract.FullTime,
+					// The page of one shop is not a whole job, and neither are its desserts.
+					Contract = roleId == RoleIds.Marketing || roleId == RoleIds.PastryCook ? Contract.HalfTime : Contract.FullTime,
 				};
 				// Better people ask for more, but some are a bargain.
 				var ask = role.DayWage * (0.35 + 0.65 * candidate.Skill) * (0.92 + 0.16 * Chance.Unit(Chance.Mix(seed)));
@@ -270,6 +273,7 @@ namespace WebArtWork.CoffeeShop
 			var role = Catalog.Role(roleId);
 			if (role == null) return "Unknown role";
 			if (Count(roleId) >= TeamLimit(role)) return "No free place";
+			if (roleId == RoleIds.Chef && CurrentInterior != null && Seats == 0) return "There are no tables here";
 			if (State.TaxGroup == 2 && Employed >= Taxes2026.Group2People) return PeopleOfGroup2;
 			return State.Cash <= 0 ? "Not enough money" : null;
 		}
@@ -280,6 +284,7 @@ namespace WebArtWork.CoffeeShop
 			if (problem != null) return problem;
 			if (State.Team.Exists(e => e.Id == candidate.Id)) return "Already hired";
 			TakeOn(candidate);
+			if (candidate.RoleId == RoleIds.Chef && Count(RoleIds.Chef) == 1) OpenTheKitchen();
 			LookAtTeam();
 			_ratesReady = false;
 			return null;
@@ -599,6 +604,7 @@ namespace WebArtWork.CoffeeShop
 			var cook = Here(RoleIds.PastryCook) > 0 ? Skill(RoleIds.PastryCook, true) : Best(RoleIds.PastryCook);
 			_dessertFactor = (cook > 0 ? (1 + 0.8 * cook) * _ovenTaste : 1) * _displayTaste;
 			_cook = Best(RoleIds.PastryCook) > 0;
+			_chef = Math.Min(1.2, Skill(RoleIds.Chef, true));
 			WorkOutService();
 			_seats = Seats + (TerraceIsOpen ? _location.Terrace : 0);
 			_stayNow = _stayTicks * WeatherStay;
@@ -638,14 +644,21 @@ namespace WebArtWork.CoffeeShop
 			order.Kind = KindOf(s.CustomerNumber);
 			var stays = order.Kind != GuestKind.Hurry && s.SeatsBusy < _seats;
 			if (_wanted >= 0) stays = !Visit.TakeAway && !Visit.Reserved && s.SeatsBusy < _seats;
+			// Whoever eats a meal takes nothing sweet with it.
+			var dish = _wanted >= 0 ? Visit.Snack == Snack.Dish : stays && _chef > 0 && _dishTaste > 0 && Chance.Of(s.CustomerNumber, 242) < DishShare * _chef * _dishTaste * DishHours[hour];
+			if (dish && (lacks = Lacks(Catalog.DishRecipe, false)) >= 0)
+			{
+				SoldOut(lacks);
+				dish = false;
+			}
 			var chance = (stays ? 0.30 * _waiterFactor : 0.12) * _suggested * _dessertFactor * (s.FreshDesserts > 0 ? FreshDessertsFactor : 1) * _dessertTaste * DessertHours[hour];
-			var dessert = _wanted >= 0 ? Visit.Snack == Snack.Dessert : Chance.Unit(Chance.Mix(luck + 2)) < chance;
+			var dessert = _wanted >= 0 ? Visit.Snack == Snack.Dessert : !dish && Chance.Unit(Chance.Mix(luck + 2)) < chance;
 			if (dessert && (lacks = LacksDesserts()) >= 0)
 			{
 				SoldOut(lacks);
 				dessert = false;
 			}
-			var sandwich = _wanted >= 0 ? Visit.Snack == Snack.Sandwich : !dessert && _sandwichTaste > 0 && Chance.Of(s.CustomerNumber, 240) < SandwichShare * _sandwichTaste * SandwichHours[hour];
+			var sandwich = _wanted >= 0 ? Visit.Snack == Snack.Sandwich : !dish && !dessert && _sandwichTaste > 0 && Chance.Of(s.CustomerNumber, 240) < SandwichShare * _sandwichTaste * SandwichHours[hour];
 			if (sandwich && !_shelves[Sandwiches].Has(1 + Reserved(Sandwiches)))
 			{
 				SoldOut(Sandwiches);
@@ -657,9 +670,10 @@ namespace WebArtWork.CoffeeShop
 			order.Dessert = dessert;
 			order.WantsToStay = stays;
 			order.Sandwich = sandwich;
+			order.Dish = dish;
 			order.Price = PriceNow(_menu[line], hour);
 			// A guest who was told the price gets exactly that one.
-			var snack = !dessert && !sandwich ? null : _wanted >= 0 ? SnackLine(dessert ? Snack.Dessert : Snack.Sandwich) : SnackLine(dessert ? Snack.Dessert : Snack.Sandwich, Chance.Of(s.CustomerNumber, 241));
+			var snack = order.Food == Snack.None ? null : _wanted >= 0 ? SnackLine(order.Food) : SnackLine(order.Food, Chance.Of(s.CustomerNumber, 241));
 			order.SnackId = snack?.Id;
 			order.SnackPrice = snack != null ? SnackPriceNow(snack, hour) : 0;
 			order.Amount = order.Price + order.SnackPrice;
@@ -678,7 +692,7 @@ namespace WebArtWork.CoffeeShop
 			if (stays) s.SeatsBusy++;
 
 			var amount = order.Amount;
-			var ingredients = Use(order.Drink.Recipe, order.PlantMilk) + (order.Dessert ? TakeDessert() : order.Sandwich ? _shelves[Sandwiches].Take(1) : 0);
+			var ingredients = Use(order.Drink.Recipe, order.PlantMilk) + (order.Dessert ? TakeDessert() : order.Sandwich ? _shelves[Sandwiches].Take(1) : order.Dish ? Use(Catalog.DishRecipe, false) : 0);
 
 			Ring(order, unpaid, stays, personId);
 			Book(ref s.Today.Ingredients, ref s.Total.Ingredients, ingredients);
@@ -686,7 +700,7 @@ namespace WebArtWork.CoffeeShop
 			s.Today.Served++;
 			s.Total.Served++;
 			s.HourServed++;
-			return new Sale { Drink = order.Drink.Name, Dessert = order.Dessert, Sandwich = order.Sandwich, StaysInside = stays, Amount = amount, Unpaid = unpaid, Card = order.Card };
+			return new Sale { Drink = order.Drink.Name, Dessert = order.Dessert, Sandwich = order.Sandwich, Dish = order.Dish, StaysInside = stays, Amount = amount, Unpaid = unpaid, Card = order.Card };
 		}
 
 		void EndHour()

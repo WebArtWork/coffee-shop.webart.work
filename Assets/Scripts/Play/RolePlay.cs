@@ -67,6 +67,27 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The next place is marked and the step is written in the list.</summary>
 		public bool Guided => Playing && (Job.Showing || Job.Help == Help.Tell || Stuck);
 
+		/// <summary>
+		/// What the player thinks: what to do next when nobody is here to say it. The devices only show the business. Null when
+		/// somebody else speaks or there is nothing to think about.
+		/// </summary>
+		public (string Title, string Text)? Thought
+		{
+			get
+			{
+				if (!Playing || Paused || OnDevice || Job.Showing) return null;
+				var step = Job.Step;
+				if (step?.Spot == Spot.Cleaning && Job.Asking) return (Say.It("You think"), step.Question.Text);
+				if (Mentor.Line != null) return null;
+				if (step == null) return string.IsNullOrEmpty(Job.Waiting) ? ((string, string)?)null : (Say.It("You think"), Job.Waiting);
+				if (step.Says != null || step.InApp) return null;
+				var guest = Job is ClientJob;
+				if (guest && step.Kind == StepKind.Choose) return (Say.It("You think"), step.Question.Text);
+				if (Job.Running || Job.Asking || !(guest || Stuck)) return null;
+				return (step.Text, step.Tip ?? "");
+			}
+		}
+
 		public event Action Started;
 		public event Action<ShiftSummary> Ended;
 		public event Action<WorkResult> TaskFinished;
@@ -90,7 +111,11 @@ namespace WebArtWork.CoffeeShop
 			_idle = 0f;
 			if (Mentor == null) Mentor = new Mentor(this);
 			Job.Marked += Mentor.Judged;
-			if (Job is GuestJob guests) guests.GuestIsHere = () => Game.Crowd.HeldIsHere;
+			if (Job is GuestJob guests)
+			{
+				guests.GuestIsHere = () => Game.Business.MyOrder?.Way != VisitWay.Queue || Game.Crowd.HeldIsHere;
+				guests.PutGuest = table => Game.Crowd.PutHeld(table, TablePlaces());
+			}
 			if (Job is ClientJob client)
 			{
 				client.Joined += Game.Crowd.JoinPlayer;
@@ -103,6 +128,7 @@ namespace WebArtWork.CoffeeShop
 				client.FreeTable = () => Game.Crowd.KeepTable(TablePlaces());
 			}
 			if (Job is WaiterJob waiter) waiter.BusyTable = BusyTable;
+			if (Job is ChefJob chef) chef.BusyTable = BusyTable;
 			Job.StepDone += OnStepDone;
 			Job.Finished += OnFinished;
 			Arrange(layout.Plan);
@@ -111,7 +137,8 @@ namespace WebArtWork.CoffeeShop
 			_spots.AddRange(Stains);
 			_spots.AddRange(Guests);
 			if (roleId == RoleIds.Client) AddGuestPlaces();
-			if (roleId == RoleIds.Client || roleId == RoleIds.Waiter) AddShelf(layout.Plan);
+			var staff = roleId == RoleIds.Barista || roleId == RoleIds.Chef;
+			if (staff || roleId == RoleIds.Client || roleId == RoleIds.Waiter) AddShelf(layout.Plan, staff);
 
 			_overheadView = Lens.fieldOfView;
 			_overheadNear = Lens.nearClipPlane;
@@ -167,14 +194,14 @@ namespace WebArtWork.CoffeeShop
 
 		WorkSpot _shelf, _exit;
 
-		void AddShelf(ShopPlan plan)
+		void AddShelf(ShopPlan plan, bool staff)
 		{
 			if (_shelf == null)
 			{
 				_shelf = Make(Spot.Shelf);
 				_exit = Make(Spot.Exit);
 			}
-			_shelf.Stand = plan.Pickup.Stand;
+			_shelf.Stand = staff ? plan.PickupInside : plan.Pickup.Stand;
 			_shelf.transform.position = plan.Pickup.At + Vector3.up * 0.12f;
 			var door = plan.LookIn();
 			_exit.Stand = door[1];

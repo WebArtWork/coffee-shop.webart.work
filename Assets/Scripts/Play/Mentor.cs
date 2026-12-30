@@ -45,6 +45,9 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
+		/// <summary>The words are about the step to do now, not only kind.</summary>
+		public bool Teaches => Job?.Step?.Tip != null && Line == Job.Step.Tip;
+
 		public void Begin(string roleId, Vector3 start)
 		{
 			var business = _play.Game.Business;

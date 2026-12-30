@@ -271,9 +271,6 @@ namespace WebArtWork.CoffeeShop
 				yield return Shot("c1-manager-menu");
 				Press("Add item");
 				yield return Shot("c1-manager-new-item");
-				Press("Menu back");
-				Press("Shop stock");
-				yield return Shot("c1-manager-stock");
 			}
 			foreach (var app in GameScreens.AppsOf(RoleIds.Owner))
 			{
@@ -296,7 +293,23 @@ namespace WebArtWork.CoffeeShop
 			Press("In your shop");
 			yield return Shot("c4-crm-shop");
 			_screens.Open(GameScreens.Place.None);
-			foreach (var id in new[] { RoleIds.Cashier, RoleIds.Barista, RoleIds.Waiter, RoleIds.Cleaner, RoleIds.Manager, RoleIds.Purchasing, RoleIds.Owner })
+			foreach (var id in new[] { RoleIds.Barista, RoleIds.PastryCook, RoleIds.Chef, RoleIds.Purchasing })
+				foreach (var app in GameScreens.AppsOf(id))
+				{
+					if (app == GameScreens.Place.Page) continue;
+					_screens.OpenDevice(id, app);
+					yield return Shot("c4-" + id + "-" + app);
+				}
+			_screens.Open(GameScreens.Place.Work);
+			yield return Shot("c4-work");
+			_screens.Open(GameScreens.Place.Team);
+			yield return Shot("c4-team");
+			_screens.Open(GameScreens.Place.None);
+			_screens.Open(GameScreens.Place.Team);
+			Press("Team people");
+			yield return Shot("c4-team-people");
+			_screens.Open(GameScreens.Place.None);
+			foreach (var id in new[] { RoleIds.Cashier, RoleIds.Barista, RoleIds.PastryCook, RoleIds.Chef, RoleIds.Waiter, RoleIds.Cleaner, RoleIds.Manager, RoleIds.Purchasing, RoleIds.Accountant, RoleIds.Marketing, RoleIds.Owner })
 			{
 				business.MarkShown(id);
 				while (business.IsNight) business.Advance(30);
@@ -310,8 +323,14 @@ namespace WebArtWork.CoffeeShop
 					yield return Shot("c5-" + id + "-" + step, 1.2f);
 					var at = play.Job.Step;
 					end = Time.realtimeSinceStartup + 8f;
+					var asked = false;
 					while (play.Playing && play.Job.Step == at && at != null && Time.realtimeSinceStartup < end)
 					{
+						if (play.Job.Asking && !asked)
+						{
+							asked = true;
+							yield return Shot("c5-" + id + "-" + step + "-ask", 0.6f);
+						}
 						AutoWorker.Work(play);
 						yield return null;
 					}
@@ -319,6 +338,11 @@ namespace WebArtWork.CoffeeShop
 				if (id == RoleIds.Owner) yield return Shot("c5-owner-0", 1.2f);
 				if (RoleDevices.Of(id) == RoleDevices.Kind.Screen)
 				{
+					while (play.Job.Running && Time.realtimeSinceStartup < end + 10f)
+					{
+						AutoWorker.Work(play);
+						yield return null;
+					}
 					play.LookAt(_screens.DeviceScreen.transform.position);
 					yield return Shot("c5-" + id + "-screen", 0.4f);
 				}
@@ -850,7 +874,7 @@ namespace WebArtWork.CoffeeShop
 			_game.ShowGoods();
 			_game.SetPrice("latte", 105);
 			yield return Shot("m4-long");
-			Press("Shop stock");
+			Press("App Stock");
 			yield return Shot("m5-stock");
 			_screens.Open(GameScreens.Place.None);
 			yield return Shot("m6-board", 1f);
@@ -872,7 +896,7 @@ namespace WebArtWork.CoffeeShop
 			business.Advance(Business.DayTicks * 9 + 200);
 			_screens.Open(GameScreens.Place.Shop);
 			yield return Shot("g1-shop");
-			Press("Shop stock");
+			Press("App Stock");
 			yield return Shot("g2-stock");
 			business.State.Stock.Find(s => s.Id == GoodsIds.Milk).Batches.Clear();
 			business.State.Stock.Find(s => s.Id == GoodsIds.Desserts).Batches.Clear();

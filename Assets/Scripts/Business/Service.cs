@@ -89,6 +89,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Who does nothing at this minute, and when that changes next.</summary>
 		void LookAtTeam()
 		{
+			CloseTheKitchen();
 			SeeWhoIsHere();
 			_askedRole = null;
 			_baristasCoffee = -1;

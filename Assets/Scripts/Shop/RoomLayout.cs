@@ -351,7 +351,7 @@ namespace WebArtWork.CoffeeShop
 					var at = top.Floor + Right(top) * x;
 					if (FreeTop(at, 0.1f) != null) places.Add((top, at));
 				}
-			var things = new[] { CoffeeShop.Spot.Bowl, CoffeeShop.Spot.Flour, CoffeeShop.Spot.Eggs, CoffeeShop.Spot.Butter, CoffeeShop.Spot.Sugar, CoffeeShop.Spot.Kettle };
+			var things = new[] { CoffeeShop.Spot.Bowl, CoffeeShop.Spot.Flour, CoffeeShop.Spot.Eggs, CoffeeShop.Spot.Butter, CoffeeShop.Spot.Sugar, CoffeeShop.Spot.Kettle, CoffeeShop.Spot.Pastries, CoffeeShop.Spot.Cake, CoffeeShop.Spot.Cream, CoffeeShop.Spot.IceCream };
 			for (var i = 0; i < things.Length; i++)
 			{
 				if (i < places.Count)

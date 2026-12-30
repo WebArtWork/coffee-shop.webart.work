@@ -17,7 +17,7 @@ namespace WebArtWork.CoffeeShop
 		public OverheadCamera Overhead;
 		public Camera Lens;
 
-		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu, Page, Alerts, Visit, Service, Brand, Posts, Dashboard }
+		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu, Page, Alerts, Visit, Service, Brand, Posts, Dashboard, Stock, Recipes }
 
 		/// <summary>What the bar at the bottom opens. The shop, the reports and the alerts are on the tablets of the manager and the owner, the page on the device of everybody.
 		/// The brand is on those of the owner, the manager and the marketing specialist.</summary>
@@ -33,10 +33,14 @@ namespace WebArtWork.CoffeeShop
 		{
 			switch (roleId)
 			{
-				case RoleIds.Manager: return new[] { Place.Dashboard, Place.Shop, Place.Brand, Place.Posts, Place.Alerts, Place.Page };
-				case RoleIds.Owner: return new[] { Place.Dashboard, Place.Reports, Place.Brand, Place.Posts, Place.Alerts, Place.Service, Place.Page };
+				case RoleIds.Manager: return new[] { Place.Dashboard, Place.Shop, Place.Stock, Place.Brand, Place.Posts, Place.Alerts, Place.Page };
+				case RoleIds.Owner: return new[] { Place.Dashboard, Place.Reports, Place.Stock, Place.Brand, Place.Posts, Place.Alerts, Place.Service, Place.Page };
 				case RoleIds.Marketing: return new[] { Place.Page, Place.Posts, Place.Brand };
 				case RoleIds.Client: return new[] { Place.Visit, Place.Page };
+				case RoleIds.Purchasing: return new[] { Place.Stock, Place.Page };
+				case RoleIds.Barista:
+				case RoleIds.PastryCook:
+				case RoleIds.Chef: return new[] { Place.Recipes, Place.Page };
 				default: return new[] { Place.Page };
 			}
 		}
@@ -272,7 +276,7 @@ namespace WebArtWork.CoffeeShop
 			Current = place;
 			Game.Play.OnDevice = false;
 			// These have no other place than a device.
-			Holder = place == Place.Shop ? RoleIds.Manager : place == Place.Dashboard || place == Place.Reports || place == Place.Alerts || place == Place.Service || place == Place.Brand ? RoleIds.Owner : place == Place.Visit ? RoleIds.Client : place == Place.Page || place == Place.Posts ? RoleIds.Marketing : null;
+			Holder = place == Place.Shop || place == Place.Stock ? RoleIds.Manager : place == Place.Dashboard || place == Place.Reports || place == Place.Alerts || place == Place.Service || place == Place.Brand ? RoleIds.Owner : place == Place.Visit ? RoleIds.Client : place == Place.Page || place == Place.Posts ? RoleIds.Marketing : null;
 			Game.EndPreview();
 			Rebuild();
 		}
@@ -294,7 +298,7 @@ namespace WebArtWork.CoffeeShop
 			var business = Game.Business;
 			var fresh = app == Place.Alerts ? business.State.Journal.UnseenFailures : app == Place.Page ? business.State.Reviews.Unseen : 0;
 			if (fresh > 0) return fresh > 99 ? "99" : fresh.ToString();
-			return app == Place.Shop && business.SomethingRunsOut || app == Place.Reports && business.HasLateBill ? "!" : "";
+			return app == Place.Stock && business.SomethingRunsOut || app == Place.Reports && business.HasLateBill ? "!" : "";
 		}
 
 		Handheld _device;
@@ -350,6 +354,7 @@ namespace WebArtWork.CoffeeShop
 			if (_alert != null) Destroy(_alert.gameObject);
 			_alert = null;
 			_alertId = null;
+			ShowAlert();
 			_panelLive?.Invoke();
 			// The message, when there is one, stays above everything.
 			if (_message != null) _message.SetAsLastSibling();

@@ -69,11 +69,11 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < Catalog.Roles.Count; i++)
 			{
 				var role = Catalog.Roles[i];
-				var button = _kit.Button(panel, Say.It(role.Name) + "\n" + Say.It("{0} of {1}", Business.Count(role.Id), Business.TeamLimit(role)), Left, top + i * step, 178, step - 5f, role.Id == _role ? UiKit.Look.Primary : UiKit.Look.Quiet, () =>
+				var button = _kit.Button(panel, Say.It(role.Name) + "\n" + Say.It("{0} of {1}", Business.Count(role.Id), Business.TeamLimit(role)), Left, top + i * step, 178, step - 4f, role.Id == _role ? UiKit.Look.Primary : UiKit.Look.Quiet, () =>
 				{
 					_role = role.Id;
 					rebuild();
-				}, 21);
+				}, step < 60f ? 18 : 20);
 				button.name = "Role " + role.Id;
 			}
 		}
@@ -85,7 +85,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			const float top = 262f, x = Left + 190f, width = Inner - 190f, high = 116f;
 			KamianetsPanel.Head(_kit, _kit.Card("Kamianets", panel, Left, 162, Inner, 90, Palette.Oat), Inner, 70);
-			Roles(panel, top, 58f, rebuild);
+			Roles(panel, top, 51f, rebuild);
 			var role = Catalog.Role(_role);
 			_kit.Text(panel, role.Name, x, top - 2, 270, 36, 27, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			var people = Business.Candidates(_role);
@@ -126,7 +126,7 @@ namespace WebArtWork.CoffeeShop
 
 		Action People(RectTransform panel, Action rebuild, Action hire)
 		{
-			Roles(panel, 164f, 69f, rebuild);
+			Roles(panel, 164f, 61f, rebuild);
 			var chosen = Catalog.Role(_role);
 			const float x = Left + 190f;
 			const float width = Inner - 190f;

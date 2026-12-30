@@ -14,13 +14,14 @@ namespace WebArtWork.CoffeeShop
 		public static readonly IReadOnlyList<Skill> Skills = Catalog.Drinks.Select(d => Make(RoleIds.Barista, d.Name, 10))
 			.Concat(new[] { Make(RoleIds.Cashier, "Card payment", 10), Make(RoleIds.Cashier, "Cash and change", 10) })
 			.Append(Make(RoleIds.Manager, "Solving problems", 5))
-			// One time in the oven is six desserts.
+			// One task is six desserts.
 			.Concat(PastryCookJob.Desserts.Select(name => Make(RoleIds.PastryCook, name, 3)))
 			.Append(Make(RoleIds.Purchasing, "Counting and ordering", 5))
 			.Append(Make(RoleIds.Accountant, "Keeping the books", 5))
 			.Append(Make(RoleIds.Marketing, "Photos and posts", 5))
 			.Append(Make(RoleIds.Cleaner, "Safe cleaning", 5))
 			.Append(Make(RoleIds.Waiter, "Table service", 5))
+			.Concat(ChefJob.Dishes.Select(name => Make(RoleIds.Chef, name, 3)))
 			.ToArray();
 
 		static Skill Make(string role, string name, int needed) => new Skill { Id = role + "/" + name, RoleId = role, Name = name, Needed = needed };

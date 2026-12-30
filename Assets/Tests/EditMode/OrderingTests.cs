@@ -115,7 +115,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				business.Advance(1);
 				var order = business.MyOrder;
 				if (order == null) continue;
-				var had = order.Dessert || order.Sandwich;
+				var had = order.Food != Snack.None;
 				if (had) Assert.AreEqual(Snack.None, order.Suits);
 				Assert.IsFalse(business.Suggest(order.Suits == Snack.Dessert ? Snack.Sandwich : Snack.Dessert));
 				if (order.Suits != Snack.None)

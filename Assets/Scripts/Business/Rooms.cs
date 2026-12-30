@@ -86,7 +86,8 @@ namespace WebArtWork.CoffeeShop
 			{
 				case RoleIds.Barista: return room.HasMachine ? null : "This interior has no coffee machine";
 				case RoleIds.Cashier: return room.HasTill ? null : "This interior has no till";
-				case RoleIds.PastryCook: return room.HasWorktop ? null : "This interior has no worktop";
+				case RoleIds.PastryCook:
+				case RoleIds.Chef: return room.HasWorktop ? null : "This interior has no worktop";
 				case RoleIds.Purchasing: return room.HasStock ? null : "This interior has no stock shelf";
 				case RoleIds.Accountant:
 				case RoleIds.Marketing: return room.Desks > 0 ? null : "This interior has no desk";

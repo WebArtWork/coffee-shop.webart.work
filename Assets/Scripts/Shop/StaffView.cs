@@ -132,6 +132,7 @@ namespace WebArtWork.CoffeeShop
 				case RoleIds.Barista: Stand(view, _plan.Baristas[index % _plan.Baristas.Length], true); break;
 				case RoleIds.Cashier: Stand(view, _plan.Cashiers[index % _plan.Cashiers.Length], true); break;
 				case RoleIds.PastryCook: Stand(view, _plan.PastryCook, true); break;
+				case RoleIds.Chef: Stand(view, _plan.Chef, true); break;
 				case RoleIds.Manager: Stand(view, _plan.Manager, false); break;
 				case RoleIds.Accountant: Stand(view, _plan.Desks[0], true); break;
 				case RoleIds.Marketing: Stand(view, _plan.Desks[1], true); break;

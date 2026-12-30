@@ -276,7 +276,7 @@ namespace WebArtWork.CoffeeShop.Tests
 
 		static WorkResult Finish(Business business, double quality, Skill skill)
 		{
-			for (var i = 0; i < 5000 && business.MyOrder == null && business.TableOrder == null && (skill.RoleId == RoleIds.Barista || skill.RoleId == RoleIds.Cashier || skill.RoleId == RoleIds.Waiter); i++)
+			for (var i = 0; i < 5000 && business.MyOrder == null && business.TableOrder == null && (skill.RoleId == RoleIds.Barista || skill.RoleId == RoleIds.Cashier || skill.RoleId == RoleIds.Waiter || skill.RoleId == RoleIds.Chef); i++)
 			{
 				business.WantsOrder = true;
 				business.Advance(1);

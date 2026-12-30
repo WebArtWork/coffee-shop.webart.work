@@ -21,9 +21,10 @@ namespace WebArtWork.CoffeeShop
 		readonly PagePanel _page;
 		readonly JournalPanel _journal;
 		readonly StockPanel _stock;
+		readonly RecipesPanel _recipes;
 		readonly TeamPanel _team;
 		readonly MenuPanel _menu;
-		/// <summary>The open tab of the shop: doors, menu, stock.</summary>
+		/// <summary>The open tab of the shop: doors, menu.</summary>
 		int _shop;
 		readonly ReceiptsPanel _receipts;
 		readonly BillsPanel _bills;
@@ -60,6 +61,7 @@ namespace WebArtWork.CoffeeShop
 			_game = game;
 			_journal = new JournalPanel(kit, game);
 			_stock = new StockPanel(kit, game);
+			_recipes = new RecipesPanel(kit, game);
 			_team = new TeamPanel(kit, game);
 			_menu = new MenuPanel(kit, game);
 			_receipts = new ReceiptsPanel(kit, game);
@@ -84,12 +86,15 @@ namespace WebArtWork.CoffeeShop
 				case GameScreens.Place.Dashboard:
 					Title(panel, "Dashboard", BrandView.NameOf(Business) + ", " + Business.Written(Business.Day));
 					var owner = Holder == RoleIds.Owner;
-					return _dashboard.Fill(panel, Left, 112, Inner, owner, rebuild, owner ? null : (Action)(() =>
-					{
-						_shop = 2;
-						Go?.Invoke(GameScreens.Place.Shop);
-					}));
+					return _dashboard.Fill(panel, Left, 112, Inner, owner, rebuild, () => Go?.Invoke(GameScreens.Place.Stock));
 				case GameScreens.Place.Shop: return Shop(panel, rebuild);
+				case GameScreens.Place.Stock:
+					Title(panel, "Stock", _stock.About());
+					var margin = panel.sizeDelta.x < Width ? 20f : Left;
+					return _stock.Fill(panel, margin, 112, panel.sizeDelta.x - margin * 2f, rebuild);
+				case GameScreens.Place.Recipes:
+					Title(panel, "Recipes", "What goes into each of them.");
+					return _recipes.Fill(panel, 20, 112, panel.sizeDelta.x - 40, Holder);
 				case GameScreens.Place.Page: return _page.Fill(panel, rebuild);
 				case GameScreens.Place.Team: return _team.Fill(panel, rebuild);
 				case GameScreens.Place.Software: return Software(panel, rebuild);
@@ -143,11 +148,13 @@ namespace WebArtWork.CoffeeShop
 			};
 		}
 
+		static readonly float RoleStep = Mathf.Min(61f, (Height - 113f - 8f) / (Catalog.Visitors.Count + Catalog.Roles.Count));
+
 		void Person(RectTransform panel, Role role, ref float y, List<Action> live)
 		{
 			var visitor = Catalog.IsVisitor(role.Id);
-			var card = _kit.Card("Work", panel, Left, y, Inner, 57, Palette.Oat);
-			y += 61f;
+			var card = _kit.Card("Work", panel, Left, y, Inner, RoleStep - 4f, Palette.Oat);
+			y += RoleStep;
 			var tablet = RoleDevices.HasAlerts(role.Id);
 			var room = Inner - 20f - 290f;
 			_kit.Text(card, role.Name, 20, 2, visitor ? room : 300, 28, 24, Palette.Ink, TextAnchor.MiddleLeft, true, false);
@@ -280,9 +287,9 @@ namespace WebArtWork.CoffeeShop
 		Action Shop(RectTransform panel, Action rebuild)
 		{
 			var state = Business.State;
-			Title(panel, "Shop", _shop == 1 ? _menu.About() : _shop == 2 ? _stock.About() : "Closing the shop stops the clock: no sales and no costs.");
-			const float part = (Inner - 16f) / 3f;
-			var names = new[] { "Doors", "Menu", "Stock" };
+			Title(panel, "Shop", _shop == 1 ? _menu.About() : "Closing the shop stops the clock: no sales and no costs.");
+			const float part = (Inner - 8f) / 2f;
+			var names = new[] { "Doors", "Menu" };
 			var tabs = new Button[names.Length];
 			for (var i = 0; i < names.Length; i++)
 			{
@@ -294,15 +301,9 @@ namespace WebArtWork.CoffeeShop
 				}, 24);
 				tabs[i].name = "Shop " + names[i].ToLowerInvariant();
 			}
-			void Mark() => UiKit.SetState(tabs[2], true, _shop == 2 ? UiKit.Look.Primary : Business.SomethingRunsOut ? UiKit.Look.Danger : UiKit.Look.Quiet, Business.SomethingRunsOut ? "Stock (!)" : "Stock");
 			if (_shop > 0)
 			{
-				var goods = _shop == 1 ? _menu.Fill(panel, Left, 164, Inner, rebuild) : _stock.Fill(panel, Left, 168, Inner, rebuild);
-				return () =>
-				{
-					Mark();
-					goods();
-				};
+				return _menu.Fill(panel, Left, 164, Inner, rebuild);
 			}
 
 			var open = _kit.Button(panel, "", Left, 168, Inner, 66, UiKit.Look.Primary, () =>
@@ -325,7 +326,6 @@ namespace WebArtWork.CoffeeShop
 
 			return () =>
 			{
-				Mark();
 				if (state.Open) UiKit.SetState(open, true, UiKit.Look.Danger, "Close the shop");
 				else UiKit.SetState(open, Business.CanOpen, UiKit.Look.Primary, Business.CanOpen ? "Open the shop" : Business.CurrentInterior == null ? "Choose an interior first" : "Choose a Waiter Cloud plan first");
 				UiBuilder.SetText(want, Say.It("about {0}", UiKit.Whole(Business.CustomersPerDay)));
@@ -472,9 +472,11 @@ namespace WebArtWork.CoffeeShop
 			_kit.Text(panel, "Waiter Cloud in your shop today", Left, 332, Inner, 40, 27, Palette.Brand, TextAnchor.MiddleLeft, true, false);
 			var rows = new[]
 			{
-				("Barista", "The order screen over the coffee machine: what to make next."),
+				("Barista", "The order screen over the coffee machine: what to make and where to put it."),
 				("Cashier", "The till beside the guest: the order and the queue."),
-				("Pastry cook", "The tablet on the wall: the recipe, step by step."),
+				("Pastry cook", "The tablet on the wall: what the display needs next."),
+				("Chef", "The kitchen screen: what to cook and for which table."),
+				("Waiter", "The phone: the tables, who calls and who has ordered."),
 				("Cleaner", "The watch: where to clean, and how far it is."),
 				("Manager", "The tablet: menu, stock and alerts."),
 				("Owner", "The tablet: reports, bills and alerts."),
@@ -482,10 +484,10 @@ namespace WebArtWork.CoffeeShop
 			};
 			for (var i = 0; i < rows.Length; i++)
 			{
-				var y = 376 + i * 57;
-				if (i % 2 == 0) _kit.Stripe(panel, Left - 10, y, Inner + 20, 54);
-				_kit.Text(panel, rows[i].Item1, Left + 4, y, 170, 54, 24, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-				_kit.Text(panel, rows[i].Item2, Left + 184, y, Inner - 190, 54, 22, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+				var y = 374 + i * 45;
+				if (i % 2 == 0) _kit.Stripe(panel, Left - 10, y, Inner + 20, 43);
+				_kit.Text(panel, rows[i].Item1, Left + 4, y, 170, 43, 23, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+				_kit.Text(panel, rows[i].Item2, Left + 184, y, Inner - 190, 43, 20, Palette.Ink, TextAnchor.MiddleLeft, false, false);
 			}
 			return null;
 		}

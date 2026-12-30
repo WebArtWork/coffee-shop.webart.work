@@ -50,7 +50,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(25, Timings.Espresso.From);
 			Assert.AreEqual(30, Timings.Espresso.To);
 			// No machine keeps the player longer than a guest waits.
-			foreach (var time in new[] { Timings.Tea, Timings.Brownies, Timings.CappuccinoMilk, Timings.Grind }) Assert.Less(time.GoodAfter, 15);
+			foreach (var time in new[] { Timings.Tea, Timings.Pancakes, Timings.Warm, Timings.CappuccinoMilk, Timings.Grind }) Assert.Less(time.GoodAfter, 15);
 		}
 
 		[Test]

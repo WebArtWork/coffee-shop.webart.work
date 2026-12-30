@@ -488,6 +488,18 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 **Traps:** the player in the queue is a person without a body (`PersonView.Unseen`), so other people keep their places. `Spot.Queue` and `Spot.Pickup` are made by `RolePlay` and exist in no room.
 
+**Decision of the owner (2026-12-30), devices show the business and people explain the work:**
+
+1. Waiter Cloud is a CRM. Steps of the work are useless there. A colleague says them while you are new, or you think them yourself. Recipes (what goes into an item) may help and are an app.
+2. The order screen is fixed over the coffee machine. It says what to make and where to put it: 1 the queue, 2 online orders, 3 a table. With a waiter, orders for tables go to place 2.
+3. The pastry cook bakes nothing in the shop: fills croissants, cuts cakes, fills ice cream, and can work part time. Without one the barista cuts.
+4. A chef cooks for guests at the tables. Some coffee shops have a full kitchen.
+5. Purchasing is not a must: the manager or the owner orders in the program.
+
+**Done, 2026-12-30:** all five. A guest chooses the way to order in a thought, and the phone comes out only to order. Counting stock, sorting bills and writing posts are pages of the app. `Stock` is an app of its own for the manager, the owner and the purchasing manager. Wage (1,500 a day), price of a dish (240) and the share of guests who eat are game numbers without a source, set so that a chef pays off in a full shop. Ask a real cafe.
+
+**Open:** dishes are one line of the menu with one price. Ice cream and cakes are one line too.
+
 **Open:** pressing real buttons on the till and the order screen instead of near them. The website of the game still describes the programs of version 0.1.0: change it with the next release.
 
 ---

@@ -36,7 +36,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				Assert.AreEqual(ledger.Served, receipts.Count);
 				Assert.AreEqual(ledger.CardSales, receipts.Where(r => r.Payment == PaymentKind.Card).Sum(r => r.Total), 0.001);
 				Assert.AreEqual(ledger.CardSales * Catalog.CardFee, ledger.CardFees, 0.0051);
-				Assert.AreEqual(ledger.Served, ledger.Sold.Where(s => s.Id != Business.DessertLine).Sum(s => s.Count));
+				Assert.AreEqual(ledger.Served, ledger.Sold.Where(s => s.Id != Business.DessertLine && s.Id != Business.DishLine).Sum(s => s.Count));
 				foreach (var receipt in receipts) Assert.AreEqual(receipt.Total, receipt.Lines.Sum(l => l.Price) - receipt.Discount, 0.001);
 			}
 		}
