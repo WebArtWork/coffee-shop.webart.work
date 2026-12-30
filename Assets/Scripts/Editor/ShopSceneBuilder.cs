@@ -47,7 +47,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			game.Layouts = layouts.ToArray();
 			game.Places = places;
 			game.Weather = BuildWeather(world);
-			game.Weather.Grass = BuildGrass(world, places);
+			BuildGrass(world, places);
 			game.Terrace = BuildTerrace(world);
 			var basis = ShapeKit.Paint(Palette.Cream);
 

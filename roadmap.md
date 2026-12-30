@@ -563,9 +563,9 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 **Done:** every building, car, lamp, train, bus stop, playground, flower box, pavement sign and terrace table, 16 models from Meshy, and five trees and plants made from our old models. `StreetModels` puts a model from `Assets/Models/Street` into the scene: a shape (`id.glb`), its colours (`id.jpg`) and its small bumps (`id-normal.jpg`, not for plants). A car in another colour is only another picture. Pictures are at most 2048 pixels, 1024 on phones.
 
-**Grass:** `ShopSceneBuilder.Grass.cs` makes the lawns behind and beside the shop: ground with a drawn picture, squares of short blades that go away under the snow, and taller tufts that look out of it. A VRoom room hides the grass that would grow in it.
+**Grass:** `ShopSceneBuilder.Grass.cs` makes the lawns behind and beside the shop: ground with a drawn picture, squares of short blades, and taller tufts between them. Snow lies thin and in patches there, so the lawns are green in winter too (owner, 2026-12-30). A VRoom room hides the grass that would grow in it.
 
-**Look at it:** the photo tour with `-streets` takes the same nine pictures of every street, so a new model can be compared with what stood there before.
+**Look at it:** the photo tour with `-streets` takes the same ten pictures of every street, so a new model can be compared with what stood there before.
 
 **Open:** publishing the models in Assetra, and the speed on a real phone.
 

@@ -914,6 +914,9 @@ namespace WebArtWork.CoffeeShop
 				lens.transform.SetPositionAndRotation(above, Quaternion.LookRotation(new Vector3(0f, 0f, 1f) - above));
 				_game.Weather.Show(Weather.Snow, -5);
 				yield return Shot(view.LocationId + "-8-snow", 0.3f);
+				_game.DayLight.Show(20);
+				yield return Shot(view.LocationId + "-9-snow-evening", 0.3f);
+				_game.DayLight.Show(12);
 				_game.Weather.Show(Weather.Sun, 10);
 				_game.enabled = true;
 				_game.DayLight.enabled = true;

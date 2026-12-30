@@ -220,13 +220,21 @@ namespace WebArtWork.CoffeeShop.EditorTools
 		}
 
 		/// <summary>The ground of a lawn, one picture for every five metres.</summary>
-		public static Material Lawn() => _lawn != null ? _lawn : _lawn = Textured("Lawn", Draw("Lawn", (x, y, random) =>
+		public static Material Lawn() => _lawn != null ? _lawn : _lawn = Textured("Lawn", Draw("Lawn", LawnPixel), Vector2.one / 5f, 0.04f);
+
+		/// <summary>The same ground with thin snow: white in patches, green between them.</summary>
+		public static Material SnowyLawn() => Textured("LawnSnow", Draw("LawnSnow", (x, y, random) =>
+		{
+			var snow = 0.55f * Smooth(x + 17, y + 60, 128) + 0.3f * Smooth(x + 80, y + 5, 32) + 0.15f * Smooth(x, y + 33, 8);
+			return Color.Lerp(LawnPixel(x, y, random), Color.white * 0.97f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 0.64f, snow)));
+		}), Vector2.one / 5f, 0.04f);
+
+		static Color LawnPixel(int x, int y, System.Random random)
 		{
 			// Large and small patches; both wrap, so the picture repeats without a seam.
 			var patch = 0.6f * Smooth(x, y, 128) + 0.4f * Smooth(x + 40, y + 90, 32);
-			var colour = Color.Lerp(Palette.GrassDark, Palette.Grass, patch);
-			return colour * (0.84f + 0.3f * (float)random.NextDouble());
-		}), Vector2.one / 5f, 0.04f);
+			return Color.Lerp(Palette.GrassDark, Palette.Grass, patch) * (0.84f + 0.3f * (float)random.NextDouble());
+		}
 
 		/// <summary>Dark at the root and light at the tip; from left to right the blades get drier.</summary>
 		public static Material GrassBlades()

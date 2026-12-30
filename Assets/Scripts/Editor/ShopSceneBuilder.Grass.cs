@@ -6,8 +6,8 @@ using UnityEngine.Rendering;
 namespace WebArtWork.CoffeeShop.EditorTools
 {
 	/// <summary>
-	/// The lawns: ground with a drawn picture, squares of short blades that lie under the snow in winter, and taller tufts
-	/// that look out of it. Every square has an id, so a room of VRoom makes place for itself between them.
+	/// The lawns: ground with a drawn picture, squares of short blades, and taller tufts between them.
+	/// Snow lies thin on it, so the lawns are green in winter too. Every square has an id, so a room of VRoom makes place for itself between them.
 	/// </summary>
 	public static partial class ShopSceneBuilder
 	{
@@ -36,25 +36,17 @@ namespace WebArtWork.CoffeeShop.EditorTools
 		}
 
 		/// <summary>Blades on all lawns, and tufts between them.</summary>
-		/// <returns>The groups with short blades, which the snow covers.</returns>
-		static GameObject[] BuildGrass(Transform world, PlaceView[] places)
+		static void BuildGrass(Transform world, PlaceView[] places)
 		{
 			var random = new System.Random(11);
-			var covered = new List<GameObject>();
-			Transform Short(Transform parent)
-			{
-				var group = ShapeKit.Group(parent, "Grass");
-				covered.Add(group.gameObject);
-				return group;
-			}
-			var everywhere = Short(world);
+			var everywhere = ShapeKit.Group(world, "Grass");
 			var tufts = ShapeKit.Group(world, "Tufts");
 			var ownBlades = new List<Transform>();
 			var ownTufts = new List<Transform>();
 			foreach (var place in places)
 			{
 				if (place.LocationId == LocationIds.Estate) continue;
-				ownBlades.Add(Short(place.transform));
+				ownBlades.Add(ShapeKit.Group(place.transform, "Grass"));
 				ownTufts.Add(ShapeKit.Group(place.transform, "Tufts"));
 			}
 
@@ -70,7 +62,6 @@ namespace WebArtWork.CoffeeShop.EditorTools
 				foreach (var parent in taken ? ownTufts : new List<Transform> { tufts })
 					Blades(parent, "Tuft", ShapeKit.GrassTuft(kind), spot, yaw);
 			}
-			return covered.ToArray();
 		}
 
 		static IEnumerable<Vector2> Squares()

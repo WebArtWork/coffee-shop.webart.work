@@ -671,11 +671,12 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return GoTo(Find(d => d.Weather == Weather.Snow && d.Degrees < 0), 0);
 			Assert.IsTrue(_game.Weather.Snow[0].gameObject.activeSelf);
 			Assert.IsFalse(_game.Weather.Rain[0].gameObject.activeSelf);
-			Assert.IsTrue(_game.Weather.Grass.Length > 0 && _game.Weather.Grass.All(grass => !grass.activeSelf), "short grass lies under the snow");
+			Assert.IsTrue(_game.Weather.Cover.activeSelf);
+			Assert.IsTrue(GameObject.Find("World/Grass/Blades") != null, "grass looks out of the snow");
 			AssertUkrainian("Snow");
 			yield return GoTo(Find(d => d.Weather == Weather.Rain), 0);
 			Assert.IsTrue(_game.Weather.Rain[0].gameObject.activeSelf);
-			Assert.IsTrue(_game.Weather.Grass.All(grass => grass.activeSelf), "and is back without it");
+			Assert.IsFalse(_game.Weather.Cover.activeSelf);
 			var dark = Find(d => d.HasCut && d.CutFrom > 0);
 			yield return GoTo(dark, business.OutsideOn(dark).CutFrom * 60);
 			Assert.AreEqual(Supply.Closed, business.SupplyNow);
