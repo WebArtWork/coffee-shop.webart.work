@@ -112,10 +112,13 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			ShapeKit.Soft(street, "Pavement", new Vector3(0f, -0.2f, -1.6f), new Vector3(60f, 0.36f, 13.4f), Palette.Pavement, 0.03f);
 			ShapeKit.Soft(street, "Road", new Vector3(0f, -0.3f, -13f), new Vector3(60f, 0.3f, 9f), Palette.Road, 0.02f);
 			for (var x = -28; x <= 28; x += 4) ShapeKit.Soft(street, "Line", new Vector3(x, -0.145f, -13f), new Vector3(1.8f, 0.02f, 0.16f), Palette.Oat, 0.005f);
-			foreach (var x in new[] { -13f, -9.5f, 10.5f, 14f }) Tree(street, new Vector3(x, 0f, x < 0f ? 1.5f : 2.5f), 1f + Mathf.Abs(x % 3f) * 0.12f);
-			Tree(street, new Vector3(-10.5f, 0f, 7.5f), 1.3f);
-			Tree(street, new Vector3(3f, 0f, 9f), 1.4f);
-			Tree(street, new Vector3(-3.5f, 0f, 8.5f), 1.15f);
+			Tree(street, new Vector3(-13f, 0f, 1.5f), "chestnut", 1.1f);
+			Tree(street, new Vector3(-9.5f, 0f, 1.5f), "maple", 1f);
+			Tree(street, new Vector3(10.5f, 0f, 2.5f), "maple", 1.1f);
+			Tree(street, new Vector3(14f, 0f, 2.5f), "chestnut", 1.2f);
+			Tree(street, new Vector3(-10.5f, 0f, 7.5f), "chestnut", 1.3f);
+			Tree(street, new Vector3(3f, 0f, 9f), "maple", 1.3f);
+			Tree(street, new Vector3(-3.5f, 0f, 8.5f), "chestnut", 1.15f);
 			foreach (var x in new[] { -9.3f, 9.3f }) StreetLamp(street, new Vector3(x, 0f, -8f));
 
 			// A small terrace, so the street belongs to the shop.
@@ -124,35 +127,29 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			Planter(street, new Vector3(5f, 0f, -5.6f), 2.6f);
 		}
 
-		static void Tree(Transform parent, Vector3 position, float size)
-		{
-			var tree = ShapeKit.Group(parent, "Tree", position, position.x * 40f, "nature/tree");
-			tree.localScale = Vector3.one * size;
-			ShapeKit.Round(tree, "Trunk", new Vector3(0f, 0.7f, 0f), 0.26f, 1.6f, InteriorLook.Cozy.Wood);
-			ShapeKit.Ball(tree, "Crown", new Vector3(0f, 2.1f, 0f), new Vector3(1.9f, 1.7f, 1.9f), Palette.Leaf);
-			ShapeKit.Ball(tree, "Crown", new Vector3(0.55f, 2.6f, 0.2f), new Vector3(1.2f, 1.1f, 1.2f), Palette.Leaf);
-			ShapeKit.Ball(tree, "Crown", new Vector3(-0.5f, 1.8f, -0.4f), new Vector3(1.1f, 1f, 1.1f), Palette.LeafDark);
-		}
+		static void Tree(Transform parent, Vector3 position, string id, float size) =>
+			StreetModels.Place(ShapeKit.Group(parent, "Tree", position, 0f, "nature/" + id), id, size: size, yaw: position.x * 40f, smoothness: 0.05f);
 
 		static void StreetLamp(Transform parent, Vector3 position)
 		{
 			var lamp = ShapeKit.Group(parent, "StreetLamp", position, 0f, "props/street-lamp");
-			StreetModels.Place(lamp, StreetModels.StreetLamp, smoothness: 0.3f, light: 0.7f);
+			StreetModels.Place(lamp, "street-lamp", smoothness: 0.3f, light: 0.7f);
 		}
 
 		static void Board(Transform parent, Vector3 position)
 		{
 			var board = ShapeKit.Group(parent, "PavementSign", position, 0f, "props/pavement-sign");
-			ShapeKit.Soft(board, "Frame", new Vector3(0f, 0.5f, 0f), new Vector3(0.72f, 1f, 0.1f), InteriorLook.Cozy.Wood, 0.03f);
-			ShapeKit.Soft(board, "Slate", new Vector3(0f, 0.53f, -0.045f), new Vector3(0.58f, 0.8f, 0.04f), Palette.Ink, 0.01f);
-			Sign(board, "COFFEE\nOPEN\nDAILY", new Vector3(0f, 0.53f, -0.075f), 0.019f, Palette.Cream);
+			StreetModels.Place(board, "pavement-sign");
+			// The slate leans back.
+			Sign(board, "COFFEE\nOPEN\nDAILY", new Vector3(0f, 0.58f, -0.21f), 0.014f, Palette.Cream).transform.localRotation = Quaternion.Euler(20f, 0f, 0f);
 		}
 
 		static void Planter(Transform parent, Vector3 position, float length)
 		{
 			var planter = ShapeKit.Group(parent, "Planter", position, 0f, "props/planter");
-			ShapeKit.Soft(planter, "Box", new Vector3(0f, 0.2f, 0f), new Vector3(length, 0.4f, 0.42f), Palette.Brand, 0.05f);
-			for (var i = 0; i < 6; i++) ShapeKit.Ball(planter, "Bush", new Vector3(-length / 2f + (i + 0.5f) * length / 6f, 0.5f, 0f), new Vector3(0.5f, 0.42f + i % 2 * 0.12f, 0.42f), i % 2 == 0 ? Palette.Leaf : Palette.LeafDark);
+			StreetModels.Place(planter, "planter", size: length / 2.6f);
+			for (var i = 0; i < 4; i++)
+				StreetModels.Place(planter, "bush", size: 0.72f, yaw: i * 100f, smoothness: 0.05f).transform.localPosition = new Vector3((i - 1.5f) * length * 0.235f, 0.45f, 0f);
 		}
 
 		static SignText Sign(Transform parent, string text, Vector3 position, float size, Color colour)

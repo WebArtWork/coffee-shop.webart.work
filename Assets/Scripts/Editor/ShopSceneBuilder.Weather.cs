@@ -50,17 +50,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			var terrace = ShapeKit.Group(world, "Terrace", default, 0f, "props/terrace");
 			foreach (var x in new[] { 1.4f, 4.8f })
 			{
-				var set = ShapeKit.Group(terrace, "TerraceTable", new Vector3(x, 0f, -6.6f), 0f, "furniture/terrace-table");
-				ShapeKit.Round(set, "Top", new Vector3(0f, 0.72f, 0f), 0.85f, 0.06f, InteriorLook.Cozy.Wood);
-				ShapeKit.Round(set, "Pole", new Vector3(0f, 1.15f, 0f), 0.07f, 2.3f, Palette.Cream);
-				ShapeKit.Round(set, "Umbrella", new Vector3(0f, 2.25f, 0f), 2.1f, 0.1f, Palette.Terracotta);
-				ShapeKit.Round(set, "UmbrellaTop", new Vector3(0f, 2.36f, 0f), 1.2f, 0.12f, Palette.Cream);
-				foreach (var side in new[] { -0.85f, 0.85f })
-				{
-					ShapeKit.Soft(set, "Seat", new Vector3(side, 0.45f, 0f), new Vector3(0.45f, 0.08f, 0.45f), Palette.Brand, 0.03f);
-					ShapeKit.Soft(set, "Back", new Vector3(side * 1.22f, 0.75f, 0f), new Vector3(0.07f, 0.55f, 0.45f), Palette.Brand, 0.02f);
-					ShapeKit.Round(set, "Leg", new Vector3(side, 0.22f, 0f), 0.08f, 0.44f, Palette.BrandDark);
-				}
+				StreetModels.Place(ShapeKit.Group(terrace, "TerraceTable", new Vector3(x, 0f, -7.05f), 0f, "furniture/terrace-table"), "terrace-table");
 			}
 			terrace.gameObject.SetActive(false);
 			return terrace.gameObject;

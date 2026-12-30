@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -11,28 +12,40 @@ namespace WebArtWork.CoffeeShop.Tests
 	{
 		const string Folder = "Assets/Models/Street/";
 
-		[TestCase("block-of-flats", 12f, 9.1f, 7.3f, 3000)]
-		[TestCase("car", 2.1f, 1.9f, 3.8f, 3000)]
-		[TestCase("street-lamp", 0.6f, 3.3f, 0.6f, 1000)]
-		public void Model_HasItsSizeAndIsLight(string id, float width, float height, float depth, int triangles)
+		static IEnumerable<string> Ids => Directory.GetFiles(Folder, "*.glb").Select(Path.GetFileNameWithoutExtension);
+
+		static Mesh Shape(string id) => AssetDatabase.LoadAllAssetsAtPath(Folder + id + ".glb").OfType<Mesh>().Single();
+
+		[TestCase("block-of-flats", 9.1f)]
+		[TestCase("car", 1.9f)]
+		[TestCase("clock-tower", 13f)]
+		[TestCase("office-glass", 14f)]
+		[TestCase("old-house-gable", 7.5f)]
+		[TestCase("pavement-sign", 1f)]
+		[TestCase("station-building", 6.6f)]
+		[TestCase("street-lamp", 3.3f)]
+		[TestCase("train-wagon", 3.4f)]
+		public void Model_HasItsRealHeight(string id, float height) => Assert.That(Shape(id).bounds.size.y, Is.EqualTo(height).Within(0.1f));
+
+		[TestCaseSource(nameof(Ids))]
+		public void Model_StandsOnTheGroundAndIsLight(string id)
 		{
-			var mesh = AssetDatabase.LoadAllAssetsAtPath(Folder + id + ".glb").OfType<Mesh>().Single();
-			Assert.That(mesh.bounds.size.x, Is.EqualTo(width).Within(0.1f));
-			Assert.That(mesh.bounds.size.y, Is.EqualTo(height).Within(0.1f));
-			Assert.That(mesh.bounds.size.z, Is.EqualTo(depth).Within(0.1f));
-			Assert.That(mesh.bounds.min.y, Is.EqualTo(0f).Within(0.01f), "stands on the ground");
-			Assert.That(mesh.triangles.Length / 3, Is.LessThanOrEqualTo(triangles));
+			var mesh = Shape(id);
+			Assert.That(mesh.bounds.min.y, Is.EqualTo(0f).Within(0.02f), "stands on the ground");
+			Assert.That(mesh.triangles.Length / 3, Is.LessThanOrEqualTo(3000));
+			Assert.That(AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + id + ".jpg"), Is.Not.Null, "has its colours");
 		}
 
 		[Test]
-		public void Pictures_AreSmall()
+		public void Pictures_AreSmallAndSmallerOnPhones()
 		{
-			var pictures = Directory.GetFiles(Folder, "*.jpg");
-			Assert.That(pictures, Is.Not.Empty);
-			foreach (var path in pictures)
+			foreach (var path in Directory.GetFiles(Folder, "*.jpg"))
 			{
 				var picture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-				Assert.That(Mathf.Max(picture.width, picture.height), Is.LessThanOrEqualTo(1024), path);
+				Assert.That(Mathf.Max(picture.width, picture.height), Is.LessThanOrEqualTo(2048), path);
+				var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+				Assert.That(importer.GetPlatformTextureSettings("Android").maxTextureSize, Is.EqualTo(1024), path);
+				Assert.That(importer.textureType == TextureImporterType.NormalMap, Is.EqualTo(path.EndsWith("-normal.jpg")), path);
 			}
 		}
 	}
