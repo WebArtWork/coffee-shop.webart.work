@@ -153,7 +153,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			foreach (var sign in UnityEngine.Object.FindObjectsByType<TextMesh>()) texts.Add(sign.text);
 			foreach (var text in texts)
 			{
-				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|CRM|VRoom|QR|IT Кам’янець|itkamianets\\.com|^(Start|Pro)(?= оплачено)|: (Start|Pro)\\.$|IT Кам’янець|IT Кам’янець|itkamianets\\.com|^(Start|Pro|Free)(?= оплачено)|Waiter Cloud( Pro| Start)?|waiter\\.cloud|^Start$|^Pro$|тариф Pro|Тариф Pro|тарифом Pro|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|\\[V\\]|^X$", "");
+				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|CRM|VRoom|QR|^(Start|Pro)(?= оплачено)|: (Start|Pro)\\.$|^(Start|Pro|Free)(?= оплачено)|Waiter Cloud( Pro| Start)?|waiter\\.cloud|^Start$|^Pro$|тариф Pro|Тариф Pro|тарифом Pro|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|\\[V\\]|^X$", "");
 				Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(rest, "[A-Za-z]"), where + " still shows: " + text);
 			}
 		}
@@ -881,7 +881,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Team);
 			yield return null;
-			AssertUkrainian("IT Kamianets");
+			AssertUkrainian("EduDB");
 			yield return Press("Team people");
 			AssertUkrainian("People");
 			yield return Press("Find people");

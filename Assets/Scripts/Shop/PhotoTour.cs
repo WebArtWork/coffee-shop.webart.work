@@ -386,7 +386,7 @@ namespace WebArtWork.CoffeeShop
 			yield return Shot("o1-plans-change");
 			_screens.Open(GameScreens.Place.Team);
 			Press("Team find");
-			yield return Shot("o2-it-kamianets");
+			yield return Shot("o2-edudb");
 			_screens.Open(GameScreens.Place.Software);
 			Press("In your shop");
 			yield return Shot("o2-more");
@@ -903,6 +903,11 @@ namespace WebArtWork.CoffeeShop
 				_game.enabled = false;
 				_game.DayLight.Show(22);
 				yield return Shot(view.LocationId + "-5-night", 0.3f);
+				_game.DayLight.Show(12);
+				_game.Terrace.SetActive(true);
+				var terrace = new Vector3(-3.5f, 2.2f, -13f);
+				lens.transform.SetPositionAndRotation(terrace, Quaternion.LookRotation(new Vector3(2f, 1f, -6.5f) - terrace));
+				yield return Shot(view.LocationId + "-6-terrace", 0.3f);
 				_game.enabled = true;
 				_game.DayLight.enabled = true;
 				_screens.Overhead.enabled = true;

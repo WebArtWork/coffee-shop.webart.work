@@ -524,7 +524,7 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 **Traps:** a day begins with the first minute, so works and plans change there and not at the end of the day before. The room of VRoom that is in use is loaded in the version of the save; without its copy on the device the newest one comes.
 
-**Open:** what the businesses and jobs of IT Kamianets will do in the game, and the second maker of interiors.
+**Open:** what the businesses and jobs of EduDB will do in the game, and the second maker of interiors.
 
 ---
 
@@ -534,7 +534,8 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 1. The game never writes that a post brings more visitors. It works behind. Too many posts hurt, posts are planned for the next days, and half a week of a specialist is enough for one shop.
 2. Days are normal dates (30/12/2026). The game begins on the date the player starts it.
-3. `Software` is called `CRM`, and IT Kamianets is not in it. It stays the first tab of the team.
+3. `Software` is called `CRM`, and the service that finds people is not in it. It stays the first tab of the team.
+   Changed on 2026-12-30: that service is EduDB (https://edudb.webart.work) instead of IT Kamianets, with the same logic. Old saves go on with EduDB.
 4. The player can add things of their own to the menu; the common ones stay.
 5. The screens of the devices look like the real Waiter Cloud.
 
@@ -560,11 +561,11 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 **Decision of the owner (2026-12-30):** everything outside the shop gets realistic models. Inside the shop nothing changes.
 
-**Done:** blocks of flats and two parked cars at the housing estate, three cars at the shopping centre, the lamps of every street. `StreetModels` puts a model from `Assets/Models/Street` into the scene: a shape (`id.glb`) and its colours (`id.jpg`). A car in another colour is only another picture.
+**Done:** every building, car, lamp, train, bus stop, playground, flower box, pavement sign and terrace table, 16 models from Meshy, and five trees and plants made from our old models. `StreetModels` puts a model from `Assets/Models/Street` into the scene: a shape (`id.glb`), its colours (`id.jpg`) and its small bumps (`id-normal.jpg`, not for plants). A car in another colour is only another picture. Pictures are at most 2048 pixels, 1024 on phones.
 
-**Look at it:** the photo tour with `-streets` takes the same six pictures of every street, so a new model can be compared with what stood there before.
+**Look at it:** the photo tour with `-streets` takes the same seven pictures of every street, so a new model can be compared with what stood there before.
 
-**Open:** the other 13 models, the trees made from our old models, and publishing all of them in Assetra.
+**Open:** publishing the models in Assetra, and the speed on a real phone.
 
 ## After the ten phases: real software
 

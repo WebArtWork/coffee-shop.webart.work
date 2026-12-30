@@ -6,7 +6,7 @@ Every real product that a player can use has its own folder here.
 | --- | --- | --- |
 | Runs the shop: till, stock, shifts | `CrmSoftware` | `WaiterCloud/` |
 | Designs the interior | `InteriorSoftware` | `VRoom/` |
-| Finds people to hire | `HiringSoftware` | `ITKamianets/` |
+| Finds people to hire | `HiringSoftware` | `EduDB/` |
 
 Step by step instructions: https://coffee-shop.webart.work/en/developers/ (Ukrainian: https://coffee-shop.webart.work/developers/).
 

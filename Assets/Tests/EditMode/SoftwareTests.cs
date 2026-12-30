@@ -73,6 +73,9 @@ namespace WebArtWork.CoffeeShop.Tests
 			foreach (var text in software.Ukrainian) Assert.AreEqual(text.Value, Ukrainian.Texts[text.Key], text.Key);
 		}
 
+		/// <summary>The settings tell where the roles of the game come from. That stays true when people are found with another service.</summary>
+		const string Source = "(Roles come from|Ролі взято з) EduDB: edudb\\.webart\\.work";
+
 		/// <summary>The game asks the library. A name in its code would be wrong as soon as the player chooses another one.</summary>
 		[Test]
 		public void Game_NamesNoSoftware()
@@ -83,7 +86,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				// The photo tour is for the owner of the game, and never released.
 				if (file.StartsWith(Folder) || file.EndsWith("PhotoTour.cs")) continue;
 				foreach (Match match in Regex.Matches(File.ReadAllText(file), "\"(?:[^\"\\\\\r\n]|\\\\.)*\""))
-					Assert.IsFalse(Regex.IsMatch(match.Value, "\\b(" + names + ")\\b"), Path.GetFileName(file) + ": " + match.Value);
+					Assert.IsFalse(Regex.IsMatch(Regex.Replace(match.Value, Source, ""), "\\b(" + names + ")\\b"), Path.GetFileName(file) + ": " + match.Value);
 			}
 		}
 

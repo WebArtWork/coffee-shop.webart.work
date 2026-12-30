@@ -18,7 +18,7 @@ namespace WebArtWork.CoffeeShop
 
 		static readonly List<HiringSoftware> Services = new List<HiringSoftware>
 		{
-			new KamianetsSoftware(),
+			new EduDbSoftware(),
 		};
 
 		public static IReadOnlyList<CrmSoftware> Crm => Programs;
