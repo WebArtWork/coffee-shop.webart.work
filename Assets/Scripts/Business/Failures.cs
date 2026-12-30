@@ -222,6 +222,8 @@ namespace WebArtWork.CoffeeShop
 		void MayFail(string id, double chance, double roll, double size, IBusinessListener listener)
 		{
 			var s = State;
+			// Behind closed doors nobody steals, pays or drops a cup. Milk still gets old.
+			if (Moving && id != ActivityIds.Spoiled && id != ActivityIds.Chargeback) return;
 			chance *= Watch;
 			// A thief waits until nobody looks.
 			var asleep = _idle.Count > 0 || (ShiftRole != null && _attention.Idle);

@@ -334,5 +334,37 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(again.State.Total.Served, business.State.Total.Served);
 			Assert.AreEqual(again.State.Total.Lost, business.State.Total.Lost);
 		}
+
+		/// <summary>Regular guests plan their visit in the morning: when the workers come at noon, they find closed doors too.</summary>
+		[Test]
+		public void NobodyComesIn_WhileTheWorkersBuild([Values] bool moves)
+		{
+			var business = new Business(new BusinessState { Cash = 1_000_000 });
+			business.UseInterior(InteriorIds.Cozy);
+			business.ChoosePlan(PlanIds.Start);
+			foreach (var role in new[] { RoleIds.Barista, RoleIds.Barista, RoleIds.Cashier }) Crew.Hire(business, role);
+			business.OpenShop();
+			// Until a morning after which more regulars are still to come.
+			for (var day = 0; day < 60; day++)
+			{
+				business.Advance(Business.DayTicks);
+				if (business.State.Regulars.Exists(regular => regular.Due > business.State.Tick + 60 && regular.Due < business.State.Tick + Business.OpenTicks)) break;
+			}
+			business.Advance(30);
+			Assert.IsTrue(business.State.Regulars.Exists(regular => regular.Due > business.State.Tick && regular.Due < business.State.Tick + Business.OpenTicks), "Somebody planned to come today");
+			if (moves) Assert.IsNull(business.Move(LocationIds.Office));
+			else Assert.IsNull(business.Renovate(InteriorIds.Loft, true));
+			var (arrived, served) = (business.State.Total.Arrived, business.State.Total.Served);
+			Assert.IsTrue(business.Moving);
+			while (business.Moving)
+			{
+				Assert.AreEqual(arrived, business.State.Total.Arrived);
+				Assert.AreEqual(served, business.State.Total.Served);
+				Assert.AreEqual(0, business.State.SeatsBusy);
+				business.Advance(1);
+			}
+			business.Advance(Business.DayTicks);
+			Assert.Greater(business.State.Total.Served, served, "The doors are open again");
+		}
 	}
 }

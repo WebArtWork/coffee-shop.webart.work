@@ -165,7 +165,7 @@ namespace WebArtWork.CoffeeShop
 				var regular = s.Regulars[i];
 				if (regular.Due != s.Tick) continue;
 				// Closed doors are nobody's visit.
-				if (_supply == Supply.Closed) continue;
+				if (_supply == Supply.Closed || Moving) continue;
 				Arrive(-(Day * GuestNumber + regular.Id), listener);
 			}
 			PlanRegulars(tick + 1);

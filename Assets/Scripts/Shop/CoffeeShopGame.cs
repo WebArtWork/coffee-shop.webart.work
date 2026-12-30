@@ -628,7 +628,8 @@ namespace WebArtWork.CoffeeShop
 
 		void IBusinessListener.Delivered(Delivery delivery)
 		{
-			if (Preview == null) Crowd.Deliver(delivery);
+			// During a renovation the goods are left with the workers: only they are inside.
+			if (Preview == null && !Business.Renovating) Crowd.Deliver(delivery);
 		}
 
 		void IBusinessListener.Happened(Activity activity)
