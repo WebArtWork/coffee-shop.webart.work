@@ -29,6 +29,8 @@ namespace WebArtWork.CoffeeShop.Tests
 		string _otherwise;
 		/// <summary>So many times the project was saved again in VRoom.</summary>
 		int _newer;
+		/// <summary>Answers wait until this is over.</summary>
+		bool _slow;
 
 		static string Folder => Path.Combine(Application.dataPath, "Tests", "Rooms~");
 
@@ -40,6 +42,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			_online = true;
 			_otherwise = null;
 			_newer = 0;
+			_slow = false;
 			CoffeeShopGame.SaveDirectory = _directory;
 			CoffeeShopGame.Now = () => _now;
 			CoffeeShopGame.NewSeed = () => 0;
@@ -51,6 +54,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		[TearDown]
 		public void TearDown()
 		{
+			_slow = false;
 			if (_game != null) Leave();
 			RoomLibrary.Ask = null;
 			CoffeeShopGame.SaveDirectory = null;
@@ -64,12 +68,13 @@ namespace WebArtWork.CoffeeShop.Tests
 		async Task<VRoomClient.Answer> Answer(string address, string body)
 		{
 			await Task.Yield();
+			while (_slow) await Task.Yield();
 			if (!_online) return new VRoomClient.Answer(0, null);
 			var name = address.Substring(address.LastIndexOf('/') + 1);
 			if (body != null) name = "catalog.json";
 			else if (Files.TryGetValue(name, out var room)) name = (_otherwise ?? room) + ".json";
 			var path = Path.Combine(Folder, name);
-			if (_newer > 0 && body == null && File.Exists(path)) return new VRoomClient.Answer(200, Encoding.UTF8.GetBytes(File.ReadAllText(path).Replace("\"revision\":{\"integerValue\":\"7\"}", "\"revision\":{\"integerValue\":\"" + (7 + _newer) + "\"}")));
+			if (_newer > 0 && body == null && name.EndsWith(".json") && File.Exists(path)) return new VRoomClient.Answer(200, Encoding.UTF8.GetBytes(File.ReadAllText(path).Replace("\"revision\":{\"integerValue\":\"7\"}", "\"revision\":{\"integerValue\":\"" + (7 + _newer) + "\"}")));
 			return File.Exists(path) ? new VRoomClient.Answer(200, File.ReadAllBytes(path)) : new VRoomClient.Answer(404, null);
 		}
 
@@ -406,6 +411,63 @@ namespace WebArtWork.CoffeeShop.Tests
 			LogAssert.NoUnexpectedReceived();
 		}
 
+		/// <summary>The copy of the paid version is lost: a newer one stands in, and the shop has still what it paid for.</summary>
+		[UnityTest]
+		public IEnumerator LostVersion_DoesNotChangeTheShop()
+		{
+			yield return Open(Small, RoleIds.Barista, RoleIds.Cashier);
+			var seats = _game.Business.Seats;
+			_game.Business.State.Total.Served = 1;
+			_game.Save();
+			Leave();
+			Directory.Delete(Path.Combine(_directory, "vroom", "projects"), true);
+			(_otherwise, _newer) = ("big", 1);
+			yield return Load();
+			yield return Arrive();
+			Assert.IsNull(_game.Rooms.Problem);
+			Assert.AreEqual(7, VersionOf(_game.Business.State));
+			Assert.AreEqual(seats, _game.Business.Seats);
+			Assert.IsNotNull(_game.Layout.VRoom);
+			var layout = _game.Layout;
+			_game.BrandChanged();
+			Assert.IsNull(_game.Rooms.Loading, "It is not loaded again and again");
+			_game.StartShift(RoleIds.Barista);
+			Assert.IsTrue(_game.Play.Playing);
+			Assert.AreSame(layout, _game.Layout);
+			_game.EndShift();
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>Half of the work is done while the old room is still loading: the new walls are asked for right after it.</summary>
+		[UnityTest]
+		public IEnumerator LateOldRoom_GivesPlaceToTheNewOne()
+		{
+			yield return Open(Small, RoleIds.Barista, RoleIds.Cashier);
+			_game.Business.State.Cash = 1_000_000;
+			_game.Business.State.Total.Served = 1;
+			(_otherwise, _newer) = ("big", 1);
+			_game.Rooms.Load(Small, true);
+			yield return Arrive();
+			_game.Renovate(false);
+			_game.Save();
+			Leave();
+			// Without the copies of the projects both versions come over the slow network; the stand-in is there first.
+			File.Delete(Path.Combine(_directory, "vroom", "projects", Small + ".json"));
+			File.Delete(Path.Combine(_directory, "vroom", "projects", Small + "@7.json"));
+			_slow = true;
+			yield return Load();
+			Assert.AreEqual(Small, _game.Rooms.Loading);
+			while (_game.Business.WorksDone < 0.5) _game.Business.Advance(30);
+			yield return null;
+			yield return null;
+			_slow = false;
+			yield return Arrive();
+			yield return Arrive();
+			Assert.AreEqual(RoomInterior.IdOf(Small) + RoomInterior.NewMark, _game.Layout.InteriorId);
+			Assert.AreEqual(8, _game.Layout.Revision);
+			LogAssert.NoUnexpectedReceived();
+		}
+
 		static int VersionOf(BusinessState shop) => (int)shop.Rooms.Find(room => room.Id == RoomInterior.IdOf(Small)).Revision;
 
 		/// <summary>The game is closed before half of the work is done: the old room is there again. The owner goes out when the new walls come.</summary>
@@ -484,6 +546,18 @@ namespace WebArtWork.CoffeeShop.Tests
 			_game.GoToOther();
 			yield return Arrive();
 			Assert.AreEqual(8, _game.Layout.Revision);
+
+			// The player goes to the other shop while the room of this one is still loading.
+			_slow = true;
+			_game.Rooms.Load(Small, true);
+			yield return null;
+			Assert.AreEqual(Small, _game.Rooms.Loading);
+			_game.GoToOther();
+			_slow = false;
+			yield return Arrive();
+			for (var i = 0; i < 30; i++) yield return null;
+			Assert.AreEqual((8, 7), (VersionOf(_game.Company.Shops[0].State), VersionOf(_game.Company.Shops[1].State)));
+			Assert.AreEqual(7, _game.Layout.Revision);
 			LogAssert.NoUnexpectedReceived();
 		}
 

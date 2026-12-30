@@ -255,6 +255,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			Preview = null;
 			Play.End();
+			Rooms.Stop();
 			Decide(Company.GoToOther() ? null : "Only one shop", ShopSound.DoorBell, true);
 		}
 
@@ -389,23 +390,27 @@ namespace WebArtWork.CoffeeShop
 			Save();
 		}
 
-		/// <summary>A room from VRoom was read: the rules learn what is in it, and the scene shows it when the shop is in it. What is wrong with it, or null.</summary>
-		public string RoomArrived(RoomInterior room, ShopLayout layout, bool newest)
+		/// <summary>A room from VRoom was read: the rules learn what is in it, and the scene shows it when the shop is in it. What is wrong with it, or null.
+		/// <paramref name="newest"/>: the version to build, not the one the shop is in. <paramref name="news"/>: VRoom was asked just now.</summary>
+		public string RoomArrived(RoomInterior room, ShopLayout layout, bool newest, bool news)
 		{
+			var saved = Business.State.Rooms.Find(known => known.Id == room.Id);
 			// The workers build what was paid for, not what was drawn since then.
-			if (Business.State.Works is Works works && works.InteriorId == room.Id)
+			if (newest && Business.State.Works is Works works && works.InteriorId == room.Id)
 			{
-				// Until half of the work is done, the old version is still there and may be loaded again.
-				var bought = (newest ? works.Room : null) ?? Business.State.Rooms.Find(known => known.Id == room.Id);
+				var bought = works.Room ?? saved;
 				if (bought != null && bought.Revision != room.Revision)
 				{
 					Destroy(layout.gameObject);
 					return "The workers are still building";
 				}
 			}
+			// The copy of the version that was paid for is lost: another one stands in for it, and the shop keeps what it has.
+			var standsIn = !newest && saved != null && saved.Revision != room.Revision;
+			if (standsIn) layout.Revision = saved.Revision;
 			foreach (var shop in Company.Shops)
-				// News from VRoom is for both shops. An older version that is loaded again belongs only to this one.
-				if (shop == Business || newest && shop.State.Rooms.Exists(known => known.Id == room.Id)) shop.PutRoom(shop == Business ? room : room.Copy(), newest);
+				// News from VRoom is for both shops. A room that is loaded again belongs only to this one.
+				if (shop == Business ? !standsIn : news && shop.State.Rooms.Exists(known => known.Id == room.Id)) shop.PutRoom(shop == Business ? room : room.Copy(), newest);
 			// The shop stays in the old version until workers have built the new one.
 			var state = Business.State;
 			var waits = state.ChangedRoom?.Id == room.Id || state.Works?.Room != null && state.Works.InteriorId == room.Id;
@@ -431,6 +436,14 @@ namespace WebArtWork.CoffeeShop
 			if (isHere || opened) ShowCrowd();
 			Save();
 			return null;
+		}
+
+		/// <summary>Nothing loads any more: is what the scene needs now here?</summary>
+		public void RoomLoaded()
+		{
+			var before = Layout;
+			Refresh();
+			if (Layout != before) ShowCrowd();
 		}
 
 		// ---- Looking at an interior before it is built ----

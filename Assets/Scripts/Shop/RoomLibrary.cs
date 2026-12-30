@@ -33,9 +33,9 @@ namespace WebArtWork.CoffeeShop
 		VRoomClient _client;
 		int _turn;
 		/// <summary>A room that could not be loaded is not asked for again and again.</summary>
-		string _failed;
-		/// <summary>When the workers are ready, it may be another version that is needed.</summary>
-		Works _failedDuring;
+		readonly HashSet<string> _failed = new HashSet<string>();
+		/// <summary>When the workers are ready, or in the other shop, it may be another version that is needed.</summary>
+		(Business Shop, Works Works) _failedFor;
 
 		public static RoomLibrary Create(CoffeeShopGame game)
 		{
@@ -59,7 +59,10 @@ namespace WebArtWork.CoffeeShop
 			if (project == null) return true;
 			var newer = interiorId.EndsWith(RoomInterior.NewMark, StringComparison.Ordinal);
 			if (Find(interiorId) is ShopLayout layout && (RevisionOf(RoomInterior.IdOf(project), newer) ?? layout.Revision) == layout.Revision) return true;
-			if (Loading != project && (_failed != interiorId || _failedDuring != _game.Business.State.Works)) Load(project, false, newer);
+			var now = (_game.Business, _game.Business.State.Works);
+			if (_failedFor != now) _failed.Clear();
+			_failedFor = now;
+			if (Loading != project && !_failed.Contains(interiorId)) Load(project, false, newer);
 			return false;
 		}
 
@@ -70,7 +73,7 @@ namespace WebArtWork.CoffeeShop
 			var turn = ++_turn;
 			Problem = id == null ? "This is not a VRoom project id" : null;
 			Loading = id;
-			_failed = null;
+			if (fresh) _failed.Clear();
 			Changed?.Invoke();
 			if (id == null) return;
 			string problem;
@@ -83,7 +86,21 @@ namespace WebArtWork.CoffeeShop
 			if (this == null || turn != _turn) return;
 			Loading = null;
 			Problem = problem;
-			if (problem != null) (_failed, _failedDuring) = (RoomInterior.IdOf(id) + (changed ? RoomInterior.NewMark : ""), _game.Business.State.Works);
+			if (problem != null)
+			{
+				_failedFor = (_game.Business, _game.Business.State.Works);
+				_failed.Add(RoomInterior.IdOf(id) + (changed ? RoomInterior.NewMark : ""));
+			}
+			// The workers may have come to the new walls while the old ones were loading.
+			_game.RoomLoaded();
+			Changed?.Invoke();
+		}
+
+		/// <summary>The player goes to the other shop: a room that is still loading was for this one.</summary>
+		public void Stop()
+		{
+			_turn++;
+			Loading = Problem = null;
 			Changed?.Invoke();
 		}
 
@@ -130,7 +147,7 @@ namespace WebArtWork.CoffeeShop
 			shop.gameObject.SetActive(false);
 			shop.Revision = facts.Revision;
 			ForgetOthers(shop.InteriorId);
-			return _game.RoomArrived(facts, shop, newest);
+			return _game.RoomArrived(facts, shop, newest, fresh);
 		}
 
 		/// <summary>The version the shop needs: the one it is in, or the new one that waits or is being built. Null asks for the latest.</summary>

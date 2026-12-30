@@ -93,9 +93,12 @@ namespace WebArtWork.CoffeeShop
 			Visit = null;
 		}
 
+		/// <summary>The seats of the others get free little by little. The one of the player stays theirs until they have the order; then they sit like everybody.</summary>
+		int SeatOfVisitor => VisitGoesOn && Visit.Reserved ? 1 : 0;
+
 		void FreeTheTable()
 		{
-			if (Visit.Reserved && State.SeatsBusy > 0) State.SeatsBusy--;
+			if (State.SeatsBusy > 0) State.SeatsBusy -= SeatOfVisitor;
 		}
 
 		bool IsVisitor(Waiter waiter) => Visit != null && Visit.State == VisitState.Waiting && waiter.Number == Visit.Number;

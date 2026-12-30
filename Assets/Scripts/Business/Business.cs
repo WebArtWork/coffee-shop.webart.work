@@ -509,10 +509,11 @@ namespace WebArtWork.CoffeeShop
 			if (s.Queue > 0) LosePatience(listener);
 			if (ShiftRole != null) Neglect(listener);
 
-			if (s.SeatsBusy > 0)
+			var kept = SeatOfVisitor;
+			if (s.SeatsBusy > kept)
 			{
-				s.LeavePart += s.SeatsBusy / _stayNow;
-				while (s.LeavePart >= 1 && s.SeatsBusy > 0)
+				s.LeavePart += (s.SeatsBusy - kept) / _stayNow;
+				while (s.LeavePart >= 1 && s.SeatsBusy > kept)
 				{
 					s.LeavePart -= 1;
 					s.SeatsBusy--;

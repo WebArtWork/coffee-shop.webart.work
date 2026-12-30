@@ -219,5 +219,25 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.EndVisit();
 			Assert.AreEqual(busy, business.State.SeatsBusy);
 		}
+
+		/// <summary>Others go and come while the player sits: only the seat of the player gets free at the end.</summary>
+		[Test]
+		public void TheSeatOfThePlayer_IsNotGivenAwayTwice()
+		{
+			var business = NewShop();
+			business.State.SeatsBusy = 0;
+			Assert.IsTrue(business.SitDown());
+			for (var i = 0; i < 300 && business.DoorsAreOpen; i++)
+			{
+				business.Advance(1);
+				Assert.GreaterOrEqual(business.State.SeatsBusy, 1, "The player still sits there");
+				// Whoever came in goes again at once: only the player is left.
+				business.State.SeatsBusy = 1;
+			}
+			Assert.AreEqual(VisitState.Seated, business.Visit.State);
+			business.State.SeatsBusy++;
+			business.EndVisit();
+			Assert.AreEqual(1, business.State.SeatsBusy, "The other guest");
+		}
 	}
 }

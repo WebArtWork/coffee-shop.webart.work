@@ -243,8 +243,8 @@ namespace WebArtWork.CoffeeShop
 				{
 					call.gameObject.SetActive(Sits());
 					hint.gameObject.SetActive(!Sits());
+					if (Sits()) UiKit.SetState(call, !Business.WaiterComes, UiKit.Look.Primary, Business.WaiterComes ? "The waiter is coming" : "Call the waiter");
 				});
-				live.Add(() => UiKit.SetState(call, !Business.WaiterComes, UiKit.Look.Primary, Business.WaiterComes ? "The waiter is coming" : "Call the waiter"));
 			}
 			return () =>
 			{
