@@ -48,7 +48,7 @@ namespace WebArtWork.CoffeeShop
 			foreach (var thing in _room.Things)
 				if (RoomTags.Of(thing.Model) == null) decor++;
 			var project = _room.Project;
-			var name = string.IsNullOrWhiteSpace(project.Name) ? "VRoom" : project.Name.Trim();
+			var name = string.IsNullOrWhiteSpace(project.Name) ? RoomInterior.SoftwareOf(shop.InteriorId).Name : project.Name.Trim();
 			var facts = new RoomInterior
 			{
 				Id = shop.InteriorId, Name = name.Length > 40 ? name.Substring(0, 40) : name, Look = "", Revision = project.Revision, Seats = shop.Seats.Length, Decor = decor,

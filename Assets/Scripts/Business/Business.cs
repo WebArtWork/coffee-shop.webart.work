@@ -229,21 +229,37 @@ namespace WebArtWork.CoffeeShop
 
 		// ---- The player's decisions. Each returns null when done, or why it cannot be done. ----
 
-		/// <summary>Three people who would take the job. The same day always shows the same ones; somebody new comes for each one who was hired.</summary>
-		public List<Employee> Candidates(string roleId)
+		/// <summary>Where the player looks for people.</summary>
+		public HiringSoftware PeopleFrom => SoftwareLibrary.Find(SoftwareLibrary.Hiring, State.HiringSoftware);
+
+		/// <summary>From now on rooms are drawn, or people are looked for, with this one. A CRM is chosen with one of its plans.</summary>
+		public void Prefer(GameSoftware software)
 		{
+			if (software is InteriorSoftware) State.InteriorSoftware = software.Id;
+			if (software is HiringSoftware) State.HiringSoftware = software.Id;
+		}
+
+		/// <summary>Three people who would take the job. The same day always shows the same ones; somebody new comes for each one who was hired.
+		/// Each service has its own people: <paramref name="from"/> is the one of the player when it is not given.</summary>
+		public List<Employee> Candidates(string roleId, HiringSoftware from = null)
+		{
+			from = from ?? PeopleFrom;
 			var role = Catalog.Role(roleId);
 			var list = new List<Employee>();
-			if (role == null) return list;
+			if (role == null || !from.Knows(roleId)) return list;
+			// The first service keeps the people that old saves know.
+			var first = from == SoftwareLibrary.Hiring[0];
+			var own = first ? 0 : Chance.Hash(from.Id);
+			var mark = first ? "" : "-" + from.Id;
 			for (var i = 0; list.Count < 3 && i < 12; i++)
 			{
-				var seed = Chance.Mix(Chance.Hash(roleId) + (State.Branch ? 977UL : 0) + (ulong)Day * 31 + (ulong)i * 7919);
+				var seed = Chance.Mix(Chance.Hash(roleId) + (State.Branch ? 977UL : 0) + own + (ulong)Day * 31 + (ulong)i * 7919);
 				var candidate = new Employee
 				{
-					Id = roleId + "-" + Day + "-" + i,
+					Id = roleId + "-" + Day + "-" + i + mark,
 					RoleId = roleId,
 					StartDay = i == 0 && Count(roleId) == 0 ? Day : Day + 1 + (long)(Chance.Unit(Chance.Mix(seed + 5)) * 5),
-					Name = FreeName(Chance.Hash(roleId) + (State.Branch ? 11UL : 0) + (ulong)Day * 5 + (ulong)i * 7, list),
+					Name = FreeName(Chance.Hash(roleId) + (State.Branch ? 11UL : 0) + own + (ulong)Day * 5 + (ulong)i * 7, list),
 					Skill = Math.Round(0.80 + 0.45 * Chance.Unit(seed), 2),
 					// The page of one shop is not a whole job, and neither are its desserts.
 					Contract = roleId == RoleIds.Marketing || roleId == RoleIds.PastryCook ? Contract.HalfTime : Contract.FullTime,

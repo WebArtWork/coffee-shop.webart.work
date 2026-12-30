@@ -9,14 +9,11 @@ using UnityEngine;
 namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
-	/// Interiors from VRoom by their project id. A template of the game and a room somebody made at home go the same way:
+	/// Interiors from a program for rooms (see the folder Software) by their project id. A template of the game and a room somebody made at home go the same way:
 	/// read the project, load its furniture, work out the places, tell the rules. Loading it again does exactly the same.
 	/// </summary>
 	public sealed class RoomLibrary : MonoBehaviour
 	{
-		/// <summary>Templates the VRoom team makes for everybody: small, medium and big. Without an id it is not shown yet.</summary>
-		public static readonly (string Name, string Project)[] Templates = { ("Small coffee shop", ""), ("Medium coffee shop", ""), ("Big coffee shop", "") };
-
 		/// <summary>The way the camera over the shop looks, from above.</summary>
 		public static readonly Vector2 View = new Vector2(0.616f, 0.788f);
 
@@ -30,7 +27,8 @@ namespace WebArtWork.CoffeeShop
 		public event Action Changed;
 
 		CoffeeShopGame _game;
-		VRoomClient _client;
+		/// <summary>One for each software that was asked already.</summary>
+		readonly Dictionary<InteriorSoftware, RoomSource> _sources = new Dictionary<InteriorSoftware, RoomSource>();
 		int _turn;
 		/// <summary>A room that could not be loaded is not asked for again and again.</summary>
 		readonly HashSet<string> _failed = new HashSet<string>();
@@ -41,8 +39,14 @@ namespace WebArtWork.CoffeeShop
 		{
 			var library = game.gameObject.AddComponent<RoomLibrary>();
 			library._game = game;
-			library._client = new VRoomClient(Path.Combine(CoffeeShopGame.SaveDirectory ?? Application.persistentDataPath, "vroom"), Ask);
 			return library;
+		}
+
+		/// <summary>Each software keeps its copies in a folder with its id.</summary>
+		RoomSource SourceOf(InteriorSoftware software)
+		{
+			if (!_sources.TryGetValue(software, out var source)) source = _sources[software] = software.Open(Path.Combine(CoffeeShopGame.SaveDirectory ?? Application.persistentDataPath, software.Id), Ask);
+			return source;
 		}
 
 		ShopLayout Find(string interiorId)
@@ -52,32 +56,36 @@ namespace WebArtWork.CoffeeShop
 			return null;
 		}
 
-		/// <summary>The interior can be shown now. If it comes from VRoom and is not there yet, it starts to load.</summary>
+		/// <summary>The interior can be shown now. If somebody drew it and it is not there yet, it starts to load.</summary>
 		public bool IsHere(string interiorId)
 		{
 			var project = RoomInterior.ProjectOf(interiorId);
 			if (project == null) return true;
+			if (RoomInterior.IsLost(interiorId)) return false;
+			var software = RoomInterior.SoftwareOf(interiorId);
 			var newer = interiorId.EndsWith(RoomInterior.NewMark, StringComparison.Ordinal);
-			if (Find(interiorId) is ShopLayout layout && (RevisionOf(RoomInterior.IdOf(project), newer) ?? layout.Revision) == layout.Revision) return true;
+			if (Find(interiorId) is ShopLayout layout && (RevisionOf(RoomInterior.IdOf(project, software), newer) ?? layout.Revision) == layout.Revision) return true;
 			var now = (_game.Business, _game.Business.State.Works);
 			if (_failedFor != now) _failed.Clear();
 			_failedFor = now;
-			if (Loading != project && !_failed.Contains(interiorId)) Load(project, false, newer);
+			if (Loading != project && !_failed.Contains(interiorId)) Load(project, false, newer, software);
 			return false;
 		}
 
-		/// <summary>Reads a project by its id or by a link that has it. <paramref name="fresh"/> asks VRoom even when there is a copy.</summary>
-		public async void Load(string text, bool fresh, bool changed = false)
+		/// <summary>Reads a project by its id or by a link that has it. <paramref name="fresh"/> asks the software even when there is a copy.
+		/// <paramref name="software"/> is the one of the player when it is not given.</summary>
+		public async void Load(string text, bool fresh, bool changed = false, InteriorSoftware software = null)
 		{
-			var id = VRoomProject.FindId(text);
+			software = software ?? _game.Business.RoomsFrom;
+			var id = software.FindId(text);
 			var turn = ++_turn;
-			Problem = id == null ? "This is not a VRoom project id" : null;
+			Problem = id == null ? "There is no project id in this text" : null;
 			Loading = id;
 			if (fresh) _failed.Clear();
 			Changed?.Invoke();
 			if (id == null) return;
 			string problem;
-			try { problem = await Read(id, fresh, changed || fresh, turn); }
+			try { problem = await Read(software, id, fresh, changed || fresh, turn); }
 			catch (Exception error)
 			{
 				Debug.LogException(error);
@@ -89,7 +97,7 @@ namespace WebArtWork.CoffeeShop
 			if (problem != null)
 			{
 				_failedFor = (_game.Business, _game.Business.State.Works);
-				_failed.Add(RoomInterior.IdOf(id) + (changed ? RoomInterior.NewMark : ""));
+				_failed.Add(RoomInterior.IdOf(id, software) + (changed ? RoomInterior.NewMark : ""));
 			}
 			// The workers may have come to the new walls while the old ones were loading.
 			_game.RoomLoaded();
@@ -104,38 +112,34 @@ namespace WebArtWork.CoffeeShop
 			Changed?.Invoke();
 		}
 
-		async Task<string> Read(string id, bool fresh, bool newest, int turn)
+		async Task<string> Read(InteriorSoftware software, string id, bool fresh, bool newest, int turn)
 		{
-			var (project, problem) = await _client.Project(id, fresh, RevisionOf(RoomInterior.IdOf(id), newest));
+			var source = SourceOf(software);
+			var interior = RoomInterior.IdOf(id, software);
+			var (project, problem) = await source.Read(id, fresh, RevisionOf(interior, newest));
 			if (this == null || turn != _turn) return null;
-			switch (problem)
-			{
-				case VRoomProblem.NotFound: return "VRoom has no project with this id";
-				case VRoomProblem.Private: return "This project is private: share it by link in VRoom";
-				case VRoomProblem.Offline: return "VRoom does not answer. Check the internet and try again.";
-				case VRoomProblem.Unreadable: return "This room cannot be read";
-			}
+			if (project == null) return problem ?? "This room cannot be read";
 			if (VRoomGeometry.Outline(project).Count < 3 || VRoomGeometry.Area(project) < 6f) return "There is no room in this project yet";
 			if (!VRoomGeometry.Entrance(project, out _, out _)) return "The room needs a door in an outside wall";
 
 			// New templates come with new furniture.
-			var catalog = await _client.Catalog(fresh);
+			var catalog = await source.Catalog(fresh);
 			foreach (var piece in project.Pieces)
 			{
 				if (fresh || catalog.Find(piece.Url) != null) continue;
-				catalog = await _client.Catalog(true);
+				catalog = await source.Catalog(true);
 				break;
 			}
 			await FinishCatalog.Prepare(VRoomRoom.FinishesOf(project));
 			if (this == null || turn != _turn) return null;
 
 			var shop = new GameObject("Shop " + id).AddComponent<ShopLayout>();
-			shop.InteriorId = RoomInterior.IdOf(id);
+			shop.InteriorId = interior;
 			var placed = VRoomGeometry.FaceStreet(project, RoomPlan.Entrance);
 			var room = VRoomRoom.Build(placed, catalog, shop.transform, View, RoomTags.SizeOf);
 			// Under the ground until it is ready: what is switched off cannot load.
 			shop.transform.position = Vector3.down * 200f;
-			await room.Furnish(_client, catalog, Application.isMobilePlatform);
+			await room.Furnish(source.Model, catalog, Application.isMobilePlatform);
 			if (this == null || shop == null) return null;
 			if (turn != _turn)
 			{
@@ -207,18 +211,23 @@ namespace WebArtWork.CoffeeShop
 			if (camera.enabled) camera.Snap();
 		}
 
-		/// <summary>Trees and houses that would stand in the room.</summary>
+		/// <summary>The id of every square of grass and every tuft.</summary>
+		public const string GrassId = "nature/grass";
+
+		/// <summary>Trees, houses and grass that would stand in the room.</summary>
 		void Hide(Rect area)
 		{
 			var world = _game.Places.Length > 0 ? _game.Places[0].transform.parent : null;
 			while (world != null && world.parent != null) world = world.parent;
 			if (world == null) return;
 			var wide = Rect.MinMaxRect(area.xMin - 0.7f, area.yMin + 0.1f, area.xMax + 0.7f, area.yMax + 0.7f);
+			// A square of grass reaches a metre to every side.
+			var lawn = Rect.MinMaxRect(area.xMin - 1.2f, area.yMin - 1.2f, area.xMax + 1.2f, area.yMax + 1.2f);
 			foreach (var thing in world.GetComponentsInChildren<AssetIdTag>(true))
 			{
 				var at = thing.transform.position;
 				if (thing.GetComponentInParent<ShopLayout>(true) != null || thing.GetComponentInParent<PlaceView>(true) is PlaceView place && place.gameObject == thing.gameObject) continue;
-				if (at == Vector3.zero || !thing.gameObject.activeSelf || !wide.Contains(new Vector2(at.x, at.z))) continue;
+				if (at == Vector3.zero || !thing.gameObject.activeSelf || !(thing.Id == GrassId ? lawn : wide).Contains(new Vector2(at.x, at.z))) continue;
 				thing.gameObject.SetActive(false);
 				_hidden.Add(thing.gameObject);
 			}

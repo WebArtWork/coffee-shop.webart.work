@@ -222,6 +222,8 @@ namespace WebArtWork.CoffeeShop
 		void MayFail(string id, double chance, double roll, double size, IBusinessListener listener)
 		{
 			var s = State;
+			// Behind closed doors nobody steals, pays or drops a cup. Milk still gets old.
+			if (Moving && id != ActivityIds.Spoiled && id != ActivityIds.Chargeback) return;
 			chance *= Watch;
 			// A thief waits until nobody looks.
 			var asleep = _idle.Count > 0 || (ShiftRole != null && _attention.Idle);
@@ -321,12 +323,12 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Money that disappeared where no program looks.</summary>
 		public double MissingFor(string app) => State.Unexplained.TryGetValue(app, out var money) ? money : 0;
 
-		/// <summary>The plan that would explain the missing money; null when nothing is missing.</summary>
+		/// <summary>The plan of the CRM that would explain the missing money; null when nothing is missing or it has none.</summary>
 		public Plan BlindSpot(out double missing)
 		{
 			missing = 0;
 			foreach (var pair in State.Unexplained) missing += pair.Value;
-			return missing > 0 ? Catalog.Plan(PlanIds.Pro) : null;
+			return missing > 0 ? Program.PlanWith(new List<string>(State.Unexplained.Keys).ToArray()) : null;
 		}
 
 		/// <summary>What the owner can still do about a failure.</summary>

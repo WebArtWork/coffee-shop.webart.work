@@ -43,7 +43,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Null when the shop has what this needs.</summary>
 		public string WhyNotOffer(ServiceOption option)
 		{
-			if (NeedsProgram(option) && !HasSoftware(SoftwareIds.OnlineOrders)) return "It needs the program Waiter Cloud";
+			if (NeedsProgram(option) && !HasSoftware(SoftwareIds.OnlineOrders)) return "It needs a plan with online orders";
 			var table = option == ServiceOption.TableOrders || option == ServiceOption.Reservations || option == ServiceOption.CallWaiter;
 			return table && CurrentInterior != null && Seats == 0 ? "There are no tables here" : null;
 		}

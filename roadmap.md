@@ -19,7 +19,7 @@ Written 2026-12-28 from a review of version 0.1.0 on `master`. Status: see the t
 | 9 | [Regular guests](#9-regular-guests) | 2, 5 | Medium | [x] 2026-12-28 |
 | 10 | [Goals, loans and a second shop](#10-goals-loans-and-a-second-shop) | 4, 6 | Large | [x] 2026-12-28 |
 | 11 | [Interiors from VRoom](#interiors-from-vroom) | | Large | [x] 2026-12-28 in the game; templates and access in VRoom are open |
-| 12 | [Waiter Cloud](#waiter-cloud) | | Medium | [x] in the list and on the devices of every role 2026-12-29; [ ] more programs |
+| 12 | [Waiter Cloud](#waiter-cloud) | | Medium | [x] in the list and on the devices of every role 2026-12-29; [x] a folder and a guide for [software of other teams](#software-of-other-teams) 2026-12-30 |
 | Later | [Real software](#after-the-ten-phases-real-software) | 1, 2 | | [ ] |
 
 ## What the game does now
@@ -524,7 +524,7 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 **Traps:** a day begins with the first minute, so works and plans change there and not at the end of the day before. The room of VRoom that is in use is loaded in the version of the save; without its copy on the device the newest one comes.
 
-**Open:** what the businesses and jobs of IT Kamianets will do in the game, and the second maker of interiors.
+**Open:** what the businesses and jobs of EduDB will do in the game, and the second maker of interiors.
 
 ---
 
@@ -534,7 +534,8 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 1. The game never writes that a post brings more visitors. It works behind. Too many posts hurt, posts are planned for the next days, and half a week of a specialist is enough for one shop.
 2. Days are normal dates (30/12/2026). The game begins on the date the player starts it.
-3. `Software` is called `CRM`, and IT Kamianets is not in it. It stays the first tab of the team.
+3. `Software` is called `CRM`, and the service that finds people is not in it. It stays the first tab of the team.
+   Changed on 2026-12-30: that service is EduDB (https://edudb.webart.work) instead of IT Kamianets, with the same logic. Old saves go on with EduDB.
 4. The player can add things of their own to the menu; the common ones stay.
 5. The screens of the devices look like the real Waiter Cloud.
 
@@ -547,6 +548,26 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 **Trap:** an own drink needs a barista who knows the common one (`Like`), and a menu can hold only own drinks.
 
 ---
+
+## Software of other teams
+
+**Decision of the owner (2026-12-30):** more software will come, written by other developers, and players pick which one they use. Each product has its own folder, so that a new team copies a similar one, changes it and opens a pull request.
+
+**Done:** the folder `Assets/Scripts/Software` with three kinds (CRM, rooms, people), a list to choose from as soon as there are two of a kind, own pages and colours for a CRM, tests that every software must pass, and a page for developers on the website in both languages.
+
+**Open:** software of a fourth kind (for example delivery or accounting alone) needs a contract of its own first.
+
+## Real models on the street
+
+**Decision of the owner (2026-12-30):** everything outside the shop gets realistic models. Inside the shop nothing changes.
+
+**Done:** every building, car, lamp, train, bus stop, playground, flower box, pavement sign and terrace table, 16 models from Meshy, and five trees and plants made from our old models. `StreetModels` puts a model from `Assets/Models/Street` into the scene: a shape (`id.glb`), its colours (`id.jpg`) and its small bumps (`id-normal.jpg`, not for plants). A car in another colour is only another picture. Pictures are at most 2048 pixels, 1024 on phones.
+
+**Grass:** `ShopSceneBuilder.Grass.cs` makes the lawns behind and beside the shop: ground with a drawn picture, squares of short blades, and taller tufts between them. Snow lies thin and in patches there, so the lawns are green in winter too (owner, 2026-12-30). A VRoom room hides the grass that would grow in it.
+
+**Look at it:** the photo tour with `-streets` takes the same ten pictures of every street, so a new model can be compared with what stood there before.
+
+**Open:** publishing the models in Assetra, and the speed on a real phone.
 
 ## After the ten phases: real software
 

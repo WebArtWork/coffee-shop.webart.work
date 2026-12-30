@@ -123,6 +123,39 @@ namespace WebArtWork.CoffeeShop.Tests
 			Physics.SyncTransforms();
 		}
 
+		/// <summary>The program that drew the room left the game: nobody is asked for it, and the empty shop stands in.</summary>
+		[UnityTest]
+		public IEnumerator Room_OfAProgramThatLeft_IsNotAskedForAgain()
+		{
+			yield return Open(Small, RoleIds.Barista, RoleIds.Cashier);
+			var id = "removed:" + Small;
+			_game.Business.State.Rooms.Find(room => room.Id == _game.Business.State.InteriorId).Id = id;
+			_game.Business.State.InteriorId = id;
+			for (var i = 0; i < 5; i++)
+			{
+				Assert.IsFalse(_game.Rooms.IsHere(id));
+				Assert.IsNull(_game.Rooms.Loading);
+				_game.RoomLoaded();
+				yield return null;
+			}
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			screens.Open(GameScreens.Place.Interior);
+			yield return Press("Tab rooms");
+			bool Reads(string text) => UnityEngine.Object.FindObjectsByType<Text>().Any(line => line.text == text);
+			Assert.IsTrue(Reads("The program that drew this room is not in the game any more"));
+			Assert.IsFalse(Find("Update " + id).interactable, "Another program cannot update it");
+			// What is wrong with another project is not hidden by it.
+			_game.Rooms.Load("00000000000000000000000000000009", true);
+			yield return Arrive();
+			const string missing = "VRoom has no project with this id";
+			Assert.AreEqual(missing, _game.Rooms.Problem);
+			for (var i = 0; i < 30 && !Reads(missing); i++) yield return null;
+			Assert.IsTrue(Reads(missing));
+			screens.Open(GameScreens.Place.None);
+			_game.UseInterior(InteriorIds.Cozy);
+			yield return null;
+		}
+
 		static Button Find(string name) => UnityEngine.Object.FindObjectsByType<Button>().FirstOrDefault(button => button.name == name);
 
 		static IEnumerator Press(string name)
@@ -171,7 +204,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
 			_game.Business.State.Cash = 120_000;
 			screens.Open(GameScreens.Place.Interior);
-			yield return Press("Tab vroom");
+			yield return Press("Tab rooms");
 			Assert.IsFalse(Find("Open room").interactable, "Nothing was typed yet");
 			UnityEngine.Object.FindAnyObjectByType<InputField>().text = "https://vroom.example/project/" + Small;
 			yield return new WaitForSecondsRealtime(0.4f);
@@ -638,7 +671,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.IsTrue(_game.Layout.VRoom.Things.All(thing => thing.Loaded));
 
 			// What cannot be loaded says why and spoils nothing.
-			foreach (var (id, problem) in new[] { (Big, "VRoom does not answer. Check the internet and try again."), ("cafe", "This is not a VRoom project id") })
+			foreach (var (id, problem) in new[] { (Big, "VRoom does not answer. Check the internet and try again."), ("cafe", "There is no project id in this text") })
 			{
 				_game.Rooms.Load(id, true);
 				yield return Arrive();
@@ -678,6 +711,178 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return Arrive();
 			Assert.IsNotNull(_game.Layout.VRoom);
 			LogAssert.NoUnexpectedReceived();
+		}
+
+		// ---- A second software of each kind ----
+
+		/// <summary>From the screens: the player changes the service for people, the program for rooms and the CRM.</summary>
+		[UnityTest]
+		public IEnumerator Software_IsChosenFromAList()
+		{
+			var crm = new SampleCrm();
+			using (SoftwareLibrary.With(crm))
+			using (SoftwareLibrary.With(new SampleRooms()))
+			using (SoftwareLibrary.With(new SampleJobs()))
+			{
+				yield return Load();
+				var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+				_game.Business.State.Cash = 1_000_000;
+
+				screens.Open(GameScreens.Place.Team);
+				yield return null;
+				Shot("software-team", screens.Lens);
+				yield return Press("Other software");
+				Shot("software-team-list", screens.Lens);
+				yield return Press("Choose software sample-jobs");
+				Assert.IsInstanceOf<SampleJobs>(_game.Business.PeopleFrom);
+				yield return Press("Role " + RoleIds.Barista);
+				var person = _game.Business.Candidates(RoleIds.Barista)[0].Id;
+				StringAssert.EndsWith("sample-jobs", person);
+				yield return Press("Hire " + person);
+				yield return Press("Role " + RoleIds.Chef);
+				Assert.IsFalse(UnityEngine.Object.FindObjectsByType<Button>().Any(button => button.name.StartsWith("Hire ")));
+
+				// A room of another program loads, opens and comes back after a start like any other.
+				screens.Open(GameScreens.Place.Interior);
+				yield return Press("Tab rooms");
+				Shot("software-rooms", screens.Lens);
+				yield return Press("Other software");
+				yield return Press("Choose software sample-rooms");
+				UnityEngine.Object.FindAnyObjectByType<InputField>().text = "sample/" + Small;
+				yield return new WaitForSecondsRealtime(0.4f);
+				yield return Press("Open room");
+				yield return Arrive();
+				Assert.IsNull(_game.Rooms.Problem);
+				var room = "sample-rooms:" + Small;
+				Assert.AreEqual(room, _game.Preview);
+				yield return Press("Order the work");
+				Assert.AreEqual(room, _game.Layout.InteriorId);
+
+				screens.Open(GameScreens.Place.Software);
+				yield return null;
+				Shot("software-crm", screens.Lens);
+				yield return Press("Other software");
+				Shot("software-crm-list", screens.Lens);
+				yield return Press("Choose software sample-crm");
+				Shot("software-crm-other", screens.Lens);
+				yield return Press("Choose sample-crm-full");
+				Assert.AreSame(crm, _game.Business.Program);
+				_game.OpenShop();
+				yield return null;
+				Assert.IsTrue(_game.Business.State.Open);
+
+				// Its own page on the tablet, and the shared one for everything it does not draw.
+				screens.OpenDevice(RoleIds.Owner, GameScreens.Place.Dashboard);
+				yield return null;
+				Assert.IsNotNull(GameObject.Find("SamplePage"));
+				Shot("software-own-page", screens.Lens);
+				yield return new WaitForSecondsRealtime(0.6f);
+				Assert.Greater(crm.Lives, 0);
+				screens.OpenDevice(RoleIds.Owner, GameScreens.Place.Stock);
+				yield return null;
+				Assert.IsNull(GameObject.Find("SamplePage"));
+				screens.Open(GameScreens.Place.None);
+
+				// Its own screen at the coffee machine.
+				_game.StartShift(RoleIds.Barista);
+				yield return null;
+				yield return null;
+				Assert.IsNotNull(GameObject.Find("SampleDevice"));
+				Shot("software-own-device", screens.Lens);
+				_game.Play.End();
+
+				yield return Again();
+				Assert.IsInstanceOf<SampleRooms>(_game.Business.RoomsFrom);
+				Assert.IsInstanceOf<SampleCrm>(_game.Business.Program);
+				yield return Arrive();
+				Assert.AreEqual(room, _game.Layout.InteriorId);
+				Assert.IsTrue(_game.Layout.VRoom.Things.All(thing => thing.Loaded));
+			}
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>With one of each kind there is nothing to choose, and no button that leads nowhere.</summary>
+		[UnityTest]
+		public IEnumerator Software_HasNoListForOne()
+		{
+			yield return Load();
+			var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+			foreach (var (place, more) in new[] { (GameScreens.Place.Team, SoftwareLibrary.Hiring.Count > 1), (GameScreens.Place.Interior, SoftwareLibrary.Interiors.Count > 1), (GameScreens.Place.Software, SoftwareLibrary.Crm.Count > 1) })
+			{
+				screens.Open(place);
+				yield return null;
+				Assert.AreEqual(more, Find("Other software") != null, place.ToString());
+			}
+		}
+
+		IEnumerator Again()
+		{
+			Leave();
+			yield return Load();
+		}
+
+		sealed class SampleCrm : CrmSoftware
+		{
+			public int Lives;
+			public override string Id => "sample-crm";
+			public override string Name => "Sample CRM";
+			public override string Kind => "The same work in another look";
+			public override string About => "A program that is only here for the tests, with a page of its own.";
+			public override string Site => "https://example.com";
+			public override string Logo => "vroom";
+			public override IReadOnlyDictionary<string, string> Ukrainian { get; } = new Dictionary<string, string>();
+			public override CrmTheme Theme { get; } = new CrmTheme();
+			public override IReadOnlyList<Plan> Plans { get; } = new[]
+			{
+				new Plan { Id = "sample-crm-free", Name = "Nothing", Adds = "What is left when nobody pays", Parts = new string[0] },
+				new Plan { Id = "sample-crm-full", Name = "Full", Adds = "Everything a shop needs", MonthFee = 990, Parts = Catalog.SoftwareList.Select(part => part.Id).ToArray() },
+			};
+
+			public override bool Page(GameScreens.Place page, CrmPage on)
+			{
+				if (page != GameScreens.Place.Dashboard) return false;
+				on.Kit.Card("SamplePage", on.Panel, 32, 120, on.Area.width - 64, 200, Palette.Oat);
+				var sales = CrmLook.Stat(on.Kit, on.Panel, "Sales today", 32, 340, 300, 120);
+				on.Live = () =>
+				{
+					Lives++;
+					sales.text = UiKit.Money(on.Business.State.Today.Sales);
+				};
+				return true;
+			}
+
+			public override bool Device(string roleId, CrmPage on)
+			{
+				if (roleId != RoleIds.Barista) return false;
+				on.Kit.Card("SampleDevice", on.Panel, on.Area.x, on.Area.y, on.Area.width, on.Area.height, Palette.Brand);
+				return true;
+			}
+		}
+
+		sealed class SampleJobs : HiringSoftware
+		{
+			public override string Id => "sample-jobs";
+			public override string Name => "Sample jobs";
+			public override string Kind => "Other people";
+			public override string About => "A service that is only here for the tests.";
+			public override string Site => "https://example.com";
+			public override string Logo => "vroom";
+			public override IReadOnlyDictionary<string, string> Ukrainian { get; } = new Dictionary<string, string>();
+			public override bool Knows(string roleId) => roleId != RoleIds.Chef;
+		}
+
+		sealed class SampleRooms : InteriorSoftware
+		{
+			public override string Id => "sample-rooms";
+			public override string Name => "Sample rooms";
+			public override string Kind => "Other rooms";
+			public override string About => "A program that is only here for the tests.";
+			public override string Site => "https://example.com";
+			public override string Logo => "vroom";
+			public override string Hint => "Paste a link";
+			public override IReadOnlyDictionary<string, string> Ukrainian { get; } = new Dictionary<string, string>();
+			public override string FindId(string text) => text != null && text.StartsWith("sample/") ? text.Substring(7) : text == Small ? text : null;
+			public override RoomSource Open(string folder, Func<string, string, Task<VRoomClient.Answer>> ask) => new VRoomSoftware().Open(folder, ask);
 		}
 	}
 }

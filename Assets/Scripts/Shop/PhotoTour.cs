@@ -10,7 +10,7 @@ namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
 	/// Takes pictures of the whole game by itself, for checking the look and for the website. Exists only in the player made
-	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-outside] [-guests] [-goals] [-devices] [-service] [-from number]</c>. It has its own save and clock.
+	/// by Coffee Shop > Build Photo Tour: <c>CoffeeShopTour.exe -shots folder [-ukrainian] [-roles] [-social] [-stock] [-team] [-bills] [-menu] [-place] [-equipment] [-outside] [-streets] [-guests] [-goals] [-devices] [-service] [-from number]</c>. It has its own save and clock.
 	/// </summary>
 	public sealed class PhotoTour : MonoBehaviour
 	{
@@ -385,8 +385,8 @@ namespace WebArtWork.CoffeeShop
 			_game.ChoosePlan(PlanIds.Free);
 			yield return Shot("o1-plans-change");
 			_screens.Open(GameScreens.Place.Team);
-			Press("Team kamianets");
-			yield return Shot("o2-it-kamianets");
+			Press("Team find");
+			yield return Shot("o2-edudb");
 			_screens.Open(GameScreens.Place.Software);
 			Press("In your shop");
 			yield return Shot("o2-more");
@@ -862,6 +862,72 @@ namespace WebArtWork.CoffeeShop
 			Application.Quit();
 		}
 
+		/// <summary>What stands around the shop on every street: from the game's own view, from near, and at night.</summary>
+		IEnumerator Streets()
+		{
+			CloseMessage();
+			var business = _game.Business;
+			business.State.Cash = 9_000_000;
+			_game.ChoosePlan(PlanIds.Start);
+			_game.UseInterior(InteriorIds.Cozy);
+			_game.OpenShop();
+			Take(RoleIds.Barista);
+			Take(RoleIds.Cashier);
+			business.Advance(Business.DayTicks + 200);
+			var canvas = FindObjectsByType<Canvas>().Where(one => one.isRootCanvas).ToArray();
+			var lens = _screens.Lens;
+			foreach (var view in FindObjectsByType<PlaceView>(FindObjectsInactive.Include).OrderBy(view => view.LocationId))
+			{
+				foreach (var other in FindObjectsByType<PlaceView>(FindObjectsInactive.Include)) other.gameObject.SetActive(other == view);
+				_game.DayLight.Tint = view.Tint;
+				_screens.Open(GameScreens.Place.None);
+				yield return Shot(view.LocationId + "-1-game", 1f);
+				var near = _screens.Overhead.Distance;
+				_screens.Overhead.Distance = _screens.Overhead.MaxDistance;
+				yield return Shot(view.LocationId + "-1-game-far", 1f);
+				_screens.Overhead.Distance = near;
+				foreach (var one in canvas) one.enabled = false;
+				// The screens would switch the view of the game on again.
+				_screens.enabled = false;
+				_screens.Overhead.enabled = false;
+				foreach (var (name, from, to) in new[]
+				{
+					("2-walk", new Vector3(-9f, 1.7f, -17f), new Vector3(2f, 2.5f, 4f)),
+					("3-behind", new Vector3(-7f, 5f, 3f), new Vector3(2f, 4f, 17f)),
+					("4-road", new Vector3(-13f, 2f, -14.5f), new Vector3(-3f, 0.8f, -9f)),
+				})
+				{
+					lens.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
+					yield return Shot(view.LocationId + "-" + name, 0.3f);
+				}
+				_game.DayLight.enabled = false;
+				_game.enabled = false;
+				_game.DayLight.Show(22);
+				yield return Shot(view.LocationId + "-5-night", 0.3f);
+				_game.DayLight.Show(12);
+				_game.Terrace.SetActive(true);
+				var terrace = new Vector3(-3.5f, 2.2f, -13f);
+				lens.transform.SetPositionAndRotation(terrace, Quaternion.LookRotation(new Vector3(2f, 1f, -6.5f) - terrace));
+				yield return Shot(view.LocationId + "-6-terrace", 0.3f);
+				lens.transform.SetPositionAndRotation(new Vector3(-20f, 3f, -5f), Quaternion.LookRotation(new Vector3(9f, -2f, 8f)));
+				yield return Shot(view.LocationId + "-7-lawn", 0.3f);
+				var above = new Vector3(-13f, 15f, -17f);
+				lens.transform.SetPositionAndRotation(above, Quaternion.LookRotation(new Vector3(0f, 0f, 1f) - above));
+				_game.Weather.Show(Weather.Snow, -5);
+				yield return Shot(view.LocationId + "-8-snow", 0.3f);
+				_game.DayLight.Show(20);
+				yield return Shot(view.LocationId + "-9-snow-evening", 0.3f);
+				_game.DayLight.Show(12);
+				_game.Weather.Show(Weather.Sun, 10);
+				_game.enabled = true;
+				_game.DayLight.enabled = true;
+				_screens.Overhead.enabled = true;
+				_screens.enabled = true;
+				foreach (var one in canvas) one.enabled = true;
+			}
+			Application.Quit();
+		}
+
 		/// <summary>The menu, a long menu with its stock and board, and a new drink made by hand.</summary>
 		IEnumerator Menu()
 		{
@@ -1099,6 +1165,11 @@ namespace WebArtWork.CoffeeShop
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-guests") >= 0)
 			{
 				yield return RegularGuests();
+				yield break;
+			}
+			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-streets") >= 0)
+			{
+				yield return Streets();
 				yield break;
 			}
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-outside") >= 0)

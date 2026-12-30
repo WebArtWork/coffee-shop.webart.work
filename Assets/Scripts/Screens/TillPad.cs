@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
-	/// The till page of Waiter Cloud: a button for everything on the menu, and the receipt that grows with it. The same page is on
+	/// The till page of the CRM: a button for everything on the menu, and the receipt that grows with it. The same page is on
 	/// the tablet at the till, where it only shows, and large on the screen, where the player presses it. A waiter has it on the phone.
 	/// </summary>
 	public sealed class TillPad
@@ -87,7 +87,7 @@ namespace WebArtWork.CoffeeShop
 			var bar = waiter ? 58f : height * 0.105f;
 			var letters = Mathf.RoundToInt(bar * 0.46f);
 			var header = _kit.Card("Header", page, 0, 0, width, bar, Color.white);
-			_kit.Picture(header, "Logo", "waiter-cloud", 12, 7, bar - 14);
+			_kit.Picture(header, "Logo", _kit.Program().Logo, 12, 7, bar - 14);
 			_kit.Text(header, waiter ? "Order at the table" : "Till", bar + 8, 0, width * 0.6f, bar, letters, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			_kit.Text(header, UiKit.Clock(Business.ClockHours), width * 0.6f, 0, width * 0.4f - 18, bar, letters, CrmLook.Primary, TextAnchor.MiddleRight, true, false);
 

@@ -5,7 +5,7 @@ namespace WebArtWork.CoffeeShop
 	/// <summary>Ukrainian for every English text of the game. Role names, duties and subjects are the words of EduDB. Tests fail when a text is missing.</summary>
 	public static class Ukrainian
 	{
-		public static readonly IReadOnlyDictionary<string, string> Texts = new Dictionary<string, string>
+		static readonly Dictionary<string, string> Own = new Dictionary<string, string>
 		{
 			// ---- Places and the top of the screen ----
 			["Shop"] = "Кав’ярня",
@@ -63,7 +63,6 @@ namespace WebArtWork.CoffeeShop
 			// ---- First steps and messages ----
 			["First steps"] = "Перші кроки",
 			["Choose an interior"] = "Оберіть інтер’єр",
-			["Choose a Waiter Cloud plan"] = "Оберіть тариф Waiter Cloud",
 			["Open the shop"] = "Відчинити кав’ярню",
 			["Hire your first barista"] = "Найміть першого баристу",
 			["Your first coffee shop"] = "Ваша перша кав’ярня",
@@ -98,7 +97,6 @@ namespace WebArtWork.CoffeeShop
 			["Closing the shop stops the clock: no sales and no costs."] = "Коли зачинено, час стоїть: ні продажів, ні витрат.",
 			["Close the shop"] = "Зачинити кав’ярню",
 			["Choose an interior first"] = "Спершу оберіть інтер’єр",
-			["Choose a Waiter Cloud plan first"] = "Спершу оберіть тариф Waiter Cloud",
 			["Prices"] = "Ціни",
 			["Low"] = "Низькі",
 			["Normal"] = "Звичайні",
@@ -116,7 +114,6 @@ namespace WebArtWork.CoffeeShop
 
 			// ---- Advice ----
 			["Choose an interior. Guests need somewhere to sit."] = "Оберіть інтер’єр. Гостям треба десь сидіти.",
-			["Choose a plan of Waiter Cloud. Without a till you cannot take payments."] = "Оберіть тариф Waiter Cloud. Без каси не можна приймати оплату.",
 			["Let some people go before you open again. Working alone always pays the rent."] = "Звільніть частину людей, перш ніж відчинятися. Якщо працювати самостійно, на оренду завжди вистачить.",
 			["Everything is ready. Open the door!"] = "Усе готово. Відчиняйте двері!",
 			["The team is big now and gets in its own way. A manager would plan the shifts."] = "Команда вже велика, і люди заважають одне одному. Керуючий складе графік змін.",
@@ -129,7 +126,6 @@ namespace WebArtWork.CoffeeShop
 			["You lost money yesterday. Do you need everybody on the team already?"] = "Учора ви втратили гроші. Чи вже потрібна вам уся команда?",
 			["Many guests, no cakes of your own. A pastry cook would pay off."] = "Гостей багато, а власних десертів немає. Кондитер окупиться.",
 			["The team has time for more guests. A marketing specialist for half a day would tell people about you."] = "Команда має час на більше гостей. Маркетолог на пів ставки розповість людям про вас.",
-			["The shop has grown. The plan Pro of Waiter Cloud adds stock and tax records: look into CRM."] = "Кав’ярня виросла. Тариф Pro у Waiter Cloud додає склад і податковий облік: зазирніть у CRM.",
 			["Time for a nicer place? {0} has {1} seats."] = "Час на кращий інтер’єр? «{0}»: місць {1}.",
 			["Everything runs well. Save up for the next step."] = "Усе йде добре. Збирайте гроші на наступний крок.",
 
@@ -181,15 +177,7 @@ namespace WebArtWork.CoffeeShop
 			["Cancel"] = "Вимкнути",
 			["Interior first"] = "Спершу інтер’єр",
 			["Till system (POS)"] = "Каса (POS)",
-			["Waiter Cloud"] = "Waiter Cloud",
-			["waiter.cloud"] = "waiter.cloud",
-			["Cloud system for coffee shops and restaurants"] = "Хмарна система для кав’ярень і ресторанів",
-			["The till, fiscal receipts, QR menu, online orders, stock, staff and reports in one simple service."] = "Каса, фіскальні чеки, QR-меню, онлайн-замовлення, склад, персонал і звіти в одному простому сервісі.",
-			["QR menu, website, online orders and the menu"] = "QR-меню, сайт, онлайн-замовлення та меню",
-			["Adds the till, shifts, receipts, dashboard and loyalty"] = "Додає касу, зміни, чеки, дашборд і лояльність",
-			["Adds stock, money and reports with tax records"] = "Додає склад, фінанси та звіти з податковим обліком",
 			["{0} a month"] = "{0} / місяць",
-			["Free"] = "Безкоштовно",
 			["Your plan"] = "Ваш тариф",
 			["No till"] = "Без каси",
 			["Choose"] = "Обрати",
@@ -203,15 +191,9 @@ namespace WebArtWork.CoffeeShop
 			["What you bought stays yours: change it whenever you like."] = "Куплене лишається вашим: змінюйте, коли захочете.",
 			["{0} seats, {1}% more guests"] = "Місць: {0}, гостей +{1}%",
 			["{0} seats, a good start"] = "Місць: {0}, гарний початок",
-			["VRoom"] = "VRoom",
-			["Your own room: make it in VRoom, open it here."] = "Ваша власна кімната: створіть її у VRoom і відкрийте тут.",
-			["Paste the link or the id of a VRoom project"] = "Вставте посилання або id проєкту VRoom",
 			["Paste"] = "Вставити",
 			["Open"] = "Відкрити",
 			["Ready-made rooms"] = "Готові кімнати",
-			["Small coffee shop"] = "Мала кав’ярня",
-			["Medium coffee shop"] = "Середня кав’ярня",
-			["Big coffee shop"] = "Велика кав’ярня",
 			["Your rooms"] = "Ваші кімнати",
 			["No rooms yet. Open a project to see what it costs and how many guests fit in."] = "Кімнат ще немає. Відкрийте проєкт, щоб побачити ціну та скільки гостей поміститься.",
 			["Loading the room and its furniture..."] = "Завантажуємо кімнату та меблі...",
@@ -225,11 +207,8 @@ namespace WebArtWork.CoffeeShop
 			["Nobody can sit here: coffee to go only."] = "Тут ніде сісти: лише кава з собою.",
 			["Everything that a coffee shop needs is here."] = "Тут є все, що потрібно кав’ярні.",
 			["The interior is still loading"] = "Інтер’єр ще завантажується",
-			["This is not a VRoom project id"] = "Це не id проєкту VRoom",
-			["VRoom has no project with this id"] = "У VRoom немає проєкту з таким id",
-			["This project is private: share it by link in VRoom"] = "Це приватний проєкт: відкрийте доступ за посиланням у VRoom",
-			["VRoom does not answer. Check the internet and try again."] = "VRoom не відповідає. Перевірте інтернет і спробуйте ще раз.",
 			["This room cannot be read"] = "Цю кімнату не вдалося прочитати",
+			["The program that drew this room is not in the game any more"] = "Програми, в якій намальовано цю кімнату, більше немає в грі",
 			["There is no room in this project yet"] = "У цьому проєкті ще немає кімнати",
 			["The room needs a door in an outside wall"] = "Кімнаті потрібні двері в зовнішній стіні",
 			[Business.NothingToSellAt] = "У цьому інтер’єрі немає де продавати каву, тож доходу не було. {0} гроші скінчилися, і кав’ярня зачинилася.",
@@ -791,7 +770,6 @@ namespace WebArtWork.CoffeeShop
 			["Stock"] = "Запаси",
 			["Stock (!)"] = "Запаси (!)",
 			["{0}: not enough for today. A courier brings it in an hour: tablet of the manager, Stock."] = "{0}: на сьогодні не вистачить. Кур’єр привезе за годину: планшет керуючого, Запаси.",
-			["Goods for {0} were thrown away yesterday. With the plan Pro you order only what you need."] = "Учора викинули товару на {0}. З тарифом Pro замовляють лише потрібне.",
 			["Goods delivered: {1}"] = "Привезли товар: {1}",
 			["Stock counted"] = "Запаси пораховано",
 			["Out of date, thrown away: {1}"] = "Прострочене викинуто: {1}",
@@ -1332,7 +1310,6 @@ namespace WebArtWork.CoffeeShop
 			["Alerts"] = "Сповіщення",
 			["Alerts ({0})"] = "Сповіщення ({0})",
 			["Visit"] = "Візит",
-			["What Waiter Cloud recorded. Failures are red."] = "Що записав Waiter Cloud. Проблеми червоні.",
 			["Quick service"] = "Швидке обслуговування",
 			["The waiting"] = "Очікування",
 			["The good coffee"] = "Смачна кава",
@@ -1361,8 +1338,6 @@ namespace WebArtWork.CoffeeShop
 			["In your shop"] = "У вашій кав’ярні",
 			["Where people of the shop see it, and what comes next."] = "Де її бачать люди в кав’ярні і що буде далі.",
 			["More programs are coming"] = "Скоро буде більше програм",
-			["Waiter Cloud is the first program. Others will follow, each for one job of the shop, and you will work with their screens too."] = "Waiter Cloud є першою програмою. З’являться й інші, кожна для своєї справи, і ви працюватимете з їхніми екранами.",
-			["Waiter Cloud in your shop today"] = "Waiter Cloud у вашій кав’ярні сьогодні",
 			["The order screen over the coffee machine: what to make and where to put it."] = "Екран над кавомашиною: що готувати й куди поставити.",
 			["The till beside the guest: the order and the queue."] = "Каса біля гостя: замовлення й черга.",
 			["The tablet on the wall: what the display needs next."] = "Планшет на стіні: чого бракує вітрині.",
@@ -1404,7 +1379,6 @@ namespace WebArtWork.CoffeeShop
 			["Ukrainian language, English language, Maths"] = "Українська мова, англійська мова, математика",
 			["Table service"] = "Обслуговування столиків",
 			["There are no tables here"] = "Тут немає столиків",
-			["It needs the program Waiter Cloud"] = "Для цього потрібна програма Waiter Cloud",
 			["Take the order on the till, suggest something and give the right change."] = "Прийміть замовлення на касі, запропонуйте щось і дайте правильну решту.",
 			["Be a guest: order your way, drink and judge your own shop."] = "Будьте гостем: замовте як зручно, випийте й оцініть свою кав’ярню.",
 			["Take orders at the tables, suggest something and bring it."] = "Приймайте замовлення за столиками, пропонуйте щось і приносьте.",
@@ -1622,7 +1596,6 @@ namespace WebArtWork.CoffeeShop
 			["The work waits: the shop is closed"] = "Роботи чекають: кав’ярня зачинена",
 			["Renovation"] = "Ремонт",
 			["We open on {0}"] = "Відкриємось {0}",
-			["QR menu, website and online orders. No till: receipts are written by hand"] = "QR-меню, сайт і онлайн-замовлення. Каси немає: чеки пишуть від руки",
 			["Without a project: three ready rooms are in the tab Interior."] = "Без проєкту: три готові зали є на вкладці Інтер’єр.",
 			["Hire people"] = "Найняти людей",
 			["Find money"] = "Знайти гроші",
@@ -1631,30 +1604,26 @@ namespace WebArtWork.CoffeeShop
 			["Your partners"] = "Ваші партнери",
 			["They gave {0} and get {1}% of the profit of each month."] = "Вони дали {0} і мають {1}% прибутку кожного місяця.",
 			["Nobody comes to a shop they have never heard of."] = "Ніхто не прийде до кав’ярні, про яку не чув.",
-			["Choose a plan of Waiter Cloud. On the free one there is no till, and receipts are written by hand."] = "Оберіть тариф Waiter Cloud. На безплатному немає каси, і чеки пишуть від руки.",
 			["Put in your own money or find an investor, and let some people go. Tablet of the owner: Reports, Investors."] = "Вкладіть власні гроші або знайдіть інвестора і звільніть частину людей. Планшет власника: Звіти, Інвестори.",
 			["The workers are building. Your team has time off, but rent and wages go on."] = "Робітники працюють. Команда відпочиває, але оренда й зарплати тривають.",
 			["The account is below zero. Own money or an investor helps: tablet of the owner, Reports, Investors."] = "Рахунок нижче нуля. Допоможуть власні гроші або інвестор: планшет власника, Звіти, Інвестори.",
-			["Waiter Cloud is not paid. Without money in seven days only the free plan stays."] = "Waiter Cloud не оплачено. Без грошей за сім днів лишиться тільки безплатний тариф.",
-			["Receipts are written by hand, and the queue is slow. The plan Start of Waiter Cloud has a till: look into CRM."] = "Чеки пишуть від руки, і черга повільна. Тариф Start у Waiter Cloud має касу: зазирніть у CRM.",
 			["Few people know your shop. Give it a name and a logo: Brand, on the tablet of the owner."] = "Вашу кав’ярню мало знають. Дайте їй назву й логотип: Бренд, на планшеті власника.",
 			["People walk past and do not see you. A sign at the street helps: Brand, on the tablet of the owner."] = "Люди проходять повз і не бачать вас. Допоможе вивіска: Бренд, на планшеті власника.",
-			["IT Kamianets"] = "IT Кам’янець",
 			["Paid a month ahead, like a real subscription."] = "Оплата на місяць наперед, як у справжній підписці.",
 			["People, businesses and jobs of the city in one place."] = "Люди, бізнеси й вакансії міста в одному місці.",
 			["From {0}"] = "Від {0}",
 			["Keep this plan"] = "Лишити цей",
 			["Pay {0}"] = "Сплатити {0}",
 			["The month begins on the day you pay."] = "Місяць починається в день оплати.",
+			["The free plan costs nothing."] = "Безплатний тариф нічого не коштує.",
+			["The free plan costs nothing. Without a till the queue is slower."] = "Безплатний тариф нічого не коштує. Без каси черга повільніша.",
 			["The free plan costs nothing. Without a till the queue is slower, and nobody records what goes wrong."] = "Безплатний тариф нічого не коштує. Без каси черга повільніша, і ніхто не записує, що пішло не так.",
 			["Not paid. On {0} only the free plan stays."] = "Не оплачено. {0} лишиться тільки безплатний тариф.",
 			["{0} is paid until {1}. From {2}: {3}."] = "{0} оплачено до {1}. Від {2}: {3}.",
 			["{0} is paid until {1}. Then the next month is paid by itself."] = "{0} оплачено до {1}. Далі наступний місяць оплатиться сам.",
 			["No free place"] = "Вільних місць немає",
-			["Employees, businesses and jobs"] = "Працівники, бізнеси, вакансії",
 			["People who look for work now. Hire them from the list."] = "Люди, які зараз шукають роботу. Наймайте прямо зі списку.",
 			["Looking for a job: {0}"] = "Шукають роботу: {0}",
-			["Find people on IT Kamianets"] = "Знайти людей в IT Кам’янець",
 			["The people, the businesses and the jobs of the city in one place. It costs your shop nothing."] = "Люди, бізнеси й вакансії міста в одному місці. Для вашої кав’ярні це безплатно.",
 			["Employees"] = "Працівники",
 			["People who look for work, with what they can do. Hire them straight from the list."] = "Люди, які шукають роботу, і що вони вміють. Наймайте прямо зі списку.",
@@ -1662,8 +1631,6 @@ namespace WebArtWork.CoffeeShop
 			["Coffee shops, suppliers and other businesses of the city. Yours is one of them."] = "Кав’ярні, постачальники та інші бізнеси міста. Ваш серед них.",
 			["Jobs"] = "Вакансії",
 			["The free places of your shop are here by themselves, and people answer."] = "Вільні місця вашої кав’ярні з’являються тут самі, і люди відгукуються.",
-			["Waiter Cloud runs the shop, IT Kamianets finds the people. Others will follow, each for one job of the shop, and you will work with their screens too."] = "Waiter Cloud веде кав’ярню, IT Кам’янець знаходить людей. Будуть й інші, кожна для своєї справи, і ви працюватимете з їхніми екранами.",
-			["Your own room: make it in VRoom, look at it here, then build it."] = "Ваша зала: створіть її у VRoom, перегляньте тут і збудуйте.",
 			["Look first. A change costs money and days with closed doors."] = "Спершу перегляньте. Зміна коштує грошей і днів із зачиненими дверима.",
 			["Is being built"] = "Будується",
 			["Look at it"] = "Переглянути",
@@ -1672,10 +1639,7 @@ namespace WebArtWork.CoffeeShop
 			["Investors"] = "Інвестори",
 			["Brand and ads"] = "Бренд і реклама",
 			["The workers are building. The doors open on {0}."] = "Робітники працюють. Двері відчиняться {0}.",
-			["Draw your coffee shop in 3D, paste its link here, look at it and order the workers."] = "Намалюйте кав’ярню у 3D, вставте посилання, перегляньте і замовте робітників.",
 			["{0}: soon"] = "{0}: скоро",
-			["Waiter Cloud, the plan now: {1}"] = "Waiter Cloud, тариф тепер: {1}",
-			["Waiter Cloud was not paid, the plan now: {1}"] = "Waiter Cloud не оплачено, тариф тепер: {1}",
 			["The new interior is ready, the doors are open"] = "Новий інтер’єр готовий, двері відчинено",
 			["We close for a few days: our room gets a new look. See you soon!"] = "Ми зачиняємось на кілька днів: зала отримує новий вигляд. До зустрічі!",
 			["Fills croissants, cuts cakes and fills ice cream for the display."] = "Начиняє круасани, ріже торти й накладає морозиво для вітрини.",
@@ -1766,6 +1730,43 @@ namespace WebArtWork.CoffeeShop
 			["Clean: {0}%"] = "Чистота: {0}%",
 			["g"] = "г",
 			["ml"] = "мл",
+			["Choose a CRM plan first"] = "Спершу оберіть тариф CRM",
+			["Choose a CRM plan"] = "Оберіть тариф CRM",
+			["The shop has grown. {0} adds stock and tax records: look into CRM."] = "Кав’ярня виросла. {0} додає склад і податковий облік: зазирніть у CRM.",
+			["There is no project id in this text"] = "У цьому тексті немає id проєкту",
+			["Goods for {0} were thrown away yesterday. With {1} you order only what you need."] = "Учора викинули товару на {0}. З {1} замовляють лише потрібне.",
+			["What {0} recorded. Failures are red."] = "Що записав {0}. Проблеми червоні.",
+			["{0} in your shop today"] = "{0} у вашій кав’ярні сьогодні",
+			["It needs a plan with online orders"] = "Для цього потрібен тариф з онлайн-замовленнями",
+			["Choose a plan of a CRM. On a free one there is no till, and receipts are written by hand."] = "Оберіть тариф CRM. На безплатному немає каси, і чеки пишуть від руки.",
+			["{0} is not paid. Without money in seven days only the free plan stays."] = "{0} не оплачено. Без грошей за сім днів лишиться тільки безплатний тариф.",
+			["Receipts are written by hand, and the queue is slow. {0} has a till: look into CRM."] = "Чеки пишуть від руки, і черга повільна. {0} має касу: зазирніть у CRM.",
+			["Find people on {0}"] = "Знайти людей в {0}",
+			["{0} runs the shop, {1} finds the people, {2} draws the interior. Others will follow, and you choose the ones you like."] = "{0} веде кав’ярню, {1} знаходить людей, {2} малює інтер’єр. Будуть й інші, і ви оберете ті, що вам до вподоби.",
+			["Your own room: make it in {0}, look at it here, then build it."] = "Ваша зала: створіть її у {0}, перегляньте тут і збудуйте.",
+			["The plan of the CRM now: {1}"] = "Тариф CRM тепер: {1}",
+			["The CRM was not paid, the plan now: {1}"] = "CRM не оплачено, тариф тепер: {1}",
+			["Free, then {0} a month"] = "Безплатно, далі від {0} на місяць",
+			["Nobody looks for this work here now."] = "Цієї роботи тут зараз ніхто не шукає.",
+			["You use it"] = "Ви користуєтесь",
+			["Each of them is a real product. You can change your mind later."] = "Кожна з них справжній продукт. Пізніше можна передумати.",
+			["Choose where to look for people"] = "Оберіть, де шукати людей",
+			["Choose a program for rooms"] = "Оберіть програму для кімнат",
+			["Choose a CRM"] = "Оберіть CRM",
+			["Other programs"] = "Інші програми",
 		};
+
+		/// <summary>The texts of the game and those that each software brings in its own folder.</summary>
+		public static readonly IReadOnlyDictionary<string, string> Texts = WithSoftware();
+
+		static Dictionary<string, string> WithSoftware()
+		{
+			var all = new Dictionary<string, string>(Own);
+			foreach (var software in SoftwareLibrary.All)
+				foreach (var text in software.Ukrainian)
+					// A software never changes a word of the game.
+					if (!Own.ContainsKey(text.Key)) all[text.Key] = text.Value;
+			return all;
+		}
 	}
 }

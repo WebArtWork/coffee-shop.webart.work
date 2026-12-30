@@ -35,11 +35,18 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			}
 			view.Rain = rain.ToArray();
 			view.Snow = snow.ToArray();
-			// Four strips around the shop, a little above the grass and the pavement.
+			// Around the shop, a little above the ground: white on the pavement, thin with grass in it on the lawns.
 			var cover = ShapeKit.Group(group, "SnowCover");
-			ShapeKit.Soft(cover, "Back", new Vector3(0f, -0.08f, 14.7f), new Vector3(60f, 0.2f, 18.6f), Color.white, 0.02f);
-			ShapeKit.Soft(cover, "Left", new Vector3(-18.7f, -0.08f, -1.4f), new Vector3(22.6f, 0.2f, 13.6f), Color.white, 0.02f);
-			ShapeKit.Soft(cover, "Right", new Vector3(18.7f, -0.08f, -1.4f), new Vector3(22.6f, 0.2f, 13.6f), Color.white, 0.02f);
+			GameObject Lie(string name, float left, float right, float front, float back) =>
+				ShapeKit.Soft(cover, name, new Vector3((left + right) * 0.5f, -0.08f, (front + back) * 0.5f), new Vector3(right - left, 0.2f, back - front), Color.white, 0.02f);
+			var thin = ShapeKit.SnowyLawn();
+			Lie("LawnBack", -30f, 30f, PavementBack, 24f).GetComponent<Renderer>().sharedMaterial = thin;
+			Lie("LawnLeft", -30f, -LawnFrom, LawnFront, PavementBack).GetComponent<Renderer>().sharedMaterial = thin;
+			Lie("LawnRight", LawnFrom, 30f, LawnFront, PavementBack).GetComponent<Renderer>().sharedMaterial = thin;
+			Lie("PavementLeft", -30f, -7.4f, -8.2f, LawnFront);
+			Lie("PavementRight", 7.4f, 30f, -8.2f, LawnFront);
+			Lie("WallLeft", -LawnFrom, -7.4f, LawnFront, PavementBack);
+			Lie("WallRight", 7.4f, LawnFrom, LawnFront, PavementBack);
 			view.Cover = cover.gameObject;
 			cover.gameObject.SetActive(false);
 			return view;
@@ -50,17 +57,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			var terrace = ShapeKit.Group(world, "Terrace", default, 0f, "props/terrace");
 			foreach (var x in new[] { 1.4f, 4.8f })
 			{
-				var set = ShapeKit.Group(terrace, "TerraceTable", new Vector3(x, 0f, -6.6f), 0f, "furniture/terrace-table");
-				ShapeKit.Round(set, "Top", new Vector3(0f, 0.72f, 0f), 0.85f, 0.06f, InteriorLook.Cozy.Wood);
-				ShapeKit.Round(set, "Pole", new Vector3(0f, 1.15f, 0f), 0.07f, 2.3f, Palette.Cream);
-				ShapeKit.Round(set, "Umbrella", new Vector3(0f, 2.25f, 0f), 2.1f, 0.1f, Palette.Terracotta);
-				ShapeKit.Round(set, "UmbrellaTop", new Vector3(0f, 2.36f, 0f), 1.2f, 0.12f, Palette.Cream);
-				foreach (var side in new[] { -0.85f, 0.85f })
-				{
-					ShapeKit.Soft(set, "Seat", new Vector3(side, 0.45f, 0f), new Vector3(0.45f, 0.08f, 0.45f), Palette.Brand, 0.03f);
-					ShapeKit.Soft(set, "Back", new Vector3(side * 1.22f, 0.75f, 0f), new Vector3(0.07f, 0.55f, 0.45f), Palette.Brand, 0.02f);
-					ShapeKit.Round(set, "Leg", new Vector3(side, 0.22f, 0f), 0.08f, 0.44f, Palette.BrandDark);
-				}
+				StreetModels.Place(ShapeKit.Group(terrace, "TerraceTable", new Vector3(x, 0f, -7.05f), 0f, "furniture/terrace-table"), "terrace-table");
 			}
 			terrace.gameObject.SetActive(false);
 			return terrace.gameObject;

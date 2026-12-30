@@ -320,7 +320,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Counting, bills, papers and posts are work in the program.</summary>
 		bool InProgram(JobStep step) => step.Kind == StepKind.Ask && (Play.RoleId == RoleIds.Purchasing || Play.RoleId == RoleIds.Accountant || Play.RoleId == RoleIds.Marketing || (Play.RoleId == RoleIds.Cashier && step.Spot == Spot.Till));
 
-		/// <summary>A page of Waiter Cloud to press: on the phone of a guest, or on the screen at the desk.</summary>
+		/// <summary>A page of the CRM to press: on the phone of a guest, or on the screen at the desk.</summary>
 		void OpenPage(JobStep step)
 		{
 			CloseQuestion();
@@ -339,7 +339,7 @@ namespace WebArtWork.CoffeeShop
 			_kit.Crm(true, () =>
 			{
 				var page = _kit.Card("QuestionPage", _question, edge, edge, inner, height - edge * 2f, CrmLook.Back, phone ? 1.4f : 0.8f);
-				CrmLook.Header(_kit, page, inner, 24, question.Title, phone ? BrandView.NameOf(_game.Business) : Catalog.ProgramName, null, 24);
+				CrmLook.Header(_kit, page, inner, 24, question.Title, phone ? BrandView.NameOf(_game.Business) : _kit.Program().Name, null, 24);
 				var y = 98f + 12f;
 				if (text > 0f) _kit.Text(page, question.Text, 24, y, inner - 48, text, last ? 27 : 24, Palette.Ink, last ? TextAnchor.UpperLeft : TextAnchor.MiddleLeft);
 				y += text;

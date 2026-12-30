@@ -40,7 +40,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			var business = NewShop(days: 10);
 			var (until, cash) = (business.State.ProgramUntil, business.State.Cash);
 			var left = until - business.Day;
-			var difference = Catalog.Plan(PlanIds.Pro).MonthFee - Catalog.Plan(PlanIds.Start).MonthFee;
+			var difference = SoftwareLibrary.Plan(PlanIds.Pro).MonthFee - SoftwareLibrary.Plan(PlanIds.Start).MonthFee;
 			Assert.IsNull(business.ChoosePlan(PlanIds.Pro));
 			Assert.IsTrue(business.HasSoftware(SoftwareIds.Stock));
 			Assert.AreEqual(until, business.State.ProgramUntil, "The month stays the same");
@@ -79,7 +79,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			business.Advance(Business.DayTicks * 31);
 			Assert.AreEqual(until + 30, business.State.ProgramUntil);
 			Assert.AreEqual(PlanIds.Start, business.State.ProgramPlan);
-			Assert.AreEqual(Catalog.Plan(PlanIds.Start).MonthFee * 31 / 30.0, business.State.Total.Software, Catalog.Plan(PlanIds.Start).MonthFee * 0.05);
+			Assert.AreEqual(SoftwareLibrary.Plan(PlanIds.Start).MonthFee * 31 / 30.0, business.State.Total.Software, SoftwareLibrary.Plan(PlanIds.Start).MonthFee * 0.05);
 		}
 
 		[Test]
@@ -333,6 +333,40 @@ namespace WebArtWork.CoffeeShop.Tests
 			foreach (var shop in new[] { free, business, again }) shop.Advance(Business.OpenTicks);
 			Assert.AreEqual(again.State.Total.Served, business.State.Total.Served);
 			Assert.AreEqual(again.State.Total.Lost, business.State.Total.Lost);
+		}
+
+		/// <summary>Regular guests plan their visit in the morning: when the workers come at noon, they find closed doors too.</summary>
+		[Test]
+		public void NobodyComesIn_WhileTheWorkersBuild([Values] bool moves)
+		{
+			var business = new Business(new BusinessState { Cash = 1_000_000 });
+			business.UseInterior(InteriorIds.Cozy);
+			business.ChoosePlan(PlanIds.Start);
+			foreach (var role in new[] { RoleIds.Barista, RoleIds.Barista, RoleIds.Cashier }) Crew.Hire(business, role);
+			business.OpenShop();
+			// Until a morning after which more regulars are still to come.
+			for (var day = 0; day < 60; day++)
+			{
+				// The first step of a day is when they plan.
+				business.Advance(1);
+				if (business.State.Regulars.Exists(regular => regular.Due > business.State.Tick + 60 && regular.Due < business.State.Tick + Business.OpenTicks)) break;
+				business.Advance(Business.DayTicks - 1);
+			}
+			business.Advance(30);
+			Assert.IsTrue(business.State.Regulars.Exists(regular => regular.Due > business.State.Tick && regular.Due < business.State.Tick + Business.OpenTicks), "Somebody planned to come today");
+			if (moves) Assert.IsNull(business.Move(LocationIds.Office));
+			else Assert.IsNull(business.Renovate(InteriorIds.Loft, true));
+			var (arrived, served) = (business.State.Total.Arrived, business.State.Total.Served);
+			Assert.IsTrue(business.Moving);
+			while (business.Moving)
+			{
+				Assert.AreEqual(arrived, business.State.Total.Arrived);
+				Assert.AreEqual(served, business.State.Total.Served);
+				Assert.AreEqual(0, business.State.SeatsBusy);
+				business.Advance(1);
+			}
+			business.Advance(Business.DayTicks);
+			Assert.Greater(business.State.Total.Served, served, "The doors are open again");
 		}
 	}
 }

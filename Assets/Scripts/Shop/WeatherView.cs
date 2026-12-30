@@ -17,7 +17,8 @@ namespace WebArtWork.CoffeeShop
 
 		public void Show(Weather weather, int degrees)
 		{
-			if (Cover != null && Cover.activeSelf != (weather == Weather.Snow && degrees <= 0)) Cover.SetActive(!Cover.activeSelf);
+			var white = weather == Weather.Snow && degrees <= 0;
+			if (Cover != null && Cover.activeSelf != white) Cover.SetActive(white);
 			if (_weather == weather && Rain.Length > 0 && Rain[0].gameObject.activeSelf == (weather == Weather.Rain)) return;
 			_weather = weather;
 			foreach (var drop in Rain) drop.gameObject.SetActive(weather == Weather.Rain);

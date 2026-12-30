@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace WebArtWork.CoffeeShop
 {
 	/// <summary>
-	/// Waiter Cloud where a person at work really looks: an order screen on the coffee machine, a till, a kitchen screen on the
+	/// The CRM where a person at work really looks: an order screen on the coffee machine, a till, a kitchen screen on the
 	/// wall, a watch for the cleaner, a tablet for the manager and the owner, and a phone for the others. It shows the business: orders, tables,
 	/// goods, bills. How the work is done is never written here: a colleague says it, or the player thinks it.
 	/// </summary>
@@ -222,15 +222,25 @@ namespace WebArtWork.CoffeeShop
 			_kit.Crm(true, DrawPage);
 		}
 
+		/// <summary>The program may have a page of its own.</summary>
+		bool DrawnByProgram(RectTransform page, Rect area)
+		{
+			var own = new CrmPage { Kit = _kit, Game = _game, Panel = page, Area = area, RoleId = Play.RoleId, Rebuild = Draw };
+			if (!Business.Program.Device(Play.RoleId, own)) return false;
+			if (own.Live != null) _live.Add(own.Live);
+			return true;
+		}
+
 		void DrawPage()
 		{
+			_posts = PostsNow;
 			if (_screen != null)
 			{
 				_page = _kit.Card("DevicePage", _screen.Page, 0, 0, Units.x, Units.y, CrmLook.Back, 0.4f);
 				_padVersion = _pad.Version;
 				if (Play.RoleId == RoleIds.Cashier)
 				{
-					_pad.Draw(_page, Units.x, Units.y, false, false);
+					if (!DrawnByProgram(_page, new Rect(0f, 0f, Units.x, Units.y))) _pad.Draw(_page, Units.x, Units.y, false, false);
 					return;
 				}
 				Task(_page, Units.x, Units.y, 30);
@@ -242,7 +252,10 @@ namespace WebArtWork.CoffeeShop
 			var size = _hand.sizeDelta - Vector2.one * edge * 2f;
 			_page = _kit.Card("DevicePage", _hand, edge, edge, size.x, size.y, watch ? CrmLook.Ink : CrmLook.Back);
 			_page.GetComponent<Image>().pixelsPerUnitMultiplier = 1f / (watch ? 2.2f : kind == Kind.Tablet ? 0.8f : 1.9f);
-			if (watch) Watch(_page, size.x);
+			if (watch)
+			{
+				if (!DrawnByProgram(_page, new Rect(Vector2.zero, size))) Watch(_page, size.x);
+			}
 			else if (kind == Kind.Tablet)
 			{
 				Task(_page, size.x, size.y, 24);
@@ -271,7 +284,7 @@ namespace WebArtWork.CoffeeShop
 			var bar = size * 2.2f;
 			var header = _kit.Card("Header", page, 0, 0, width, bar + above, Color.white);
 			if (phone) header.GetComponent<Image>().pixelsPerUnitMultiplier = 1f / 1.9f;
-			_kit.Picture(header, "Logo", "waiter-cloud", phone ? 20 : 12, 7 + above, bar - 14);
+			_kit.Picture(header, "Logo", _kit.Program().Logo, phone ? 20 : 12, 7 + above, bar - 14);
 			_kit.Text(header, PageOf(Play.RoleId), bar + (phone ? 16 : 8), above, width * (phone ? 0.7f : 0.5f), bar, size, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			var corner = phone ? _kit.Text(header, "", 28, 4, 90, 28, 18, Palette.Ink, TextAnchor.MiddleLeft, true, false) : _kit.Text(header, "", width * 0.5f, 0, width * 0.5f - edge, bar, size - 3, CrmLook.Primary, TextAnchor.MiddleRight, true, false);
 			_live.Add(() => UiBuilder.SetText(corner, UiKit.Clock(Business.ClockHours)));
@@ -284,6 +297,7 @@ namespace WebArtWork.CoffeeShop
 				y += 88f;
 			}
 			var room = height - y - (phone ? 26f : 14f);
+			if (DrawnByProgram(page, new Rect(edge, y, inner, room))) return;
 			switch (Play.RoleId)
 			{
 				case RoleIds.Barista: Bar(page, edge, y, inner, room); break;
@@ -442,7 +456,6 @@ namespace WebArtWork.CoffeeShop
 
 		void Posts(RectTransform page, float x, float y, float width, int size)
 		{
-			_posts = PostsNow;
 			for (var i = 0; i < Business.PlanDays; i++)
 			{
 				var day = Business.Day + i;

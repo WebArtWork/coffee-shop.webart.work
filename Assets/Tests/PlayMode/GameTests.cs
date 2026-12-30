@@ -73,7 +73,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return Press("Tab interior");
 			yield return Press("Look " + InteriorIds.Cozy);
 			yield return Press("Order the work");
-			yield return Press("Choose a Waiter Cloud plan");
+			yield return Press("Choose a CRM plan");
 			yield return Press("Choose " + PlanIds.Start);
 			_game.OpenShop();
 			yield return null;
@@ -153,7 +153,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			foreach (var sign in UnityEngine.Object.FindObjectsByType<TextMesh>()) texts.Add(sign.text);
 			foreach (var text in texts)
 			{
-				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|CRM|VRoom|QR|IT Кам’янець|itkamianets\\.com|^(Start|Pro)(?= оплачено)|: (Start|Pro)\\.$|IT Кам’янець|IT Кам’янець|itkamianets\\.com|^(Start|Pro|Free)(?= оплачено)|Waiter Cloud( Pro)?|waiter\\.cloud|^Start$|^Pro$|тариф Pro|Тариф Pro|тарифом Pro|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|\\[V\\]|^X$", "");
+				var rest = System.Text.RegularExpressions.Regex.Replace(text, "Language|CRM|VRoom|QR|^(Start|Pro)(?= оплачено)|: (Start|Pro)\\.$|^(Start|Pro|Free)(?= оплачено)|Waiter Cloud( Pro| Start)?|waiter\\.cloud|^Start$|^Pro$|тариф Pro|Тариф Pro|тарифом Pro|POS|EduDB|edudb\\.webart\\.work|W A S D|\\[E\\]|\\[V\\]|^X$", "");
 				Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(rest, "[A-Za-z]"), where + " still shows: " + text);
 			}
 		}
@@ -671,9 +671,12 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return GoTo(Find(d => d.Weather == Weather.Snow && d.Degrees < 0), 0);
 			Assert.IsTrue(_game.Weather.Snow[0].gameObject.activeSelf);
 			Assert.IsFalse(_game.Weather.Rain[0].gameObject.activeSelf);
+			Assert.IsTrue(_game.Weather.Cover.activeSelf);
+			Assert.IsTrue(GameObject.Find("World/Grass/Blades") != null, "grass looks out of the snow");
 			AssertUkrainian("Snow");
 			yield return GoTo(Find(d => d.Weather == Weather.Rain), 0);
 			Assert.IsTrue(_game.Weather.Rain[0].gameObject.activeSelf);
+			Assert.IsFalse(_game.Weather.Cover.activeSelf);
 			var dark = Find(d => d.HasCut && d.CutFrom > 0);
 			yield return GoTo(dark, business.OutsideOn(dark).CutFrom * 60);
 			Assert.AreEqual(Supply.Closed, business.SupplyNow);
@@ -881,10 +884,10 @@ namespace WebArtWork.CoffeeShop.Tests
 				}
 			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Team);
 			yield return null;
-			AssertUkrainian("IT Kamianets");
+			AssertUkrainian("EduDB");
 			yield return Press("Team people");
 			AssertUkrainian("People");
-			yield return Press("Kamianets people");
+			yield return Press("Find people");
 			yield return Press("Role " + RoleIds.Waiter);
 			// Both places are taken: the list says so, and a free place lets somebody in.
 			Assert.IsFalse(Find("Hire " + _game.Business.Candidates(RoleIds.Waiter)[0].Id).interactable);
@@ -993,6 +996,67 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		/// <summary>The bar at the bottom has no shop and no reports: they are on the tablets of the manager and the owner.</summary>
+		/// <summary>A program that draws everything itself.</summary>
+		sealed class OwnPages : CrmSoftware
+		{
+			public readonly System.Collections.Generic.List<string> Drawn = new System.Collections.Generic.List<string>();
+			public int Lives;
+			public override string Id => "own-pages";
+			public override string Name => "Own pages";
+			public override string Kind => "For tests";
+			public override string About => "For tests";
+			public override string Site => "https://example.com";
+			public override System.Collections.Generic.IReadOnlyDictionary<string, string> Ukrainian { get; } = new System.Collections.Generic.Dictionary<string, string>();
+			public override CrmTheme Theme { get; } = new CrmTheme { Back = Color.magenta };
+			public override System.Collections.Generic.IReadOnlyList<Plan> Plans { get; } = new[] { new Plan { Id = "own-pages-free", Name = "Free", Adds = "", Parts = Catalog.SoftwareList.Select(s => s.Id).ToArray() } };
+			public override bool Page(GameScreens.Place page, CrmPage on)
+			{
+				Drawn.Add(page + " " + on.RoleId);
+				return page == GameScreens.Place.Software;
+			}
+			public override bool Device(string roleId, CrmPage on)
+			{
+				Drawn.Add(roleId);
+				on.Live = () => Lives++;
+				return true;
+			}
+		}
+
+		[UnityTest]
+		public IEnumerator Devices_CanBeDrawnByTheProgram()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			var program = new OwnPages();
+			using (SoftwareLibrary.With(program))
+			{
+				_game.Business.State.ProgramPlan = "own-pages-free";
+				var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+				screens.Open(GameScreens.Place.Software);
+				yield return null;
+				CollectionAssert.Contains(program.Drawn, "Software ", "The CRM panel belongs to nobody");
+				var panel = UnityEngine.Object.FindObjectsByType<Image>().Last(image => image.name == "Panel");
+				Assert.AreEqual(Color.magenta, panel.color, "It has the colours of the program at once");
+				screens.Open(GameScreens.Place.None);
+				foreach (var role in new[] { RoleIds.Cashier, RoleIds.Cleaner, RoleIds.Marketing })
+				{
+					_game.Business.MarkShown(role);
+					var lives = program.Lives;
+					_game.StartShift(role);
+					for (var end = Time.realtimeSinceStartup + 2f; program.Lives == lives && Time.realtimeSinceStartup < end;) yield return null;
+					CollectionAssert.Contains(program.Drawn, role);
+					Assert.Greater(program.Lives, lives, role);
+					if (role != RoleIds.Marketing) continue;
+					var drawn = program.Drawn.Count;
+					for (var i = 0; i < 10; i++) yield return null;
+					Assert.LessOrEqual(program.Drawn.Count - drawn, 1, "Not drawn again in every frame");
+				}
+				_game.Play.End();
+				_game.Business.State.ProgramPlan = PlanIds.Free;
+				yield return null;
+			}
+		}
+
 		[UnityTest]
 		public IEnumerator Devices_HoldWhatTheBarDoesNot()
 		{

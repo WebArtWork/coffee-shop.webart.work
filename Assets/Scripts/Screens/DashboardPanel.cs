@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace WebArtWork.CoffeeShop
 {
-	/// <summary>The first page of Waiter Cloud: the numbers of today, the hours, what sells, what runs low and what happened last.</summary>
+	/// <summary>The first page of the CRM: the numbers of today, the hours, what sells, what runs low and what happened last.</summary>
 	public sealed class DashboardPanel
 	{
 		const int Rows = 6, Best = 5;

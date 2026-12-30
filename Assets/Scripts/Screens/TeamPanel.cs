@@ -19,10 +19,11 @@ namespace WebArtWork.CoffeeShop
 		readonly UiKit _kit;
 		readonly CoffeeShopGame _game;
 		string _role = RoleIds.Barista;
-		enum Tab { Kamianets, People, Week }
+		enum Tab { Find, People, Week }
 
-		/// <summary>The team opens with IT Kamianets, as the software does with Waiter Cloud and the interior with VRoom.</summary>
-		Tab _tab = Tab.Kamianets;
+		/// <summary>The team opens with the service that finds people, as the software does with the CRM and the interior with the program for rooms.</summary>
+		Tab _tab = Tab.Find;
+		readonly SoftwareShelf _shelf;
 		int _page;
 
 		Business Business => _game.Business;
@@ -30,37 +31,38 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>For who comes to hire somebody.</summary>
 		public void ShowHiring(string roleId)
 		{
-			_tab = Tab.Kamianets;
+			_tab = Tab.Find;
 			_role = roleId;
 		}
 
 		public TeamPanel(UiKit kit, CoffeeShopGame game)
 		{
 			_kit = kit;
+			_shelf = new SoftwareShelf(kit);
 			_game = game;
 		}
 
 		public Action Fill(RectTransform panel, Action rebuild)
 		{
 			_kit.Text(panel, "Team", Left, 18, 640, 48, 38, Palette.Brand, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(panel, _tab == Tab.Week ? "Mornings and evenings of this week. Tap to change." : _tab == Tab.Kamianets ? "People who look for work now. Hire them from the list." : "While a place is empty, you do that work yourself.", Left, 66, 660, 34, 23, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			_kit.Text(panel, _tab == Tab.Week ? "Mornings and evenings of this week. Tap to change." : _tab == Tab.Find ? "People who look for work now. Hire them from the list." : "While a place is empty, you do that work yourself.", Left, 66, 660, 34, 23, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 			const float third = (Inner - 16f) / 3f;
 			void Add(Tab tab, string text, string name)
 			{
 				var button = _kit.Button(panel, text, Left + (int)tab * (third + 8f), 108, third, 46, _tab == tab ? UiKit.Look.Primary : UiKit.Look.Quiet, () => Show(tab), 24);
 				button.name = name;
-				if (tab == Tab.Kamianets) _kit.Picture(button.transform, "Logo", "it-kamianets", 7, 8, 30);
+				if (tab == Tab.Find) _kit.Picture(button.transform, "Logo", Business.PeopleFrom.Logo, 7, 8, 30);
 			}
 			void Show(Tab tab)
 			{
 				_tab = tab;
 				rebuild();
 			}
-			Add(Tab.Kamianets, "IT Kamianets", "Team kamianets");
+			Add(Tab.Find, Business.PeopleFrom.Name, "Team find");
 			Add(Tab.People, "People", "Team people");
 			Add(Tab.Week, "Week", "Team week");
 			if (_tab == Tab.Week) return Week(panel, rebuild);
-			return _tab == Tab.People ? People(panel, rebuild, () => Show(Tab.Kamianets)) : Hiring(panel, rebuild);
+			return _tab == Tab.People ? People(panel, rebuild, () => Show(Tab.Find)) : Hiring(panel, rebuild);
 		}
 
 		/// <summary>The roles on the left, for the people here and for the people who look for a job.</summary>
@@ -78,13 +80,19 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
-		// ---- IT Kamianets ----
+		// ---- The service that finds people ----
 
 		/// <summary>Everybody who looks for a job is found here, and only here.</summary>
 		Action Hiring(RectTransform panel, Action rebuild)
 		{
 			const float top = 262f, x = Left + 190f, width = Inner - 190f, high = 116f;
-			KamianetsPanel.Head(_kit, _kit.Card("Kamianets", panel, Left, 162, Inner, 90, Palette.Oat), Inner, 70);
+			var service = Business.PeopleFrom;
+			if (_shelf.IsOpen)
+			{
+				_shelf.Fill(panel, "Choose where to look for people", SoftwareLibrary.Hiring, service, Left, 168, Inner, null, chosen => _game.Prefer(chosen), rebuild);
+				return null;
+			}
+			Head(_kit.Card("People from", panel, Left, 162, Inner, 90, Palette.Oat), service, rebuild);
 			Roles(panel, top, 51f, rebuild);
 			var role = Catalog.Role(_role);
 			_kit.Text(panel, role.Name, x, top - 2, 270, 36, 27, Palette.Ink, TextAnchor.MiddleLeft, true, false);
@@ -105,10 +113,26 @@ namespace WebArtWork.CoffeeShop
 				live.Add(() => UiKit.SetState(button, Business.WhyNotHire(person.RoleId) == null, UiKit.Look.Primary, "Hire"));
 				y += high + 8f;
 			}
+			if (!service.Knows(role.Id))
+			{
+				_kit.Text(panel, "Nobody looks for this work here now.", x, y, width, 40, 21, Palette.Muted, TextAnchor.MiddleLeft);
+				y += 48f;
+			}
 			_kit.Text(panel, role.Effect, x, y + 4, width, 52, 20, Palette.Good, TextAnchor.UpperLeft, true);
 			var problem = _kit.Text(panel, "", x, y + 58, width, 52, 20, Palette.Danger, TextAnchor.UpperLeft, true);
 			live.Add(() => UiBuilder.SetText(problem, Business.WhyNotHire(role.Id) is string why ? Say.It(why) : ""));
 			return Today(live, rebuild);
+		}
+
+		/// <summary>The logo, the name and the way to the real site.</summary>
+		void Head(RectTransform card, HiringSoftware service, Action rebuild)
+		{
+			var more = SoftwareLibrary.Hiring.Count > 1;
+			_kit.Picture(card, "Logo", service.Logo, 14, 10, 70);
+			_kit.Text(card, service.Name, 100, 3, 330, 44, 32, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			_kit.Text(card, service.Kind, 100, 45, Inner - 340, 30, 20, Palette.Good, TextAnchor.MiddleLeft, true, false);
+			_kit.Button(card, service.Address, Inner - 224, more ? 4 : 21, 210, more ? 40 : 48, UiKit.Look.Quiet, () => Application.OpenURL(service.Site), 21).name = "Service site";
+			_shelf.Button(card, SoftwareLibrary.Hiring, Inner - 224, 47, 210, 40, rebuild);
 		}
 
 		/// <summary>Tomorrow other people look for a job.</summary>
@@ -155,7 +179,7 @@ namespace WebArtWork.CoffeeShop
 			}
 
 			if (hired.Count < Business.TeamLimit(chosen))
-				_kit.Button(panel, "Find people on IT Kamianets", x, y + 6, width, 56, UiKit.Look.Primary, hire, 23).name = "Kamianets people";
+				_kit.Button(panel, Say.It("Find people on {0}", Say.It(Business.PeopleFrom.Name)), x, y + 6, width, 56, UiKit.Look.Primary, hire, 23).name = "Find people";
 			return Today(live, rebuild);
 		}
 
