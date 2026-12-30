@@ -137,8 +137,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 		static void StreetLamp(Transform parent, Vector3 position)
 		{
 			var lamp = ShapeKit.Group(parent, "StreetLamp", position, 0f, "props/street-lamp");
-			ShapeKit.Round(lamp, "Pole", new Vector3(0f, 1.5f, 0f), 0.1f, 3f, Palette.BrandDark);
-			GrayboxBuilder.Prim(PrimitiveType.Sphere, "Light", lamp, new Vector3(0f, 3.1f, 0f), Vector3.one * 0.36f, ShapeKit.Glow(Palette.Lamp, 1.2f));
+			StreetModels.Place(lamp, StreetModels.StreetLamp, smoothness: 0.3f, light: 0.7f);
 		}
 
 		static void Board(Transform parent, Vector3 position)

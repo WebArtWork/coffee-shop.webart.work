@@ -8,6 +8,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 	public static partial class ShopSceneBuilder
 	{
 		static readonly Color Concrete = new Color(0.80f, 0.78f, 0.74f);
+		const float RoadHeight = -0.15f;
 		static readonly Color WindowBlue = new Color(0.56f, 0.70f, 0.78f);
 
 		static PlaceView[] Places(Transform world)
@@ -25,9 +26,11 @@ namespace WebArtWork.CoffeeShop.EditorTools
 
 			// Blocks of flats and a playground.
 			var estate = Begin(LocationIds.Estate, Color.white);
-			Block(estate, new Vector3(-12f, 0f, 14f), new Vector3(9f, 9f, 3.4f), Concrete, 5, 5, Palette.Cream);
-			Block(estate, new Vector3(1.5f, 0f, 16f), new Vector3(11f, 11f, 3.4f), Palette.Oat, 6, 6, Palette.Cream);
-			Block(estate, new Vector3(15f, 0f, 13.5f), new Vector3(8f, 7.5f, 3.4f), Concrete, 4, 4, Palette.Cream);
+			Flats(estate, new Vector3(-12.5f, 0f, 15.8f), 0.95f);
+			Flats(estate, new Vector3(1.5f, 0f, 18.4f), 1.1f);
+			Flats(estate, new Vector3(15f, 0f, 15f), 0.9f);
+			Car(estate, new Vector3(-13f, 0f, -9.9f), "car-green");
+			Car(estate, new Vector3(6f, 0f, -9.9f), "car");
 			var yard = ShapeKit.Group(estate, "Playground", new Vector3(11.5f, 0f, 7.5f), 20f, "props/playground");
 			foreach (var x in new[] { -1f, 1f }) ShapeKit.Round(yard, "Post", new Vector3(x, 0.8f, 0f), 0.12f, 1.6f, Palette.Terracotta);
 			ShapeKit.Soft(yard, "Bar", new Vector3(0f, 1.6f, 0f), new Vector3(2.2f, 0.12f, 0.12f), Palette.Amber, 0.03f);
@@ -47,9 +50,9 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			ShapeKit.Soft(mall, "Band", new Vector3(2f, 5.4f, 10.9f), new Vector3(34.2f, 1f, 0.3f), Palette.Terracotta, 0.05f);
 			for (var x = -12f; x <= 16f; x += 4f) ShapeKit.Soft(mall, "Glass", new Vector3(x, 2f, 10.95f), new Vector3(3.2f, 3.4f, 0.2f), WindowBlue, 0.04f, 0.5f);
 			Sign(mall, "SHOPPING CENTRE", new Vector3(2f, 5.4f, 10.7f), 0.11f, Palette.Cream);
-			Car(mall, new Vector3(-13f, 0f, -11.6f), Palette.Terracotta);
-			Car(mall, new Vector3(3f, 0f, -14.4f), Palette.Brand);
-			Car(mall, new Vector3(12f, 0f, -11.6f), Palette.Amber);
+			Car(mall, new Vector3(-13f, 0f, -11.6f), "car");
+			Car(mall, new Vector3(3f, 0f, -14.4f), "car-green");
+			Car(mall, new Vector3(12f, 0f, -11.6f), "car-amber");
 
 			// Narrow old houses with roofs, and a clock tower.
 			var town = Begin(LocationIds.OldTown, new Color(1.06f, 1f, 0.94f));
@@ -81,6 +84,9 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			return views.ToArray();
 		}
 
+		static void Flats(Transform parent, Vector3 position, float size) =>
+			StreetModels.Place(ShapeKit.Group(parent, "Flats", position, 0f, "buildings/block-of-flats"), StreetModels.BlockOfFlats, size: size);
+
 		static void Block(Transform parent, Vector3 position, Vector3 size, Color wall, int columns, int floors, Color window)
 		{
 			var block = ShapeKit.Group(parent, "Building", position, 0f, "buildings/block");
@@ -106,13 +112,11 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			roof.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
 		}
 
-		static void Car(Transform parent, Vector3 position, Color colour)
+		static void Car(Transform parent, Vector3 position, string colours)
 		{
 			var car = ShapeKit.Group(parent, "Car", position, 0f, "vehicles/car");
-			ShapeKit.Soft(car, "Body", new Vector3(0f, 0.55f, 0f), new Vector3(3.6f, 0.7f, 1.6f), colour, 0.2f, 0.5f);
-			ShapeKit.Soft(car, "Cabin", new Vector3(-0.2f, 1.1f, 0f), new Vector3(2f, 0.6f, 1.4f), WindowBlue, 0.18f, 0.5f);
-			foreach (var x in new[] { -1.1f, 1.1f })
-				foreach (var z in new[] { -0.75f, 0.75f }) ShapeKit.Ball(car, "Wheel", new Vector3(x, 0.25f, z), new Vector3(0.6f, 0.6f, 0.2f), Palette.Ink);
+			// On the road, which is lower than the pavement, with the nose to the right.
+			StreetModels.Place(car, StreetModels.Car, colours, yaw: -90f, smoothness: 0.5f).transform.localPosition = new Vector3(0f, RoadHeight, 0f);
 		}
 	}
 }

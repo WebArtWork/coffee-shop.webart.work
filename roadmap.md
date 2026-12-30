@@ -556,6 +556,16 @@ The shop is loaded from a [VRoom](https://github.com/IT-Kamianets/VRoom) project
 
 **Open:** software of a fourth kind (for example delivery or accounting alone) needs a contract of its own first.
 
+## Real models on the street
+
+**Decision of the owner (2026-12-30):** everything outside the shop gets realistic models. Inside the shop nothing changes.
+
+**Done:** blocks of flats and two parked cars at the housing estate, three cars at the shopping centre, the lamps of every street. `StreetModels` puts a model from `Assets/Models/Street` into the scene: a shape (`id.glb`) and its colours (`id.jpg`). A car in another colour is only another picture.
+
+**Look at it:** the photo tour with `-streets` takes the same six pictures of every street, so a new model can be compared with what stood there before.
+
+**Open:** the other 13 models, the trees made from our old models, and publishing all of them in Assetra.
+
 ## After the ten phases: real software
 
 The programs in the game stand for real ones. The first possible step needs only phases 1 and 2.
