@@ -222,15 +222,25 @@ namespace WebArtWork.CoffeeShop
 			_kit.Crm(true, DrawPage);
 		}
 
+		/// <summary>The program may have a page of its own.</summary>
+		bool DrawnByProgram(RectTransform page, Rect area)
+		{
+			var own = new CrmPage { Kit = _kit, Game = _game, Panel = page, Area = area, RoleId = Play.RoleId, Rebuild = Draw };
+			if (!Business.Program.Device(Play.RoleId, own)) return false;
+			if (own.Live != null) _live.Add(own.Live);
+			return true;
+		}
+
 		void DrawPage()
 		{
+			_posts = PostsNow;
 			if (_screen != null)
 			{
 				_page = _kit.Card("DevicePage", _screen.Page, 0, 0, Units.x, Units.y, CrmLook.Back, 0.4f);
 				_padVersion = _pad.Version;
 				if (Play.RoleId == RoleIds.Cashier)
 				{
-					_pad.Draw(_page, Units.x, Units.y, false, false);
+					if (!DrawnByProgram(_page, new Rect(0f, 0f, Units.x, Units.y))) _pad.Draw(_page, Units.x, Units.y, false, false);
 					return;
 				}
 				Task(_page, Units.x, Units.y, 30);
@@ -242,7 +252,10 @@ namespace WebArtWork.CoffeeShop
 			var size = _hand.sizeDelta - Vector2.one * edge * 2f;
 			_page = _kit.Card("DevicePage", _hand, edge, edge, size.x, size.y, watch ? CrmLook.Ink : CrmLook.Back);
 			_page.GetComponent<Image>().pixelsPerUnitMultiplier = 1f / (watch ? 2.2f : kind == Kind.Tablet ? 0.8f : 1.9f);
-			if (watch) Watch(_page, size.x);
+			if (watch)
+			{
+				if (!DrawnByProgram(_page, new Rect(Vector2.zero, size))) Watch(_page, size.x);
+			}
 			else if (kind == Kind.Tablet)
 			{
 				Task(_page, size.x, size.y, 24);
@@ -284,13 +297,7 @@ namespace WebArtWork.CoffeeShop
 				y += 88f;
 			}
 			var room = height - y - (phone ? 26f : 14f);
-			// The program may have a page of its own.
-			var own = new CrmPage { Kit = _kit, Game = _game, Panel = page, Area = new Rect(edge, y, inner, room), RoleId = Play.RoleId, Rebuild = Draw };
-			if (Business.Program.Device(Play.RoleId, own))
-			{
-				if (own.Live != null) _live.Add(own.Live);
-				return;
-			}
+			if (DrawnByProgram(page, new Rect(edge, y, inner, room))) return;
 			switch (Play.RoleId)
 			{
 				case RoleIds.Barista: Bar(page, edge, y, inner, room); break;
@@ -449,7 +456,6 @@ namespace WebArtWork.CoffeeShop
 
 		void Posts(RectTransform page, float x, float y, float width, int size)
 		{
-			_posts = PostsNow;
 			for (var i = 0; i < Business.PlanDays; i++)
 			{
 				var day = Business.Day + i;

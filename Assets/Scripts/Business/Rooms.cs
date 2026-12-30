@@ -21,6 +21,8 @@ namespace WebArtWork.CoffeeShop
 		public static string IdOf(string project, InteriorSoftware software = null) => (software ?? SoftwareLibrary.Interiors[0]).Id + ":" + project;
 		/// <summary>Null for the interiors of the game.</summary>
 		public static InteriorSoftware SoftwareOf(string interiorId) => ProjectOf(interiorId) == null ? null : SoftwareLibrary.Find(SoftwareLibrary.Interiors, interiorId.Substring(0, interiorId.IndexOf(':')));
+		/// <summary>False when the software that drew this interior is not in the game any more.</summary>
+		public static bool CanBeRead(string interiorId) => ProjectOf(interiorId) is string project && interiorId.Replace(NewMark, "") == IdOf(project, SoftwareOf(interiorId));
 		/// <summary>In the scene, not in the save: a newer version of the room the shop is in.</summary>
 		public const string NewMark = "#new";
 		public static string ProjectOf(string interiorId) => interiorId != null && interiorId.IndexOf(':') is var at && at > 0 ? interiorId.Substring(at + 1).Replace(NewMark, "") : null;

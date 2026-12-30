@@ -85,7 +85,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (place != GameScreens.Place.Menu) _sureToStartOver = false;
 			if (place != GameScreens.Place.Software) _shown = null;
-			if (Holder != null && _kit.IsCrm)
+			if (_kit.IsCrm)
 			{
 				// The program may have a page of its own.
 				var own = new CrmPage { Kit = _kit, Game = _game, Panel = panel, Area = new Rect(Vector2.zero, panel.sizeDelta), RoleId = Holder, Rebuild = rebuild };
@@ -436,6 +436,12 @@ namespace WebArtWork.CoffeeShop
 			return null;
 		}
 
+		/// <summary>What is missing on a free plan. Some programs have a till on it.</summary>
+		static string FreeText(Plan plan) =>
+			plan.Has(SoftwareIds.Pos) ? "The free plan costs nothing."
+			: plan.Parts.Length > 0 ? "The free plan costs nothing. Without a till the queue is slower."
+			: "The free plan costs nothing. Without a till the queue is slower, and nobody records what goes wrong.";
+
 		/// <summary>A CRM with its plans. Taking one of its plans is what makes it the program of the shop.</summary>
 		Action Program(RectTransform panel, CrmSoftware crm, Action rebuild)
 		{
@@ -484,7 +490,7 @@ namespace WebArtWork.CoffeeShop
 				var name = plan == null ? "" : crm == Business.Program ? Say.It(plan.Name) : plan.FullName;
 				now.color = Business.PlanIsLate ? Palette.Danger : Palette.Ink;
 				UiBuilder.SetText(now, plan == null ? Say.It("The month begins on the day you pay.")
-					: plan.MonthFee == 0 ? Say.It("The free plan costs nothing. Without a till the queue is slower, and nobody records what goes wrong.")
+					: plan.MonthFee == 0 ? Say.It(FreeText(plan))
 					: Business.PlanIsLate ? Say.It("Not paid. On {0} only the free plan stays.", Business.Written(Business.PlanStopsOn))
 					: Business.PlanAfter != null ? Say.It("{0} is paid until {1}. From {2}: {3}.", name, Business.Written(state.ProgramUntil - 1), Business.Written(state.ProgramUntil), SoftwareLibrary.CrmOf(state.NextPlan) == crm ? Say.It(Business.PlanAfter.Name) : Business.PlanAfter.FullName)
 					: Say.It("{0} is paid until {1}. Then the next month is paid by itself.", name, Business.Written(state.ProgramUntil - 1)));

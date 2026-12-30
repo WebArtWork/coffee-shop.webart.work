@@ -123,6 +123,25 @@ namespace WebArtWork.CoffeeShop.Tests
 			Physics.SyncTransforms();
 		}
 
+		/// <summary>The program that drew the room left the game: nobody is asked for it, and the empty shop stands in.</summary>
+		[UnityTest]
+		public IEnumerator Room_OfAProgramThatLeft_IsNotAskedForAgain()
+		{
+			yield return Open(Small, RoleIds.Barista, RoleIds.Cashier);
+			var id = "removed:" + Small;
+			_game.Business.State.InteriorId = id;
+			for (var i = 0; i < 5; i++)
+			{
+				Assert.IsFalse(_game.Rooms.IsHere(id));
+				Assert.IsNull(_game.Rooms.Loading);
+				_game.RoomLoaded();
+				yield return null;
+			}
+			Assert.AreEqual("The program that drew this room is not in the game any more", _game.Rooms.Problem);
+			_game.UseInterior(InteriorIds.Cozy);
+			yield return null;
+		}
+
 		static Button Find(string name) => UnityEngine.Object.FindObjectsByType<Button>().FirstOrDefault(button => button.name == name);
 
 		static IEnumerator Press(string name)

@@ -32,7 +32,12 @@ namespace WebArtWork.CoffeeShop
 			var s = State;
 			// A save from before the plans has single programs. It gets the smallest plan that has all of them.
 			if (s.ProgramPlan == null && s.Software.Count > 0) s.ProgramPlan = (Program.PlanWith(s.Software.ToArray()) ?? Program.FreePlan).Id;
-			if (ProgramPlan == null) return;
+			if (ProgramPlan == null)
+			{
+				// The program left the game: nobody pays for its parts, so they do not work.
+				if (s.ProgramPlan != null) s.Software.Clear();
+				return;
+			}
 			UseParts(ProgramPlan);
 			if (ProgramPlan.MonthFee == 0 || s.ProgramUntil > 0) return;
 			// Before, the fee came after the month: what was used gets its last bill, and tomorrow a paid month begins.

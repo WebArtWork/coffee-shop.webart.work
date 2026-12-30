@@ -61,6 +61,12 @@ namespace WebArtWork.CoffeeShop
 		{
 			var project = RoomInterior.ProjectOf(interiorId);
 			if (project == null) return true;
+			if (!RoomInterior.CanBeRead(interiorId))
+			{
+				// Nobody can be asked for it, also not later.
+				if (Loading == null) Problem = "The program that drew this room is not in the game any more";
+				return false;
+			}
 			var software = RoomInterior.SoftwareOf(interiorId);
 			var newer = interiorId.EndsWith(RoomInterior.NewMark, StringComparison.Ordinal);
 			if (Find(interiorId) is ShopLayout layout && (RevisionOf(RoomInterior.IdOf(project, software), newer) ?? layout.Revision) == layout.Revision) return true;

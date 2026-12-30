@@ -29,7 +29,8 @@ namespace WebArtWork.CoffeeShop
 		/// </summary>
 		public virtual bool Page(GameScreens.Place page, CrmPage on) => false;
 
-		/// <summary>Draws what somebody at work sees on their device, under its header. False leaves it to the shared page.</summary>
+		/// <summary>Draws what somebody at work sees on their device, under its header. The till of the cashier and the watch of the
+		/// cleaner have no header: there it gets the whole screen. False leaves it to the shared page.</summary>
 		public virtual bool Device(string roleId, CrmPage on) => false;
 	}
 

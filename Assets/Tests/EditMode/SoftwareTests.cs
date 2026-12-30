@@ -229,6 +229,8 @@ namespace WebArtWork.CoffeeShop.Tests
 			var business = new Business(state);
 			Assert.IsNull(business.ProgramPlan);
 			Assert.IsInstanceOf<WaiterCloud>(business.Program);
+			CollectionAssert.IsEmpty(business.State.Software, "Nobody pays for its parts");
+			Assert.IsFalse(business.HasSoftware(SoftwareIds.Pos));
 			business.Advance(Business.DayTicks * 3);
 			Assert.IsNull(business.ChoosePlan(PlanIds.Start));
 			Assert.IsTrue(business.HasSoftware(SoftwareIds.Pos));
@@ -256,6 +258,27 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(1, business.Count(RoleIds.Barista));
 		}
 
+		/// <summary>The number made from this id is zero, like the one of the first service.</summary>
+		[Test]
+		public void AServiceWithAnyId_HasItsOwnPeople()
+		{
+			var sample = new SampleService("service-521773");
+			Assert.AreEqual(0UL, ITKamianets.Engine.Service.Chance.Hash(sample.Id));
+			var business = new Business(new BusinessState());
+			using (SoftwareLibrary.With(sample))
+				CollectionAssert.IsEmpty(business.Candidates(RoleIds.Barista, sample).Select(p => p.Id).Intersect(business.Candidates(RoleIds.Barista).Select(p => p.Id)));
+		}
+
+		[Test]
+		public void ARoomOfAProgramThatLeftTheGame_CannotBeRead()
+		{
+			var id = RoomInterior.IdOf("abc");
+			Assert.IsTrue(RoomInterior.CanBeRead(id));
+			Assert.IsTrue(RoomInterior.CanBeRead(id + RoomInterior.NewMark));
+			Assert.IsFalse(RoomInterior.CanBeRead("removed:abc"));
+			Assert.IsFalse(RoomInterior.CanBeRead(InteriorIds.Cozy));
+		}
+
 		sealed class SampleCrm : CrmSoftware
 		{
 			public const string Nothing = "sample-crm-free", Full = "sample-crm-full";
@@ -275,7 +298,9 @@ namespace WebArtWork.CoffeeShop.Tests
 
 		sealed class SampleService : HiringSoftware
 		{
-			public override string Id => "sample-jobs";
+			readonly string _id;
+			public SampleService(string id = "sample-jobs") => _id = id;
+			public override string Id => _id;
 			public override string Name => "Sample jobs";
 			public override string Kind => "For tests";
 			public override string About => "For tests";

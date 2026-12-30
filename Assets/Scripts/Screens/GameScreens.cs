@@ -339,10 +339,14 @@ namespace WebArtWork.CoffeeShop
 				}
 				// Everything on a device is the CRM, but not the page on the social network.
 				var crm = _device != null && Current != Place.Page || Current == Place.Software;
-				if (crm) _panel.GetComponent<Image>().color = CrmLook.Back;
 				_panels.Holder = Holder;
 				Action live = null;
-				_kit.Crm(crm, () => live = _panels.Fill(Current, _panel, Rebuild));
+				_kit.Crm(crm, () =>
+				{
+					// Only now the colours are those of the CRM of the shop.
+					if (crm) _panel.GetComponent<Image>().color = CrmLook.Back;
+					live = _panels.Fill(Current, _panel, Rebuild);
+				});
 				var device = _device;
 				_panelLive = () =>
 				{

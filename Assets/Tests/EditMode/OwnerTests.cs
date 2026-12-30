@@ -347,8 +347,10 @@ namespace WebArtWork.CoffeeShop.Tests
 			// Until a morning after which more regulars are still to come.
 			for (var day = 0; day < 60; day++)
 			{
-				business.Advance(Business.DayTicks);
+				// The first step of a day is when they plan.
+				business.Advance(1);
 				if (business.State.Regulars.Exists(regular => regular.Due > business.State.Tick + 60 && regular.Due < business.State.Tick + Business.OpenTicks)) break;
+				business.Advance(Business.DayTicks - 1);
 			}
 			business.Advance(30);
 			Assert.IsTrue(business.State.Regulars.Exists(regular => regular.Due > business.State.Tick && regular.Due < business.State.Tick + Business.OpenTicks), "Somebody planned to come today");

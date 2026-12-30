@@ -996,6 +996,67 @@ namespace WebArtWork.CoffeeShop.Tests
 		}
 
 		/// <summary>The bar at the bottom has no shop and no reports: they are on the tablets of the manager and the owner.</summary>
+		/// <summary>A program that draws everything itself.</summary>
+		sealed class OwnPages : CrmSoftware
+		{
+			public readonly System.Collections.Generic.List<string> Drawn = new System.Collections.Generic.List<string>();
+			public int Lives;
+			public override string Id => "own-pages";
+			public override string Name => "Own pages";
+			public override string Kind => "For tests";
+			public override string About => "For tests";
+			public override string Site => "https://example.com";
+			public override System.Collections.Generic.IReadOnlyDictionary<string, string> Ukrainian { get; } = new System.Collections.Generic.Dictionary<string, string>();
+			public override CrmTheme Theme { get; } = new CrmTheme { Back = Color.magenta };
+			public override System.Collections.Generic.IReadOnlyList<Plan> Plans { get; } = new[] { new Plan { Id = "own-pages-free", Name = "Free", Adds = "", Parts = Catalog.SoftwareList.Select(s => s.Id).ToArray() } };
+			public override bool Page(GameScreens.Place page, CrmPage on)
+			{
+				Drawn.Add(page + " " + on.RoleId);
+				return page == GameScreens.Place.Software;
+			}
+			public override bool Device(string roleId, CrmPage on)
+			{
+				Drawn.Add(roleId);
+				on.Live = () => Lives++;
+				return true;
+			}
+		}
+
+		[UnityTest]
+		public IEnumerator Devices_CanBeDrawnByTheProgram()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			var program = new OwnPages();
+			using (SoftwareLibrary.With(program))
+			{
+				_game.Business.State.ProgramPlan = "own-pages-free";
+				var screens = UnityEngine.Object.FindAnyObjectByType<GameScreens>();
+				screens.Open(GameScreens.Place.Software);
+				yield return null;
+				CollectionAssert.Contains(program.Drawn, "Software ", "The CRM panel belongs to nobody");
+				var panel = UnityEngine.Object.FindObjectsByType<Image>().Last(image => image.name == "Panel");
+				Assert.AreEqual(Color.magenta, panel.color, "It has the colours of the program at once");
+				screens.Open(GameScreens.Place.None);
+				foreach (var role in new[] { RoleIds.Cashier, RoleIds.Cleaner, RoleIds.Marketing })
+				{
+					_game.Business.MarkShown(role);
+					_game.StartShift(role);
+					yield return null;
+					yield return null;
+					CollectionAssert.Contains(program.Drawn, role);
+					Assert.Greater(program.Lives, 0, role);
+					if (role != RoleIds.Marketing) continue;
+					var drawn = program.Drawn.Count;
+					for (var i = 0; i < 10; i++) yield return null;
+					Assert.LessOrEqual(program.Drawn.Count - drawn, 1, "Not drawn again in every frame");
+				}
+				_game.Play.End();
+				_game.Business.State.ProgramPlan = PlanIds.Free;
+				yield return null;
+			}
+		}
+
 		[UnityTest]
 		public IEnumerator Devices_HoldWhatTheBarDoesNot()
 		{

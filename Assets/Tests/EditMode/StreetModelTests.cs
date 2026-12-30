@@ -34,6 +34,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.That(mesh.bounds.min.y, Is.EqualTo(0f).Within(0.02f), "stands on the ground");
 			Assert.That(mesh.triangles.Length / 3, Is.LessThanOrEqualTo(3000));
 			Assert.That(AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + id + ".jpg"), Is.Not.Null, "has its colours");
+			if (File.Exists(Folder + id + "-normal.jpg")) Assert.That(mesh.tangents.Length, Is.EqualTo(mesh.vertexCount), "its small bumps need tangents");
 		}
 
 		[Test]
@@ -44,7 +45,9 @@ namespace WebArtWork.CoffeeShop.Tests
 				var picture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
 				Assert.That(Mathf.Max(picture.width, picture.height), Is.LessThanOrEqualTo(2048), path);
 				var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-				Assert.That(importer.GetPlatformTextureSettings("Android").maxTextureSize, Is.EqualTo(1024), path);
+				var phone = importer.GetPlatformTextureSettings("Android");
+				Assert.That(phone.overridden, Is.True, path);
+				Assert.That(phone.maxTextureSize, Is.EqualTo(1024), path);
 				Assert.That(importer.textureType == TextureImporterType.NormalMap, Is.EqualTo(path.EndsWith("-normal.jpg")), path);
 			}
 		}

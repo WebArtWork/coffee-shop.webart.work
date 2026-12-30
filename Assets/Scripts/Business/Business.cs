@@ -248,8 +248,9 @@ namespace WebArtWork.CoffeeShop
 			var list = new List<Employee>();
 			if (role == null || !from.Knows(roleId)) return list;
 			// The first service keeps the people that old saves know.
-			var own = from == SoftwareLibrary.Hiring[0] ? 0 : Chance.Hash(from.Id);
-			var mark = own == 0 ? "" : "-" + from.Id;
+			var first = from == SoftwareLibrary.Hiring[0];
+			var own = first ? 0 : Chance.Hash(from.Id);
+			var mark = first ? "" : "-" + from.Id;
 			for (var i = 0; list.Count < 3 && i < 12; i++)
 			{
 				var seed = Chance.Mix(Chance.Hash(roleId) + (State.Branch ? 977UL : 0) + own + (ulong)Day * 31 + (ulong)i * 7919);

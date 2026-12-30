@@ -879,6 +879,7 @@ namespace WebArtWork.CoffeeShop
 			foreach (var view in FindObjectsByType<PlaceView>(FindObjectsInactive.Include).OrderBy(view => view.LocationId))
 			{
 				foreach (var other in FindObjectsByType<PlaceView>(FindObjectsInactive.Include)) other.gameObject.SetActive(other == view);
+				_game.DayLight.Tint = view.Tint;
 				_screens.Open(GameScreens.Place.None);
 				yield return Shot(view.LocationId + "-1-game", 1f);
 				var near = _screens.Overhead.Distance;
