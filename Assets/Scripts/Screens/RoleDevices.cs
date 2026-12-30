@@ -115,7 +115,10 @@ namespace WebArtWork.CoffeeShop
 			{
 				case Kind.Screen: Mount(); break;
 				case Kind.Watch: _hand = Hand("Watch", WatchSize, WatchSize, 2.6f); break;
-				case Kind.Tablet: _hand = Hand("TabletInHand", TabletWidth, TabletHeight, 1.6f); break;
+				case Kind.Tablet: 
+					_hand = Hand("TabletInHand", TabletWidth, TabletHeight, 1.6f);
+					Handheld.Dot("Camera", _hand, _hand.sizeDelta.x / 2f - 4f, 9f, 8f, Palette.Muted);
+					break;
 				default: _hand = Hand("PhoneInHand", PhoneWidth, PhoneHeight, 2.4f); break;
 			}
 			Draw();
@@ -243,7 +246,6 @@ namespace WebArtWork.CoffeeShop
 			else if (kind == Kind.Tablet)
 			{
 				Task(_page, size.x, size.y, 24);
-				Handheld.Dot("Camera", _hand, _hand.sizeDelta.x / 2f - 4f, 9f, 8f, Palette.Muted);
 			}
 			else
 			{

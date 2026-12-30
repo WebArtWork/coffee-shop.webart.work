@@ -17,6 +17,9 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Desks that somebody can work at.</summary>
 		public int Desks;
 
+		/// <summary>For the other shop: what one of them pays for it is not paid by both.</summary>
+		public RoomInterior Copy() => (RoomInterior)MemberwiseClone();
+
 		public static string IdOf(string project) => Prefix + project;
 		/// <summary>In the scene, not in the save: a newer version of the room the shop is in.</summary>
 		public const string NewMark = "#new";

@@ -1049,6 +1049,7 @@ namespace WebArtWork.CoffeeShop.Tests
 				Assert.IsNotNull(page, role.Id);
 				var words = page.GetComponentsInChildren<Text>().Select(t => t.text).ToList();
 				foreach (var step in _game.Play.Job.Steps) Assert.IsFalse(words.Contains(step.Text) || words.Contains(step.Tip), role.Id + ": " + step.Text);
+				if (GameObject.Find("TabletInHand") is GameObject hand) Assert.AreEqual(1, hand.GetComponentsInChildren<Transform>(true).Count(t => t.name == "Camera"), "One camera, however often the page is drawn");
 				yield return Press("TakeDevice");
 				Assert.IsTrue(_game.Play.OnDevice, role.Id);
 				var tablet = role.Id == RoleIds.Manager || role.Id == RoleIds.Owner;
@@ -1139,7 +1140,14 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return Press("Remove " + step.Wanted[0]);
 			Assert.AreEqual(step.Wanted.Length - 1, play.Job.Entered.Count);
 			yield return Press("Key " + step.Wanted[0]);
+			// The menu gets dearer now, not the order that is taken already.
+			var order = _game.Business.MyOrder;
+			var line = _game.Business.OnMenu(order.Drink.Id);
+			line.Price += 40;
 			yield return Press("Confirm order");
+			var receipt = GameObject.Find("DevicePage").GetComponentsInChildren<Text>().Where(t => t.transform.parent.name == "Receipt").Select(t => t.text).ToList();
+			CollectionAssert.Contains(receipt, UiKit.Money(order.Price));
+			CollectionAssert.DoesNotContain(receipt, UiKit.Money(line.Price));
 			Assert.AreNotSame(step, play.Job.Step);
 			while (play.Job.Done == 0 && Time.realtimeSinceStartup < end)
 			{
@@ -1147,6 +1155,35 @@ namespace WebArtWork.CoffeeShop.Tests
 				yield return null;
 			}
 			Assert.Greater(play.Job.AverageQuality, 0.9);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>The page of the order is open while the drink is made; when it is there, the guest sits and can call the waiter.</summary>
+		[UnityTest]
+		public IEnumerator PageOfTheOrder_CallsTheWaiterWhenTheDrinkIsThere()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			var business = _game.Business;
+			business.State.Cash = 1_000_000;
+			_game.Hire(business.Candidates(RoleIds.Barista)[0]);
+			_game.Hire(business.Candidates(RoleIds.Cashier)[0]);
+			_game.ChoosePlan(PlanIds.Pro);
+			for (var i = 0; i < 60; i++) business.Advance(1);
+			_game.StartShift(RoleIds.Client);
+			Assert.IsTrue(business.OrderByPhone("latte", Snack.None, false, 30));
+			Assert.IsTrue(business.Visit.Reserved);
+			UnityEngine.Object.FindAnyObjectByType<GameScreens>().Open(GameScreens.Place.Visit);
+			yield return null;
+			yield return null;
+			Assert.IsNull(Find("Call the waiter"));
+			for (var i = 0; i < 200 && business.Visit.State != VisitState.Served; i++) business.Advance(1);
+			Assert.AreEqual(VisitState.Served, business.Visit.State);
+			// The page looks at the business a few times in a second.
+			yield return new WaitForSecondsRealtime(1f);
+			yield return Press("Call the waiter");
+			Assert.IsTrue(business.WaiterComes);
+			_game.EndShift();
 			LogAssert.NoUnexpectedReceived();
 		}
 

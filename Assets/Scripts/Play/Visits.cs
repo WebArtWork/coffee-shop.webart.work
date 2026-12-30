@@ -34,6 +34,8 @@ namespace WebArtWork.CoffeeShop
 		Drink _drink;
 		Snack _snack;
 		int _answer, _minutes, _drinkPrice, _snackPrice;
+		/// <summary>The prices as the guest saw or heard them, in the order of the answers.</summary>
+		int[] _drinkPrices, _snackPrices;
 		bool _over, _toGo;
 
 		public ClientJob(Business business, int seed) : base(business, seed)
@@ -111,8 +113,8 @@ namespace WebArtWork.CoffeeShop
 			}
 			else if (step == _sit) _over = !Business.SitDown();
 			else if (step == _howStep || (step == _drinkStep && _drinkStep.Kind == StepKind.Watch)) AtTheTable(step == _howStep && _answer == 0);
-			else if (step == _drinkStep) _drink = _menu[_answer];
-			else if (step == _snackStep) _snack = _snacks[_answer];
+			else if (step == _drinkStep) (_drink, _drinkPrice) = (_menu[_answer], _drinkPrices[_answer]);
+			else if (step == _snackStep) (_snack, _snackPrice) = (_snacks[_answer], _snackPrices[_answer]);
 			else if (step == _timeStep) _minutes = Times[_answer];
 			else if (step == _whereStep) _toGo = _answer == 1;
 			else if (step == _take && !_toGo) FindTable();
@@ -128,7 +130,7 @@ namespace WebArtWork.CoffeeShop
 		void Go(VisitWay way)
 		{
 			Way = way;
-			_snack = Snack.None;
+			(_snack, _snackPrice) = (Snack.None, 0);
 			_minutes = 0;
 			Table = 0;
 			if (way == VisitWay.Table) FindTable();
@@ -196,8 +198,7 @@ namespace WebArtWork.CoffeeShop
 		void FillTheCart()
 		{
 			if (_order == null || !_order.InApp || _drink == null) return;
-			var lines = new List<string> { Say.It("{0}, {1}", Business.NameOf(_drink), UiKit.Money(Business.PriceNow(_drink.Id))) };
-			(_drinkPrice, _snackPrice) = (Business.PriceNow(_drink.Id), _snack == Snack.None ? 0 : Business.SnackPriceNow(_snack));
+			var lines = new List<string> { Say.It("{0}, {1}", Business.NameOf(_drink), UiKit.Money(_drinkPrice)) };
 			if (_snack != Snack.None)
 			{
 				lines.Add(Say.It("{0}, {1}", Say.It(NameOf(_snack)), UiKit.Money(_snackPrice)));
@@ -217,21 +218,23 @@ namespace WebArtWork.CoffeeShop
 		void Order(Spot spot, bool spoken, bool time)
 		{
 			var hello = Say.It("Hello! What would you like?");
-			_drinkStep = Choose(spot, Say.It(spoken ? "Say what you would like" : "Choose from the menu"), Say.It("Menu"), spoken ? hello : Say.It("Choose what you would like."), _menu.Select(d => spoken ? Say.It("{0}, {1}", Business.NameOf(d), UiKit.Money(Business.PriceNow(d.Id))) : Business.NameOf(d)).ToArray());
-			if (!spoken) _drinkStep.Prices = _menu.Select(d => UiKit.Money(Business.PriceNow(d.Id))).ToArray();
+			_drinkPrices = _menu.Select(d => Business.PriceNow(d.Id)).ToArray();
+			_drinkStep = Choose(spot, Say.It(spoken ? "Say what you would like" : "Choose from the menu"), Say.It("Menu"), spoken ? hello : Say.It("Choose what you would like."), _menu.Select((d, i) => spoken ? Say.It("{0}, {1}", Business.NameOf(d), UiKit.Money(_drinkPrices[i])) : Business.NameOf(d)).ToArray());
+			if (!spoken) _drinkStep.Prices = _drinkPrices.Select(p => UiKit.Money(p)).ToArray();
 			Asked(_drinkStep, spoken ? hello : null, "This is the real menu with the prices of today.");
 			_snacks.Clear();
 			_snacks.Add(Snack.None);
 			if (Business.HasSnack(Snack.Dessert)) _snacks.Add(Snack.Dessert);
 			if (Business.HasSnack(Snack.Sandwich)) _snacks.Add(Snack.Sandwich);
 			if ((Way == VisitWay.Table || Business.SellsToGo == false) && Business.HasSnack(Snack.Dish)) _snacks.Add(Snack.Dish);
+			_snackPrices = _snacks.Select(s => s == Snack.None ? 0 : Business.SnackPriceNow(s)).ToArray();
 			_snackStep = null;
 			// The team asks only when the owner wants it; the phone shows it always.
 			if (_snacks.Count > 1 && (!spoken || Business.IsOn(ServiceOption.Suggest)))
 			{
 				var more = Say.It("Would you like something with it?");
 				_snackStep = Choose(spot, Say.It("Something with it?"), Say.It("Something with it?"), more, _snacks.Select(s => Say.It(s == Snack.None ? "No, thank you." : s == Snack.Dessert ? "A dessert" : s == Snack.Sandwich ? "A sandwich" : "Something hot from the kitchen")).ToArray());
-				if (!spoken) _snackStep.Prices = _snacks.Select(s => s == Snack.None ? "" : UiKit.Money(Business.SnackPriceNow(s))).ToArray();
+				if (!spoken) _snackStep.Prices = _snackPrices.Select(p => p == 0 ? "" : UiKit.Money(p)).ToArray();
 				Asked(_snackStep, spoken ? more : null, "Say no if you do not want it. Good service asks once.");
 			}
 			_timeStep = null;
@@ -263,8 +266,8 @@ namespace WebArtWork.CoffeeShop
 				_over = true;
 				return;
 			}
-			// The button said how much, and a minute has passed since.
-			if (Way != VisitWay.Queue) (Business.Visit.DrinkPrice, Business.Visit.SnackPrice) = (_drinkPrice, _snackPrice);
+			// The menu said how much, and some minutes have passed since.
+			(Business.Visit.DrinkPrice, Business.Visit.SnackPrice) = (_drinkPrice, _snackPrice);
 			if (Way == VisitWay.Phone && Business.Visit.Reserved) FindTable();
 			Func<bool> ready = () => Business.Visit?.State == VisitState.Served && (Way != VisitWay.Queue || IsHanded == null || IsHanded());
 			if (Way == VisitWay.Table) Watch(Spot.Table, Say.It("Wait at your table"), ready).Tip = Say.It("Your order comes to the table. The phone can call the waiter.");

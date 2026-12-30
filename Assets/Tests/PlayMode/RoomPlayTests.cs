@@ -406,6 +406,87 @@ namespace WebArtWork.CoffeeShop.Tests
 			LogAssert.NoUnexpectedReceived();
 		}
 
+		static int VersionOf(BusinessState shop) => (int)shop.Rooms.Find(room => room.Id == RoomInterior.IdOf(Small)).Revision;
+
+		/// <summary>The game is closed before half of the work is done: the old room is there again. The owner goes out when the new walls come.</summary>
+		[UnityTest]
+		public IEnumerator OldRoom_IsThereUntilHalfOfTheWork()
+		{
+			yield return Open(Small, RoleIds.Barista, RoleIds.Cashier);
+			_game.Business.State.Cash = 1_000_000;
+			_game.Business.State.Total.Served = 1;
+			(_otherwise, _newer) = ("big", 1);
+			_game.Rooms.Load(Small, true);
+			yield return Arrive();
+			_game.Renovate(false);
+			Assert.IsTrue(_game.Business.Renovating);
+			_game.Save();
+			Leave();
+			yield return Load();
+			yield return Arrive();
+			Assert.IsNull(_game.Rooms.Problem);
+			Assert.AreEqual(RoomInterior.IdOf(Small), _game.Layout.InteriorId);
+			Assert.AreEqual(7, _game.Layout.Revision);
+
+			var old = _game.Layout;
+			_game.StartShift(RoleIds.Owner);
+			Assert.IsTrue(_game.Play.Playing);
+			var works = _game.Business.State.Works;
+			while (_game.Business.WorksDone < 0.5) _game.Business.Advance(30);
+			yield return null;
+			yield return Arrive();
+			Assert.IsFalse(_game.Play.Playing);
+			Assert.AreNotSame(old, _game.Layout);
+			Assert.AreEqual(8, _game.Layout.Revision);
+			Assert.AreSame(works, _game.Business.State.Works);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>Two shops in the same project, one of them renovated: each keeps and shows the version it paid for.</summary>
+		[UnityTest]
+		public IEnumerator TwoShops_KeepTheirOwnVersions()
+		{
+			yield return Open(Small, RoleIds.Barista, RoleIds.Cashier, RoleIds.Manager);
+			var first = _game.Business;
+			first.State.Cash = 1_000_000;
+			first.State.Total.Served = 1;
+			first.State.Goals[GoalIds.FirstProfit] = 1;
+			_game.OpenSecond(LocationIds.Office);
+			Assert.IsNotNull(_game.Company.Other);
+			_game.Company.Other.State.Total.Served = 1;
+			(_otherwise, _newer) = ("big", 1);
+			_game.Rooms.Load(Small, true);
+			yield return Arrive();
+			var paid = _game.Company.Other.State.ChangedRoom.Paid;
+			_game.Renovate(false);
+			first.FinishWorks();
+			_game.ChooseLanguage(Language.English);
+			_game.EndPreview();
+			_game.BrandChanged();
+			yield return Arrive();
+			Assert.AreEqual((8, 7), (VersionOf(_game.Company.Shops[0].State), VersionOf(_game.Company.Shops[1].State)));
+			Assert.AreEqual(8, _game.Layout.Revision);
+			Assert.AreEqual(paid, _game.Company.Other.State.ChangedRoom.Paid, "The other shop has not paid");
+
+			_game.GoToOther();
+			yield return Arrive();
+			Assert.IsNull(_game.Rooms.Problem);
+			Assert.AreEqual(7, _game.Layout.Revision);
+			Assert.AreEqual(_game.Business.CurrentRoom.Seats, _game.Layout.Seats.Length);
+
+			// The game starts again in the old room: the new one of the first shop is not lost.
+			_game.Save();
+			Leave();
+			yield return Load();
+			yield return Arrive();
+			Assert.AreEqual(7, _game.Layout.Revision);
+			Assert.AreEqual((8, 7), (VersionOf(_game.Company.Shops[0].State), VersionOf(_game.Company.Shops[1].State)));
+			_game.GoToOther();
+			yield return Arrive();
+			Assert.AreEqual(8, _game.Layout.Revision);
+			LogAssert.NoUnexpectedReceived();
+		}
+
 		/// <summary>A room that is not built yet is shown empty: the guests and the team stay in the shop they are in.</summary>
 		[UnityTest]
 		public IEnumerator RoomThatIsOnlyLookedAt_IsEmpty()

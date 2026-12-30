@@ -198,5 +198,26 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual("Nothing yet", VisitTexts.What(new Visit()), "The doors closed before the guest said anything");
 			StringAssert.Contains("something hot", VisitTexts.What(new Visit { Drink = Catalog.DrinkOf("latte"), Snack = Snack.Dish }));
 		}
+
+		/// <summary>Whoever goes without an order leaves the table as it was; whoever got it sits on like the others.</summary>
+		[Test]
+		public void ATableNobodyUsed_IsFreeAgain()
+		{
+			var business = NewShop(RoleIds.Barista, RoleIds.Cashier);
+			var busy = business.State.SeatsBusy;
+			Assert.IsTrue(business.SitDown());
+			Assert.AreEqual(busy + 1, business.State.SeatsBusy);
+			business.EndVisit();
+			business.EndVisit();
+			Assert.AreEqual(busy, business.State.SeatsBusy);
+			Assert.IsTrue(business.OrderByPhone("latte", Snack.None, false, 30));
+			Assert.AreEqual(busy + 1, business.State.SeatsBusy);
+			business.EndVisit();
+			Assert.AreEqual(busy, business.State.SeatsBusy);
+			// In the queue there is no table to give back.
+			Assert.IsTrue(business.StartVisit());
+			business.EndVisit();
+			Assert.AreEqual(busy, business.State.SeatsBusy);
+		}
 	}
 }

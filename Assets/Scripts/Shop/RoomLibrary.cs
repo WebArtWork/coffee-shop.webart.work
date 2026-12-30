@@ -56,8 +56,10 @@ namespace WebArtWork.CoffeeShop
 		public bool IsHere(string interiorId)
 		{
 			var project = RoomInterior.ProjectOf(interiorId);
-			if (project == null || Find(interiorId) != null) return true;
-			if (Loading != project && (_failed != interiorId || _failedDuring != _game.Business.State.Works)) Load(project, false, interiorId.EndsWith(RoomInterior.NewMark, StringComparison.Ordinal));
+			if (project == null) return true;
+			var newer = interiorId.EndsWith(RoomInterior.NewMark, StringComparison.Ordinal);
+			if (Find(interiorId) is ShopLayout layout && (RevisionOf(RoomInterior.IdOf(project), newer) ?? layout.Revision) == layout.Revision) return true;
+			if (Loading != project && (_failed != interiorId || _failedDuring != _game.Business.State.Works)) Load(project, false, newer);
 			return false;
 		}
 
@@ -126,6 +128,7 @@ namespace WebArtWork.CoffeeShop
 			shop.transform.position = Vector3.zero;
 			var facts = RoomLayout.Fill(shop, room, Find(InteriorIds.Cozy));
 			shop.gameObject.SetActive(false);
+			shop.Revision = facts.Revision;
 			ForgetOthers(shop.InteriorId);
 			return _game.RoomArrived(facts, shop, newest);
 		}

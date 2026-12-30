@@ -44,6 +44,8 @@ namespace WebArtWork.CoffeeShop
 		ShopPlan _plan;
 		/// <summary>The room when it comes from VRoom; null for the interiors of the scene.</summary>
 		[System.NonSerialized] public VRoomRoom VRoom;
+		/// <summary>The version of the project it was built from: two shops can be in the same room, one of them renovated.</summary>
+		[System.NonSerialized] public long Revision;
 
 		/// <summary>The ceiling and the walls that only somebody inside sees. The built interiors share those of the scene.</summary>
 		public void ShowInside(GameObject shared, bool on)

@@ -86,8 +86,17 @@ namespace WebArtWork.CoffeeShop
 			return true;
 		}
 
-		/// <summary>Whoever still waits becomes a guest like the others.</summary>
-		public void EndVisit() => Visit = null;
+		/// <summary>Whoever still waits becomes a guest like the others. A table that was kept for a guest who never got the order is free again.</summary>
+		public void EndVisit()
+		{
+			if (VisitGoesOn) FreeTheTable();
+			Visit = null;
+		}
+
+		void FreeTheTable()
+		{
+			if (Visit.Reserved && State.SeatsBusy > 0) State.SeatsBusy--;
+		}
 
 		bool IsVisitor(Waiter waiter) => Visit != null && Visit.State == VisitState.Waiting && waiter.Number == Visit.Number;
 
@@ -114,6 +123,7 @@ namespace WebArtWork.CoffeeShop
 
 		void VisitEnds(VisitState how)
 		{
+			if (how != VisitState.Served && VisitGoesOn) FreeTheTable();
 			Visit.State = how;
 			Visit.Waited = (int)Math.Max(0, (Visit.Asked ? Visit.AskedAt : State.Tick) - (Visit.Way == VisitWay.Queue ? Visit.Since : Visit.ReadyAt));
 			Visit.Stars = how == VisitState.SoldOut ? 2 : 1;

@@ -90,5 +90,34 @@ namespace WebArtWork.CoffeeShop.Tests
 			// The menu comes only at the till, or on the phone.
 			Assert.AreEqual(way == VisitWay.Queue ? "Queue/Do" : way == VisitWay.Phone ? "Phone/Choose" : "Table/Do", steps[1]);
 		}
+
+		/// <summary>The happy hour ends while the guest waits: they pay what the menu said.</summary>
+		[Test]
+		public void Client_PaysWhatTheMenuSaid([Values] VisitWay way)
+		{
+			var business = NewShop(RoleIds.Barista, RoleIds.Barista, RoleIds.Cashier);
+			business.SetHappyHour(true);
+			for (var i = 0; i < Business.DayTicks && !business.IsHappyHour; i++) business.Advance(1);
+			var drink = System.Linq.Enumerable.First(business.DrinksOnBoard).Id;
+			var told = business.PriceNow(drink);
+			var job = (ClientJob)Jobs.Create(RoleIds.Client, business, 5);
+			var steps = 0;
+			job.StepDone += step =>
+			{
+				// The queue sees the menu at the door, a table after the choice to scan the code.
+				if (++steps == (way == VisitWay.Table ? 3 : 1)) business.SetHappyHour(false);
+			};
+			for (var i = 0; i < 4000 && job.Done == 0; i++)
+			{
+				job.Update(0.5);
+				if (i % 4 == 0) business.Advance(1);
+				if (job.Step == null) continue;
+				if (job.Asking) job.Answer(steps == 0 ? (int)way : 0);
+				else if (!job.Running) job.Press(job.Step.Spot);
+			}
+			Assert.AreEqual(1, job.Done);
+			Assert.Less(told, business.PriceNow(drink));
+			Assert.AreEqual(told, job.LastVisit.Price);
+		}
 	}
 }

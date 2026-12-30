@@ -395,7 +395,8 @@ namespace WebArtWork.CoffeeShop
 			// The workers build what was paid for, not what was drawn since then.
 			if (Business.State.Works is Works works && works.InteriorId == room.Id)
 			{
-				var bought = works.Room ?? Business.State.Rooms.Find(known => known.Id == room.Id);
+				// Until half of the work is done, the old version is still there and may be loaded again.
+				var bought = (newest ? works.Room : null) ?? Business.State.Rooms.Find(known => known.Id == room.Id);
 				if (bought != null && bought.Revision != room.Revision)
 				{
 					Destroy(layout.gameObject);
@@ -403,7 +404,8 @@ namespace WebArtWork.CoffeeShop
 				}
 			}
 			foreach (var shop in Company.Shops)
-				if (shop == Business || shop.State.Rooms.Exists(known => known.Id == room.Id)) shop.PutRoom(room, newest);
+				// News from VRoom is for both shops. An older version that is loaded again belongs only to this one.
+				if (shop == Business || newest && shop.State.Rooms.Exists(known => known.Id == room.Id)) shop.PutRoom(shop == Business ? room : room.Copy(), newest);
 			// The shop stays in the old version until workers have built the new one.
 			var state = Business.State;
 			var waits = state.ChangedRoom?.Id == room.Id || state.Works?.Room != null && state.Works.InteriorId == room.Id;
@@ -512,19 +514,24 @@ namespace WebArtWork.CoffeeShop
 			var newer = state.InteriorId + RoomInterior.NewMark;
 			if (state.ChangedRoom == null && state.Works?.Room == null && Array.Find(Layouts, layout => layout.InteriorId == newer) is ShopLayout built)
 			{
-				// The workers are ready: the new version is the room now.
-				ReplaceLayout(state.InteriorId, null);
-				built.InteriorId = state.InteriorId;
+				// The workers are ready: the new version is the room now. In the other shop it is not.
+				if (Business.CurrentRoom?.Revision == built.Revision)
+				{
+					ReplaceLayout(state.InteriorId, null);
+					built.InteriorId = state.InteriorId;
+				}
+				else if (built != Layout) ReplaceLayout(newer, null);
 			}
 			var id = Shown;
 			// Until a room from VRoom is there, the empty shop stands in for it.
 			if (!Rooms.IsHere(id)) id = id != state.InteriorId && state.InteriorId != null && Rooms.IsHere(state.InteriorId) ? state.InteriorId : "";
-			ShopLayout current = null;
+			var current = Array.Find(Layouts, layout => layout.InteriorId == id);
+			// Who works or looks around does it between the walls they came into.
+			if (Layout != current && Play.Playing) Play.End();
 			foreach (var layout in Layouts)
 			{
-				var isCurrent = layout.InteriorId == id;
+				var isCurrent = layout == current;
 				layout.gameObject.SetActive(isCurrent);
-				if (isCurrent) current = layout;
 			}
 			if (Layout != current)
 			{

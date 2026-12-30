@@ -233,13 +233,19 @@ namespace WebArtWork.CoffeeShop
 				var value = _kit.Text(panel, "", Left, y + 26, wide, 40, 27, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 				live.Add(() => UiBuilder.SetText(value, row.Value()));
 			}
-			var sits = visit.Reserved && (visit.Way == VisitWay.Table || visit.State == VisitState.Served);
-			if (sits && Business.Offers(ServiceOption.CallWaiter))
+			// Who ordered on the way sits down when the order is there: this page can be open all the time.
+			bool Sits() => visit.Reserved && (visit.Way == VisitWay.Table || visit.State == VisitState.Served);
+			if (visit.Way != VisitWay.Queue && Business.Offers(ServiceOption.CallWaiter))
 			{
 				var call = _kit.Button(panel, "Call the waiter", Left, 150 + rows.Count * 74, wide, 84, UiKit.Look.Primary, () => Business.CallWaiter(), 30);
+				var hint = _kit.Text(panel, "At a table you can call the waiter here.", Left, 150 + rows.Count * 74, wide, 60, 22, Palette.Muted, TextAnchor.UpperLeft);
+				live.Add(() =>
+				{
+					call.gameObject.SetActive(Sits());
+					hint.gameObject.SetActive(!Sits());
+				});
 				live.Add(() => UiKit.SetState(call, !Business.WaiterComes, UiKit.Look.Primary, Business.WaiterComes ? "The waiter is coming" : "Call the waiter"));
 			}
-			else if (visit.Way != VisitWay.Queue && Business.Offers(ServiceOption.CallWaiter)) _kit.Text(panel, "At a table you can call the waiter here.", Left, 150 + rows.Count * 74, wide, 60, 22, Palette.Muted, TextAnchor.UpperLeft);
 			return () =>
 			{
 				foreach (var action in live) action();

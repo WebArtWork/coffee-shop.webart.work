@@ -68,6 +68,9 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
+		/// <summary>What the guest was told, also when the happy hour has ended since.</summary>
+		static double PriceIn(Order order, string id) => id == order.Drink.Id ? order.Price : order.SnackId != null && id == TillKeys.Of(order.SnackId) ? order.SnackPrice : 0;
+
 		void Press(string id)
 		{
 			// One of the two, never both.
@@ -121,7 +124,7 @@ namespace WebArtWork.CoffeeShop
 			// ---- The receipt ----
 			var paper = waiter ? _kit.Card("Receipt", page, left, height - list, width - left * 2f, list - gap, Color.white, 0.4f) : _kit.Card("Receipt", page, width - side, top, side - left, height - top - gap, Color.white, 0.4f);
 			var size = paper.sizeDelta;
-			var lines = Lines(entering, out var total);
+			var lines = Lines(entering, out var total, out var taken);
 			var row = waiter ? 30f : Mathf.Min(size.y * 0.105f, 52f);
 			var small = Mathf.RoundToInt(row * 0.56f);
 			_kit.Text(paper, "Order", 14, 6, size.x - 28, row, small + 2, Palette.Muted, TextAnchor.MiddleLeft, true, false);
@@ -131,7 +134,8 @@ namespace WebArtWork.CoffeeShop
 				var y = 6 + row * (i + 1);
 				if (pressed) _kit.Button(paper, "X", 8, y + 3, row - 6, row - 6, UiKit.Look.Quiet, () => Job.TakeBack(id), small).name = "Remove " + id;
 				_kit.Raw(paper, NameOf(id), pressed ? row + 10 : 14, y, size.x * 0.6f, row, small, Palette.Ink, TextAnchor.MiddleLeft, false, false);
-				if (PriceOf(id) > 0) _kit.Text(paper, UiKit.Money(PriceOf(id)), size.x * 0.6f, y, size.x * 0.4f - 14, row, small, Palette.Ink, TextAnchor.MiddleRight, false, false);
+				var price = taken == null ? PriceOf(id) : PriceIn(taken, id);
+				if (price > 0) _kit.Text(paper, UiKit.Money(price), size.x * 0.6f, y, size.x * 0.4f - 14, row, small, Palette.Ink, TextAnchor.MiddleRight, false, false);
 			}
 			var foot = pressed ? waiter ? 60f : 82f : 0f;
 			if (waiter)
@@ -167,8 +171,9 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>What is entered now; afterwards what the guest really gets, with whatever they took on advice.</summary>
-		List<string> Lines(bool entering, out double total)
+		List<string> Lines(bool entering, out double total, out Order taken)
 		{
+			taken = null;
 			var lines = new List<string>();
 			total = 0;
 			var order = Job is CashierJob ? Business.MyOrder : Business.TableOrder;
@@ -180,6 +185,7 @@ namespace WebArtWork.CoffeeShop
 				if (order.PlantMilk) lines.Add(TillKeys.PlantMilk);
 				if (order.SnackId != null) lines.Add(TillKeys.Of(order.SnackId));
 				total = order.Amount;
+				taken = order;
 				return lines;
 			}
 			foreach (var id in lines) total += PriceOf(id);
