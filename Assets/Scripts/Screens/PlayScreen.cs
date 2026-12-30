@@ -27,7 +27,7 @@ namespace WebArtWork.CoffeeShop
 		Text _bubbleName, _bubbleText, _whisper;
 		object _saysStep;
 		float _saysUntil;
-		RectTransform _question, _needleBar, _needle, _green;
+		RectTransform _question, _beside, _needleBar, _needle, _green;
 		Text _prompt, _word, _paid;
 		RectTransform _promptCard, _speechCard, _thoughtCard;
 		Text _learned, _thought, _thoughtTitle;
@@ -259,6 +259,8 @@ namespace WebArtWork.CoffeeShop
 			_question = null;
 			_paid = null;
 			_answers = false;
+			_whisper = null;
+			_beside = null;
 		}
 
 		void OpenQuestion(JobStep step)
@@ -269,6 +271,8 @@ namespace WebArtWork.CoffeeShop
 				// Eye to eye: the words stand over the head, the answers under it.
 				Play.Face(face);
 				if (step.Kind == StepKind.Enter) OpenPad();
+				// "Yes, please!", and they pay with a banknote: the money is on the table, not an answer.
+				else if (step.Kind == StepKind.Change) GiveChange(question);
 				else Answers(question);
 				SelectForGamepad();
 				return;
@@ -294,15 +298,7 @@ namespace WebArtWork.CoffeeShop
 			}
 			if (step.Kind == StepKind.Change)
 			{
-				var card = Dialog(question.Title, question.Text, 560);
-				_paid = _kit.Text(card, "", 44, 190, 732, 60, 40, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-				for (var i = 0; i < CashierJob.Money.Length; i++)
-				{
-					var money = CashierJob.Money[i];
-					_kit.Button(card, UiKit.Money(money), 44 + i % 4 * 186, 262 + i / 4 * 84, 174, 72, money > 10 ? UiKit.Look.Quiet : UiKit.Look.Accent, () => Job.Pay(money), 30).name = "Money " + money;
-				}
-				_kit.Button(card, "Start again", 44, 446, 300, 76, UiKit.Look.Quiet, () => Job.Pay(0), 28);
-				_kit.Button(card, "Give the change", 360, 446, 416, 76, UiKit.Look.Primary, () => Job.GiveChange(), 30);
+				GiveChange(question);
 			}
 			else
 			{
@@ -315,7 +311,7 @@ namespace WebArtWork.CoffeeShop
 				for (var i = 0; i < question.Options.Length; i++)
 				{
 					var option = i;
-					_kit.Button(card, question.Options[i], 44 + i % columns * (wide + 16f), top + i / columns * 86, wide, 74, UiKit.Look.Quiet, () => Job.Answer(option), 27).name = "Answer " + i;
+					UiKit.Raw(_kit.Button(card, "", 44 + i % columns * (wide + 16f), top + i / columns * 86, wide, 74, UiKit.Look.Quiet, () => Job.Answer(option), 27), question.Options[i]).name = "Answer " + i;
 				}
 			}
 			SelectForGamepad();
@@ -350,11 +346,11 @@ namespace WebArtWork.CoffeeShop
 				for (var i = 0; i < question.Options.Length; i++)
 				{
 					var option = i;
-					var button = _kit.Button(page, step.Prices == null ? question.Options[i] : "", 20, y, inner - 40, row - 8f, last ? UiKit.Look.Primary : UiKit.Look.Quiet, () => Job.Answer(option), 25);
+					var button = UiKit.Raw(_kit.Button(page, "", 20, y, inner - 40, row - 8f, last ? UiKit.Look.Primary : UiKit.Look.Quiet, () => Job.Answer(option), 25), step.Prices == null ? question.Options[i] : "");
 					button.name = "Answer " + i;
 					if (step.Prices != null)
 					{
-						_kit.Text(button.transform, question.Options[i], 18, 0, inner - 180, row - 8f, 24, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+						_kit.Raw(button.transform, question.Options[i], 18, 0, inner - 180, row - 8f, 24, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 						_kit.Text(button.transform, step.Prices[i], inner - 180, 0, 122, row - 8f, 24, CrmLook.Primary, TextAnchor.MiddleRight, true, false);
 					}
 					y += row;
@@ -387,6 +383,20 @@ namespace WebArtWork.CoffeeShop
 			_kit.Crm(true, () => _pad.Draw(page, size.x - edge * 2f, size.y - edge * 2f, waiter, true));
 		}
 
+		/// <summary>The banknotes and coins for a guest who pays in cash.</summary>
+		void GiveChange(WorkQuestion question)
+		{
+			var card = Dialog(question.Title, question.Text, 560);
+			_paid = _kit.Text(card, "", 44, 190, 732, 60, 40, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			for (var i = 0; i < CashierJob.Money.Length; i++)
+			{
+				var money = CashierJob.Money[i];
+				_kit.Button(card, UiKit.Money(money), 44 + i % 4 * 186, 262 + i / 4 * 84, 174, 72, money > 10 ? UiKit.Look.Quiet : UiKit.Look.Accent, () => Job.Pay(money), 30).name = "Money " + money;
+			}
+			_kit.Button(card, "Start again", 44, 446, 300, 76, UiKit.Look.Quiet, () => Job.Pay(0), 28);
+			_kit.Button(card, "Give the change", 360, 446, 416, 76, UiKit.Look.Primary, () => Job.GiveChange(), 30);
+		}
+
 		/// <summary>What the player can answer to somebody who speaks: only the answers, the question is in the bubble.</summary>
 		void Answers(WorkQuestion question)
 		{
@@ -403,8 +413,16 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < question.Options.Length; i++)
 			{
 				var option = i;
-				_kit.Button(_question, question.Options[i], 24 + i % columns * (wide + 14f), 24 + i / columns * step, wide, step - 10f, UiKit.Look.Quiet, () => Job.Answer(option), 27).name = "Answer " + i;
+				UiKit.Raw(_kit.Button(_question, "", 24 + i % columns * (wide + 14f), 24 + i / columns * step, wide, step - 10f, UiKit.Look.Quiet, () => Job.Answer(option), 27), question.Options[i]).name = "Answer " + i;
 			}
+		}
+
+		/// <summary>The colleague has something to say while the till or the answers are open: a line over them.</summary>
+		void Whisper()
+		{
+			var width = _question.sizeDelta.x;
+			_beside = _kit.Card("Whisper", _question, 0, -78f, width, 68f, Palette.Cream);
+			_whisper = _kit.Text(_beside, "", 22, 4, width - 44, 60, 23, Palette.Brand, TextAnchor.MiddleLeft);
 		}
 
 		string SpeakerName()
@@ -423,7 +441,8 @@ namespace WebArtWork.CoffeeShop
 				// Somebody at a table calls until the waiter is there.
 				_saysUntil = Time.time + (step?.Kind == StepKind.Wait ? 60f : 6f);
 			}
-			var on = step?.Says != null && !Play.Paused && !Play.OnDevice && Play.Speaker != null && (Job.Asking || Job.Running || Time.time < _saysUntil);
+			// While the money is counted, the dialog has the words.
+			var on = step?.Says != null && _paid == null && !Play.Paused && !Play.OnDevice && Play.Speaker != null && (Job.Asking || Job.Running || Time.time < _saysUntil);
 			_bubble.gameObject.SetActive(on);
 			if (!on) return;
 			UiBuilder.SetText(_bubbleName, SpeakerName());
@@ -432,7 +451,7 @@ namespace WebArtWork.CoffeeShop
 			var half = _root.rect.size / 2f;
 			at.x = Mathf.Clamp(at.x, -half.x + 340f, 320f);
 			// Under the day and the rating, and always over the answers, also when somebody small sits at a table.
-			var least = _question != null ? _question.sizeDelta.y + 44f - half.y : -half.y + 60f;
+			var least = _question != null ? _question.sizeDelta.y + (_beside != null ? _beside.sizeDelta.y + 10f : 0f) + 44f - half.y : -half.y + 60f;
 			at.y = Mathf.Clamp(at.y, least, Mathf.Max(least, half.y - 350f));
 			_bubble.anchoredPosition = at;
 		}
@@ -555,14 +574,20 @@ namespace WebArtWork.CoffeeShop
 				if (Play.Paused) OpenPause();
 				else if (asked != null) OpenQuestion((JobStep)asked);
 			}
-			if (asked?.Kind == StepKind.Enter && !Play.Paused && _padVersion != _pad.Version) OpenPad();
+			if (asked?.Kind == StepKind.Enter && !Play.Paused && _padVersion != _pad.Version)
+			{
+				OpenPad();
+				SelectForGamepad();
+			}
 			ShowBubble();
 			if (_paid != null) UiBuilder.SetText(_paid, Say.It("In your hand: {0}", UiKit.Money(job.Paid)));
 
 			var line = Play.Paused ? null : Play.Mentor.Line;
 			// Never behind the answers.
 			var low = _question != null && (Job.Step?.Says != null || _answers);
+			if (low && line != null && _whisper == null) Whisper();
 			if (low && _whisper != null) UiBuilder.SetText(_whisper, line == null ? "" : Say.It(Play.Mentor.Name) + ": " + line);
+			if (_beside != null) _beside.gameObject.SetActive(line != null);
 			_speechCard.gameObject.SetActive(line != null && !low);
 			if (line != null)
 			{

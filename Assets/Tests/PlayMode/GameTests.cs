@@ -1031,6 +1031,18 @@ namespace WebArtWork.CoffeeShop.Tests
 				yield return null;
 				yield return null;
 				Assert.AreEqual(role.Id, _game.Play.RoleId);
+				// With an order in work there are steps that could be shown by mistake.
+				if (role.Id == RoleIds.Barista || role.Id == RoleIds.Cashier)
+				{
+					for (var i = 0; i < 2000 && _game.Play.Job.Steps.Count == 0; i++)
+					{
+						_now += 1000;
+						yield return null;
+					}
+					Assert.Greater(_game.Play.Job.Steps.Count, 0, role.Id);
+					yield return null;
+					yield return null;
+				}
 				Assert.AreEqual(RoleDevices.Of(role.Id) == RoleDevices.Kind.Screen, screens.DeviceScreen != null, role.Id);
 				// The devices show the business, never how the work is done.
 				var page = GameObject.Find("DevicePage");
@@ -1135,6 +1147,35 @@ namespace WebArtWork.CoffeeShop.Tests
 				yield return null;
 			}
 			Assert.Greater(play.Job.AverageQuality, 0.9);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>The guest says yes to the cake and pays with a banknote: their answer does not hide the money.</summary>
+		[UnityTest]
+		public IEnumerator Till_GivesChangeAfterAnAnswer()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.MarkShown(RoleIds.Cashier);
+			_game.StartShift(RoleIds.Cashier);
+			var play = _game.Play;
+			var end = Time.realtimeSinceStartup + 90f;
+			while (!(play.Job.Asking && play.Job.Step?.Kind == StepKind.Change && ((JobStep)play.Job.Step).Says != null) && Time.realtimeSinceStartup < end)
+			{
+				if (_game.Business.MyOrder != null) _game.Business.MyOrder.Card = false;
+				if (play.Job.Step == null) _now += 1000;
+				AutoWorker.Work(play);
+				yield return null;
+			}
+			Assert.AreEqual(StepKind.Change, play.Job.Step?.Kind, "Nobody took the advice");
+			yield return null;
+			yield return null;
+			var step = play.Job.Step;
+			var left = ((JobStep)step).Change;
+			foreach (var money in CashierJob.Money)
+				for (; left >= money; left -= money) yield return Press("Money " + money);
+			yield return Press("Give the change");
+			Assert.AreNotSame(step, play.Job.Step);
 			LogAssert.NoUnexpectedReceived();
 		}
 

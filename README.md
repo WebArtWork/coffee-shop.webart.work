@@ -83,7 +83,7 @@ At closing time the program also record the normal day: sales, ingredients, taxe
 
 Every drink and dessert has a recipe: an espresso is 18 g of beans and one cup. The goods are real: they are bought, they wait on the shelf with a date, the oldest is used first, and what is out of date is thrown away at night. What is sold out cannot be sold: the guest takes something else or leaves.
 
-Goods are ordered by themselves, a little too much. On the tablet of the manager, in `Shop`, then `Stock`, you see how many days each one lasts and what is on its way, and you can set your own rule, choose the supplier, or call a courier who comes in an hour for a quarter more. Stock control and a purchasing manager order better, so less is thrown away.
+Goods are ordered by themselves, a little too much. On the tablet of the manager, in the app `Stock`, you see how many days each one lasts and what is on its way, and you can set your own rule, choose the supplier, or call a courier who comes in an hour for a quarter more. Stock control and a purchasing manager order better, so less is thrown away.
 
 Prices, dates and pack sizes are game numbers close to a wholesale shop, not a price list.
 
@@ -110,7 +110,7 @@ The plan is made by itself every Monday, a colleague steps in for the ill, raise
 
 ## Interior, brand and money
 
-- **Interior.** First look at it, with the price and the days it takes. Then order the work: two workers build for 2 to 6 days, the doors are closed, rent and wages go on, and the page can tell about it. VRoom comes first: a room you drew yourself.
+- **Interior.** First look at it, with the price and the days it takes. Then order the work: the first room of a new shop is ready at once; later two workers build for 1 to 6 days, the doors are closed, rent and wages go on, and the page can tell about it. VRoom comes first: a room you drew yourself.
 - **Brand.** Few people know a new shop. A rating, a page, a name with a logo, a sign, uniforms, printed cups and campaigns make it known, and more guests come. `Brand` is on the tablets of the owner and the manager and on the phone of the marketing specialist.
 - **Program.** A plan of Waiter Cloud is paid a month ahead. A better one works at once for the difference, a cheaper one begins after the paid month. The free plan has no till.
 - **When money runs out.** Put in your own money and keep the whole shop, or take an investor, who gets a part of the profit. `Reports`, then `Investors`.

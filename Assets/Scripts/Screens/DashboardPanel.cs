@@ -95,7 +95,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < Math.Min(Best, sellers.Count); i++)
 			{
 				var y = 44 + i * 38;
-				_kit.Text(card, Business.ItemName(sellers[i].Key), 18, y, width - 110, 24, 18, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+				_kit.Raw(card, Business.ItemName(sellers[i].Key), 18, y, width - 110, 24, 18, Palette.Ink, TextAnchor.MiddleLeft, false, false);
 				_kit.Text(card, UiKit.Whole(sellers[i].Value), width - 88, y, 70, 24, 18, Palette.Ink, TextAnchor.MiddleRight, true, false);
 				CrmLook.Progress(_kit, card, 18, y + 25, width - 36, sellers[i].Value / (float)Math.Max(1, sellers[0].Value));
 			}
@@ -112,7 +112,7 @@ namespace WebArtWork.CoffeeShop
 				var y = 46 + i * step;
 				if (i > 0) _kit.Card("Line", card, 18, y, width - 36, 1.5f, CrmLook.Border, 0.05f);
 				_kit.Text(card, "№" + receipt.Number, 18, y, 84, step, 17, Palette.Muted, TextAnchor.MiddleLeft, false, false);
-				_kit.Text(card, string.Join(", ", receipt.Lines.Select(l => Business.ItemName(l.Id))), 106, y, width - 216, step, 18, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+				_kit.Raw(card, string.Join(", ", receipt.Lines.Select(l => Business.ItemName(l.Id))), 106, y, width - 216, step, 18, Palette.Ink, TextAnchor.MiddleLeft, false, false);
 				_kit.Text(card, UiKit.Money(receipt.Total), width - 108, y, 90, step, 19, Palette.Ink, TextAnchor.MiddleRight, true, false);
 			}
 		}

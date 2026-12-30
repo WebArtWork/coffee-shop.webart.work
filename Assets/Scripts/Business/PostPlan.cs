@@ -61,10 +61,10 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>One more post on this day leaves every week around it with a good number of them.</summary>
-		bool FitsTheWeek(long day)
+		bool FitsTheWeek(long day, int most = SocialPage.GoodWeek)
 		{
 			for (var end = day; end < day + 7; end++)
-				if (PostsInWeekTo(end) >= SocialPage.GoodWeek) return false;
+				if (PostsInWeekTo(end) >= most) return false;
 			return true;
 		}
 
@@ -125,7 +125,7 @@ namespace WebArtWork.CoffeeShop
 			var rhythm = Rhythms[Math.Max(1, Math.Min(MostPostsAWeek, State.PostsAWeek))];
 			for (var day = NextPostDay; day < Day + 7; day++)
 			{
-				if ((rhythm >> WeekdayOf(day) & 1) == 0 || !FreeForPost(day) || PostsInWeekTo(day) >= State.PostsAWeek) continue;
+				if ((rhythm >> WeekdayOf(day) & 1) == 0 || !FreeForPost(day) || !FitsTheWeek(day, State.PostsAWeek)) continue;
 				var subject = Subjects[(int)(Chance.Of(day, 67) * Subjects.Length)];
 				var text = FreshText(day);
 				Plan(new PostDraft { Subject = subject, Text = text }, day, 0.35 + Clamp((maker.Skill - 0.8) / 0.45, 0, 1) * 0.5, maker.Id, maker.Name);

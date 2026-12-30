@@ -242,7 +242,7 @@ namespace WebArtWork.CoffeeShop
 			ShowManaging(true);
 			if (shift.Visit != null)
 			{
-				ShowMessage("Your visit is over", Say.It("You ordered: {0}", Say.It(shift.Visit.Drink.Name)) + "\n" + Say.It("Time in the queue: {0} min", shift.Visit.Waited) + "\n" + Say.It("Your honest review: {0} of 5", shift.Visit.Stars) + "\n" + Say.It("You remember most: {0}", Say.It(Panels.Remembers(shift.Visit.Reason))), "Back to the business", null);
+				ShowMessage("Your visit is over", Say.It("You ordered: {0}", VisitTexts.What(shift.Visit)) + "\n" + Say.It("Time in the queue: {0} min", shift.Visit.Waited) + "\n" + Say.It("Your honest review: {0} of 5", shift.Visit.Stars) + "\n" + Say.It("You remember most: {0}", Say.It(Panels.Remembers(shift.Visit.Reason))), "Back to the business", null);
 				return;
 			}
 			if (shift.Tasks == 0) return;
@@ -343,7 +343,14 @@ namespace WebArtWork.CoffeeShop
 				_panels.Holder = Holder;
 				Action live = null;
 				_kit.Crm(crm, () => live = _panels.Fill(Current, _panel, Rebuild));
-				if (live != null) _panelLive = () => _kit.Crm(crm, live);
+				var device = _device;
+				_panelLive = () =>
+				{
+					if (live != null) _kit.Crm(crm, live);
+					// A page that was opened is read: its number goes away, and new ones come while it is open.
+					if (device != null && device == _device)
+						foreach (var app in AppsOf(Holder)) device.ShowBadge(app, BadgeOf(app));
+				};
 				// A phone is put away from its dock.
 				if (!(_device is Phone)) _kit.Crm(crm, () => _kit.Button(_panel, "X", Panels.Width - 72, 20, 52, 52, UiKit.Look.Quiet, () => Open(Place.None), 24).transform.SetAsLastSibling());
 			}

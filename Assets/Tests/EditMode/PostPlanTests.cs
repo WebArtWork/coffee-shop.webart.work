@@ -119,5 +119,25 @@ namespace WebArtWork.CoffeeShop.Tests
 			for (var i = 0; i < Business.DayTicks * 7; i++) watched.Advance(1);
 			Assert.AreEqual(JsonConvert.SerializeObject(watched.State), JsonConvert.SerializeObject(away.State));
 		}
+
+		/// <summary>The specialist sees also what the owner has planned for later.</summary>
+		[Test]
+		public void TheSpecialist_LeavesRoomForThePostsOfTheOwner()
+		{
+			var business = NewShop();
+			business.Advance(Business.DayTicks);
+			for (var day = business.Day + 4; day < business.Day + 8; day++) business.State.Planned.Add(new PlannedPost { Day = day, Text = "Our news " + day, Subject = "Display", Quality = 0.8, AuthorId = Business.OwnerId });
+			var last = business.Day + 8;
+			Crew.Hire(business, RoleIds.Marketing);
+			var days = new System.Collections.Generic.HashSet<long>();
+			while (business.Day < last)
+			{
+				business.Advance(Business.DayTicks);
+				for (var day = 1L; day <= last; day++)
+					if (business.PlannedOn(day) != null || business.PostedOn(day) != null) days.Add(day);
+			}
+			for (var end = 7L; end <= last; end++) Assert.LessOrEqual(days.Count(d => d > end - 7 && d <= end), SocialPage.GoodWeek, "The week to day " + end);
+			Assert.IsTrue(business.State.Page.Posts.All(p => p.TooMany == 0));
+		}
 	}
 }

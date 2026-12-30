@@ -186,13 +186,21 @@ namespace WebArtWork.CoffeeShop
 			foreach (VisitWay way in Enum.GetValues(typeof(VisitWay)))
 				for (var toGo = 0; toGo < (way == VisitWay.Phone ? 2 : 1); toGo++)
 				{
-					AutoWorker.Taste = way == VisitWay.Phone && toGo == 0 ? 1 : (int)way;
+					AutoWorker.Taste = (int)way;
 					_game.StartShift(RoleIds.Client);
+					// First the way, then "here" or "to go".
+					if (way == VisitWay.Phone) StartCoroutine(Then(toGo));
 					yield return Walk("s2-" + way + toGo, 1);
 					AutoWorker.Taste = 0;
 					_screens.Open(GameScreens.Place.None);
 					CloseMessage();
 				}
+
+			IEnumerator Then(int taste)
+			{
+				while (play.Job is ClientJob client && client.Way != VisitWay.Phone) yield return null;
+				AutoWorker.Taste = taste;
+			}
 
 			// A picture when a step begins, one when a question is open and one of the phone while waiting.
 			IEnumerator Walk(string name, int tasks)
@@ -317,6 +325,8 @@ namespace WebArtWork.CoffeeShop
 				var play = _game.Play;
 				var end = Time.realtimeSinceStartup + 12f;
 				while (play.Job.Step == null && Time.realtimeSinceStartup < end) yield return null;
+				// Banknotes: the change is counted on the screen.
+				if (business.MyOrder != null) business.MyOrder.Card = false;
 				for (var step = 0; step < 3 && play.Job.Step != null; step++)
 				{
 					if (play.NextSpot() != null && id != RoleIds.Cleaner) play.GoTo(play.NextSpot());
@@ -374,8 +384,10 @@ namespace WebArtWork.CoffeeShop
 			business.Advance(Business.DayTicks * 4 + 200);
 			_game.ChoosePlan(PlanIds.Free);
 			yield return Shot("o1-plans-change");
-			Press("IT Kamianets");
+			_screens.Open(GameScreens.Place.Team);
+			Press("Team kamianets");
 			yield return Shot("o2-it-kamianets");
+			_screens.Open(GameScreens.Place.Software);
 			Press("In your shop");
 			yield return Shot("o2-more");
 			Press("Programs");
@@ -419,7 +431,7 @@ namespace WebArtWork.CoffeeShop
 			yield return Shot("o9-no-money");
 			Press("Find money");
 			yield return Shot("o9-investors");
-			_game.TakeInvestor(business.InvestorOffers()[1].Who);
+			_game.TakeInvestor(business.InvestorOffers()[1]);
 			yield return Shot("o9-investors-one");
 			Press("Report money");
 			yield return Shot("o9-money");
@@ -906,6 +918,7 @@ namespace WebArtWork.CoffeeShop
 			Press("Goods " + GoodsIds.Desserts);
 			Press("Order now");
 			yield return Shot("g3-sold-out");
+			_screens.Open(GameScreens.Place.Shop);
 			Press("Shop doors");
 			yield return Shot("g4-advice");
 			_screens.Open(GameScreens.Place.None);
@@ -1044,11 +1057,13 @@ namespace WebArtWork.CoffeeShop
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-owner") >= 0)
 			{
 				yield return Owner();
+				Application.Quit();
 				yield break;
 			}
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-service") >= 0)
 			{
 				yield return Service();
+				Application.Quit();
 				yield break;
 			}
 			if (Array.IndexOf(Environment.GetCommandLineArgs(), "-devices") >= 0)

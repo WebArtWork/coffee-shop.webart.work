@@ -169,6 +169,7 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < ContractNames.Length; i++)
 			{
 				var contract = (Contract)i;
+				if (contract == Contract.Outsourced && !Business.CanBeOutside(person.RoleId)) continue;
 				_kit.Button(panel, ContractNames[i], x + i * (third + 6f), y, third, 40, person.Contract == contract ? UiKit.Look.Primary : UiKit.Look.Quiet, () => _game.SetContract(person.Id, contract), 19).name = "Contract " + i;
 			}
 			_kit.Text(panel, ContractTexts[(int)person.Contract], x, y + 42, width, 44, 17, Palette.Muted, TextAnchor.UpperLeft);

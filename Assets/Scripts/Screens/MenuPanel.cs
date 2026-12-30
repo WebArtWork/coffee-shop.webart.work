@@ -169,7 +169,7 @@ namespace WebArtWork.CoffeeShop
 			var cost = Business.CostOf(line.Id);
 			var on = _kit.Button(panel, line.On ? "On" : "Off", x, y, 54, RowHeight - 4f, line.On ? UiKit.Look.Primary : UiKit.Look.Quiet, () => _game.SetOnMenu(line.Id, !line.On), 17);
 			on.name = "Menu " + line.Id;
-			_kit.Text(panel, Business.ItemName(line.Id), x + 64, y, 180, RowHeight - 4f, 20, line.On ? Palette.Ink : Palette.Muted, TextAnchor.MiddleLeft, line.On, false);
+			_kit.Raw(panel, Business.ItemName(line.Id), x + 64, y, 180, RowHeight - 4f, 20, line.On ? Palette.Ink : Palette.Muted, TextAnchor.MiddleLeft, line.On, false);
 			var own = Business.OwnItemOf(line.Id) != null;
 			if (own) _kit.Button(panel, "X", x + 306, y, 30, RowHeight - 4f, UiKit.Look.Quiet, () => _game.RemoveItem(line.Id), 17).name = "Remove " + line.Id;
 			var note = _kit.Text(panel, "", x + 244, y, own ? 60 : 96, RowHeight - 4f, 15, Palette.Muted, TextAnchor.MiddleLeft, false, false);

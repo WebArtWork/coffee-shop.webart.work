@@ -37,7 +37,14 @@ namespace WebArtWork.CoffeeShop.Tests
 				foreach (var bill in business.State.Bills.GroupBy(b => b.Kind)) Assert.AreEqual(1, bill.Count(), bill.Key);
 			}
 			Assert.AreEqual(3, Paid(ActivityIds.BillPaid, BillIds.Rent).Count, "Three months are over and paid");
-			foreach (var bill in Paid(ActivityIds.BillPaid, BillIds.Rent)) Assert.AreEqual(-Catalog.DayRent * Business.MonthDays, bill.Money, Catalog.DayRent * 1.1);
+			var rents = Paid(ActivityIds.BillPaid, BillIds.Rent).OrderBy(a => a.Tick).ToList();
+			// Every month has its own number of days.
+			for (var i = 0; i < rents.Count; i++)
+			{
+				var paid = business.DateOn(rents[i].Tick / Business.DayTicks + 1);
+				var month = paid.AddMonths(-1);
+				Assert.AreEqual(-Catalog.DayRent * DateTime.DaysInMonth(month.Year, month.Month), rents[i].Money, Catalog.DayRent * 0.1, month.ToString("yyyy-MM"));
+			}
 			Assert.AreEqual(3, Paid(ActivityIds.TaxPaid, BillIds.Tax).Count);
 			Assert.AreEqual(3, Paid(ActivityIds.TaxPaid, BillIds.Social).Count);
 			foreach (var bill in Paid(ActivityIds.TaxPaid, BillIds.Tax)) Assert.AreEqual(-4496.44, bill.Money, 1);
@@ -150,6 +157,14 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.Greater(halfSocial, outsideSocial);
 			var shop = NewShop(100000, RoleIds.Barista);
 			Assert.AreEqual("Only full time", shop.SetContract(shop.State.Team[0].Id, Contract.Outsourced));
+			// Nobody works for nothing: there is no company for these two.
+			foreach (var role in new[] { RoleIds.Waiter, RoleIds.Chef })
+			{
+				Crew.Hire(shop, role);
+				var person = shop.State.Team[shop.State.Team.Count - 1];
+				Assert.AreEqual("No company does this work", shop.SetContract(person.Id, Contract.Outsourced));
+				Assert.Greater(Business.PriceOf(person), 0);
+			}
 		}
 
 		[Test]

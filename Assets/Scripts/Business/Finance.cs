@@ -256,11 +256,14 @@ namespace WebArtWork.CoffeeShop
 			return null;
 		}
 
+		/// <summary>On the first of a month, before the bills are written: where the month that is over began.</summary>
+		long OwedSinceLastBill => State.OwedFrom > 0 ? State.OwedFrom : Day - DaysInMonth(Day - 1);
+
 		/// <summary>Once a month: the payment to the bank and the part of the partner become bills.</summary>
 		void FinanceOfTheMonth(IBusinessListener listener)
 		{
 			var s = State;
-			var (profit, count) = (0.0, Math.Min(DaysInMonth(Day - 1), s.Days.Count));
+			var (profit, count) = (0.0, (int)Math.Min(Math.Max(0, Day - OwedSinceLastBill), s.Days.Count));
 			for (var i = s.Days.Count - count; i < s.Days.Count; i++) profit += s.Days[i].Profit + s.Days[i].Finance;
 			if (s.PartnerMoney > 0 && profit > 0)
 			{

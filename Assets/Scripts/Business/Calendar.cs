@@ -61,7 +61,11 @@ namespace WebArtWork.CoffeeShop
 			var day = state.Tick / DayTicks;
 			// Months had 30 days before, counted from 0. What was billed stays billed.
 			var (then, now) = (day / MonthDays, MonthNumber(Zero.AddDays(firstDate + day)));
-			if (state.BilledMonth >= 0) state.BilledMonth += now - then;
+			if (state.BilledMonth >= 0)
+			{
+				state.OwedFrom = state.BilledMonth * MonthDays + 1;
+				state.BilledMonth += now - then;
+			}
 			if (state.Rivals.Count > 0) state.RivalsMonth += now - then;
 		}
 	}

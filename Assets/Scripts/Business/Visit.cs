@@ -37,6 +37,8 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>Minutes in the queue, or minutes an order from the phone was late.</summary>
 		public int Waited;
 		public double Price;
+		/// <summary>What the guest was told when they ordered; 0 when they were told nothing yet.</summary>
+		public int DrinkPrice, SnackPrice;
 		/// <summary>0 to 1: the drink, the tables and the floor, the room.</summary>
 		public double Coffee, Clean, Comfort;
 		/// <summary>What an honest guest would write, 1 to 5.</summary>

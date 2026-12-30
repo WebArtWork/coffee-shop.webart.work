@@ -60,7 +60,7 @@ namespace WebArtWork.CoffeeShop
 			var sellers = Business.BestSellers();
 			for (var i = 0; i < Math.Min(Best, sellers.Count); i++)
 			{
-				_kit.Text(best, Business.ItemName(sellers[i].Key), 14, 6 + i * 33, rest - 110, 32, 21, Palette.Ink, TextAnchor.MiddleLeft, i == 0, false);
+				_kit.Raw(best, Business.ItemName(sellers[i].Key), 14, 6 + i * 33, rest - 110, 32, 21, Palette.Ink, TextAnchor.MiddleLeft, i == 0, false);
 				_kit.Text(best, UiKit.Whole(sellers[i].Value), rest - 100, 6 + i * 33, 86, 32, 21, Palette.Ink, TextAnchor.MiddleRight, i == 0, false);
 			}
 
@@ -81,7 +81,7 @@ namespace WebArtWork.CoffeeShop
 			var minutes = Math.Min(receipt.Tick % Business.DayTicks, Business.OpenTicks);
 			_kit.Text(row, "№" + receipt.Number, 12, 0, 92, 34, 19, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 			_kit.Text(row, UiKit.Clock(Business.OpeningHour + minutes / 60.0), 106, 0, 66, 34, 19, Palette.Ink, TextAnchor.MiddleLeft, false, false);
-			_kit.Text(row, string.Join(", ", receipt.Lines.Select(l => Business.ItemName(l.Id))), 176, 0, 238, 34, 19, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			_kit.Raw(row, string.Join(", ", receipt.Lines.Select(l => Business.ItemName(l.Id))), 176, 0, 238, 34, 19, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			var person = Business.PersonOn(receipt);
 			_kit.Text(row, person != null ? Say.It(person) : receipt.PersonId == Business.OwnerId ? Say.It("you") : "", 418, 0, 98, 34, 18, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 			var bad = receipt.Payment == PaymentKind.None || receipt.Refunded > 0;

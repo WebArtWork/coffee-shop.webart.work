@@ -65,6 +65,20 @@ namespace WebArtWork.CoffeeShop
 			return rect;
 		}
 
+		/// <summary>A name the player typed, or a text in the language of the player already: it is shown as it is.</summary>
+		public Text Raw(Transform parent, string text, float x, float y, float width, float height, int size, Color colour, TextAnchor anchor = TextAnchor.MiddleLeft, bool bold = false, bool wrap = true)
+		{
+			var label = Text(parent, "", x, y, width, height, size, colour, anchor, bold, wrap);
+			label.text = text;
+			return label;
+		}
+
+		public static Button Raw(Button button, string text)
+		{
+			button.GetComponentInChildren<Text>().text = text;
+			return button;
+		}
+
 		public Text Text(Transform parent, string text, float x, float y, float width, float height, int size, Color colour, TextAnchor anchor = TextAnchor.MiddleLeft, bool bold = false, bool wrap = true)
 		{
 			var label = _ui.Label("Text", parent, Say.It(text), size, anchor, Vector2.up, Vector2.up, IsCrm ? CrmLook.Letters(colour) : colour, wrap);

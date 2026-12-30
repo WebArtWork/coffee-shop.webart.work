@@ -6,8 +6,8 @@ namespace WebArtWork.CoffeeShop
 		public static string What(Visit visit)
 		{
 			if (visit.Drink == null) return Say.It("Nothing yet");
-			var drink = Say.It(visit.Drink.Name);
-			return visit.Snack == Snack.Dessert ? Say.It("{0} and a dessert", drink) : visit.Snack == Snack.Sandwich ? Say.It("{0} and a sandwich", drink) : drink;
+			var drink = Business.NameOf(visit.Drink);
+			return visit.Snack == Snack.Dessert ? Say.It("{0} and a dessert", drink) : visit.Snack == Snack.Sandwich ? Say.It("{0} and a sandwich", drink) : visit.Snack == Snack.Dish ? Say.It("{0} and something hot to eat", drink) : drink;
 		}
 
 		public static string How(Visit visit)

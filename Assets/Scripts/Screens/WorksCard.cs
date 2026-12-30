@@ -83,10 +83,20 @@ namespace WebArtWork.CoffeeShop
 				Rebuild(0, false);
 			}, 23).name = "Tell the page";
 			_kit.Button(_look, "Back", x, 212, 170, 66, UiKit.Look.Quiet, () => _game.EndPreview(true), 25).name = "Preview back";
-			var problem = Business.WhyNotRenovate(id);
-			var order = _kit.Button(_look, "", x + 182, 212, inner - 182, 66, UiKit.Look.Primary, () => _game.Renovate(_tell), 26);
+			var order = _order = _kit.Button(_look, "", x + 182, 212, inner - 182, 66, UiKit.Look.Primary, () => _game.Renovate(_tell), 26);
 			order.name = "Order the work";
-			UiKit.SetState(order, problem == null, UiKit.Look.Primary, problem ?? (offer.Days > 0 ? "Order the work" : "Buy and set up"));
+			_can = offer.Days > 0 ? "Order the work" : "Buy and set up";
+			ShowOrder();
+		}
+
+		Button _order;
+		string _can;
+
+		/// <summary>Sales go on while the player looks: the money can be there a minute later.</summary>
+		void ShowOrder()
+		{
+			var problem = Business.WhyNotRenovate(_game.Preview);
+			UiKit.SetState(_order, problem == null, UiKit.Look.Primary, problem ?? _can);
 		}
 
 		// ---- Building ----
@@ -106,6 +116,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>A few times a second.</summary>
 		public void Update()
 		{
+			if (_look != null && _order != null && _game.Preview != null) ShowOrder();
 			if (_build == null || _shown == null) return;
 			UiBuilder.SetText(_state, Business.State.Open ? Say.It("The doors open on {0}", Business.Written(_shown.Until)) : Say.It("The work waits: the shop is closed"));
 			_bar.sizeDelta = new Vector2(Mathf.Max(16f, 332f * (float)Business.WorksDone), 16f);

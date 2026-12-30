@@ -21,24 +21,29 @@ namespace WebArtWork.CoffeeShop
 
 		public Action Fill(RectTransform panel, float x, float y, float width, string roleId)
 		{
-			var cards = new List<(string Name, Part[] Parts)>();
-			if (roleId == RoleIds.PastryCook) cards.Add((Business.ItemName(Business.DessertLine), Catalog.DessertRecipe));
-			else if (roleId == RoleIds.Chef) cards.Add((Business.ItemName(Business.DishLine), Catalog.DishRecipe));
+			var cards = new List<(string Name, string Parts)>();
+			if (roleId == RoleIds.PastryCook) cards.Add((Business.ItemName(Business.DessertLine), Amounts(Catalog.DessertRecipe)));
+			else if (roleId == RoleIds.Chef) cards.AddRange(ChefJob.Cards());
 			else
-				foreach (var drink in Business.DrinksOnBoard) cards.Add((drink.Name, drink.Recipe));
+				foreach (var drink in Business.DrinksOnBoard) cards.Add((Business.NameOf(drink), Amounts(drink.Recipe)));
 			var row = Mathf.Min(92f, (panel.sizeDelta.y - y - 16f) / Mathf.Max(1, cards.Count));
 			for (var i = 0; i < cards.Count; i++)
 			{
 				var (name, parts) = cards[i];
 				var high = row - 8f;
 				var card = _kit.Card("Recipe", panel, x, y + i * row, width, high, Palette.Oat);
-				_kit.Text(card, name, 18, 2, width - 36, high * 0.46f, 25, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-				var text = new List<string>();
-				foreach (var part in parts)
-					if (Catalog.Ingredients[part.Goods].Id != GoodsIds.Cups) text.Add(Say.It(Catalog.Ingredients[part.Goods].Name) + " " + Small(part));
-				_kit.Text(card, string.Join(", ", text), 18, high * 0.47f, width - 36, high * 0.48f, 19, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+				_kit.Raw(card, name, 18, 2, width - 36, high * 0.46f, 25, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+				_kit.Raw(card, parts, 18, high * 0.47f, width - 36, high * 0.48f, 19, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 			}
 			return null;
+		}
+
+		static string Amounts(Part[] parts)
+		{
+			var text = new List<string>();
+			foreach (var part in parts)
+				if (Catalog.Ingredients[part.Goods].Id != GoodsIds.Cups) text.Add(Say.It(Catalog.Ingredients[part.Goods].Name) + " " + Small(part));
+			return string.Join(", ", text);
 		}
 
 		/// <summary>Grams and millilitres, as it is measured, not the kilograms it is bought in.</summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ITKamianets.Engine.UI;
 using UnityEngine;
 
@@ -70,7 +71,7 @@ namespace WebArtWork.CoffeeShop
 				card = _kit.Card("Investor", panel, x, y, width, 66, Palette.Oat);
 				_kit.Text(card, offer.Who, 20, 4, 380, 32, 21, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 				_kit.Text(card, Say.It("Gives {0} for {1}% of the shop", UiKit.Money(offer.Amount), Math.Round(offer.Part * 100)), 20, 34, 440, 28, 19, Palette.Muted, TextAnchor.MiddleLeft, false, false);
-				var agree = _kit.Button(card, "Agree", width - 176, 10, 160, 46, UiKit.Look.Accent, () => _game.TakeInvestor(offer.Who), 22);
+				var agree = _kit.Button(card, "Agree", width - 176, 10, 160, 46, UiKit.Look.Accent, () => _game.TakeInvestor(offer), 22);
 				agree.name = "Agree " + offer.Who;
 				UiKit.SetState(agree, here, UiKit.Look.Accent, "Agree");
 				y += 74;
@@ -83,11 +84,19 @@ namespace WebArtWork.CoffeeShop
 				pay.name = "Buy the parts back";
 				UiKit.SetState(pay, can, can ? UiKit.Look.Primary : UiKit.Look.Quiet, Say.It("Buy all parts back  {0}", UiKit.Money(price)));
 			}
-			var shown = (Business.Day, Business.NeedsMoney);
+			var shown = (Business.Day, Business.NeedsMoney, Terms(offers));
 			return () =>
 			{
-				if (shown != (Business.Day, Business.NeedsMoney)) rebuild();
+				if (shown != (Business.Day, Business.NeedsMoney, Terms(first.InvestorOffers()))) rebuild();
 			};
+		}
+
+		/// <summary>Changes when any offer does: nobody agrees to numbers that are not on the screen.</summary>
+		static double Terms(List<InvestorOffer> offers)
+		{
+			var sum = 0.0;
+			foreach (var offer in offers) sum = sum * 31 + offer.Amount + offer.Part;
+			return sum;
 		}
 	}
 }

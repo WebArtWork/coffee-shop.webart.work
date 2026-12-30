@@ -105,6 +105,9 @@ namespace WebArtWork.CoffeeShop
 			return Say.It(drink != null ? drink.Name : id == SandwichLine ? "Sandwich" : id == DishLine ? "Hot dish" : "Dessert");
 		}
 
+		/// <summary>A drink in the language of the player; one of their own stays as they typed it.</summary>
+		public static string NameOf(Drink drink) => drink.Like != null ? drink.Name : Say.It(drink.Name);
+
 		public OwnItem OwnItemOf(string id) => State.OwnItems.Find(i => i.Id == id && !i.Gone);
 
 		public int OwnItemsLeft => MostOwnItems - State.OwnItems.FindAll(i => !i.Gone).Count;
@@ -152,9 +155,17 @@ namespace WebArtWork.CoffeeShop
 			return true;
 		}
 
+		bool IsOnReceipts(string id)
+		{
+			foreach (var receipt in State.Receipts.Latest)
+				foreach (var line in receipt.Lines)
+					if (line.Id == id) return true;
+			return false;
+		}
+
 		void ItemsChanged()
 		{
-			State.OwnItems.RemoveAll(i => i.Gone && SoldLately(i.Id) == 0 && !State.Regulars.Exists(r => r.Drink == i.Id));
+			State.OwnItems.RemoveAll(i => i.Gone && SoldLately(i.Id) == 0 && !IsOnReceipts(i.Id) && !State.Regulars.Exists(r => r.Drink == i.Id));
 			SetUpMenu();
 			MenuChanged();
 			CheckGoodsOfMenu();

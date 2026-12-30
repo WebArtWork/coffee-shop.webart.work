@@ -41,7 +41,7 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The words of the guest: everything the player has to enter is in them.</summary>
 		public static string Words(Order order, bool where, string snack = null)
 		{
-			var what = Say.It(order.Drink.Name);
+			var what = Business.NameOf(order.Drink);
 			if (order.PlantMilk) what = Say.It("{0} with plant milk", what);
 			if (order.SnackId != null && !TillKeys.IsCommon(order.SnackId)) what = Say.It("{0} and {1}", what, snack);
 			else if (order.Dessert) what = Say.It("{0} and a dessert", what);

@@ -646,14 +646,14 @@ namespace WebArtWork.CoffeeShop
 			if (_wanted >= 0) stays = !Visit.TakeAway && !Visit.Reserved && s.SeatsBusy < _seats;
 			// Whoever eats a meal takes nothing sweet with it.
 			var dish = _wanted >= 0 ? Visit.Snack == Snack.Dish : stays && _chef > 0 && _dishTaste > 0 && Chance.Of(s.CustomerNumber, 242) < DishShare * _chef * _dishTaste * DishHours[hour];
-			if (dish && (lacks = Lacks(Catalog.DishRecipe, false)) >= 0)
+			if (dish && (lacks = Lacks(Catalog.DishRecipe, false, drink, plant)) >= 0)
 			{
 				SoldOut(lacks);
 				dish = false;
 			}
 			var chance = (stays ? 0.30 * _waiterFactor : 0.12) * _suggested * _dessertFactor * (s.FreshDesserts > 0 ? FreshDessertsFactor : 1) * _dessertTaste * DessertHours[hour];
 			var dessert = _wanted >= 0 ? Visit.Snack == Snack.Dessert : !dish && Chance.Unit(Chance.Mix(luck + 2)) < chance;
-			if (dessert && (lacks = LacksDesserts()) >= 0)
+			if (dessert && (lacks = LacksDesserts(drink, plant)) >= 0)
 			{
 				SoldOut(lacks);
 				dessert = false;
@@ -671,11 +671,13 @@ namespace WebArtWork.CoffeeShop
 			order.WantsToStay = stays;
 			order.Sandwich = sandwich;
 			order.Dish = dish;
-			order.Price = PriceNow(_menu[line], hour);
+			// Who ordered with the phone pays what the button said, also when a happy hour is over by now.
+			var told = _wanted >= 0 && Visit.DrinkPrice > 0;
+			order.Price = told ? Visit.DrinkPrice : PriceNow(_menu[line], hour);
 			// A guest who was told the price gets exactly that one.
 			var snack = order.Food == Snack.None ? null : _wanted >= 0 ? SnackLine(order.Food) : SnackLine(order.Food, Chance.Of(s.CustomerNumber, 241));
 			order.SnackId = snack?.Id;
-			order.SnackPrice = snack != null ? SnackPriceNow(snack, hour) : 0;
+			order.SnackPrice = snack == null ? 0 : told ? Visit.SnackPrice : SnackPriceNow(snack, hour);
 			order.Amount = order.Price + order.SnackPrice;
 			order.FullPrice = (int)order.Price;
 			order.Regular = _guest;

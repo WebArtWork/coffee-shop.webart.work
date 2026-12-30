@@ -78,12 +78,13 @@ namespace WebArtWork.CoffeeShop
 			return list;
 		}
 
-		public string TakeInvestor(string who)
+		/// <summary>The owner agrees to the offer they saw: when the shop is worth something else by now, there is a new one to read first.</summary>
+		public string TakeInvestor(InvestorOffer seen)
 		{
 			var problem = WhyNoInvestors;
 			if (problem != null) return problem;
-			var offer = InvestorOffers().Find(o => o.Who == who);
-			if (offer.Who == null) return "This offer is over";
+			var offer = InvestorOffers().Find(o => o.Who == seen.Who);
+			if (offer.Who == null || offer.Amount != seen.Amount || offer.Part != seen.Part) return "This offer is over";
 			State.PartnerPart = Math.Round(PartOfOthers + offer.Part, 2);
 			State.PartnerMoney += offer.Amount;
 			State.Cash += offer.Amount;

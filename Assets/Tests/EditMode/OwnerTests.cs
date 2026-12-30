@@ -262,10 +262,10 @@ namespace WebArtWork.CoffeeShop.Tests
 			var offers = business.InvestorOffers();
 			Assert.AreEqual(3, offers.Count);
 			var (cash, offer) = (business.State.Cash, offers[1]);
-			Assert.IsNull(business.TakeInvestor(offer.Who));
+			Assert.IsNull(business.TakeInvestor(offer));
 			Assert.AreEqual(cash + offer.Amount, business.State.Cash, 0.01);
 			Assert.AreEqual(offer.Part, business.PartOfOthers, 0.001);
-			for (var i = 0; i < 40 && business.InvestorOffers().Count > 0; i++) business.TakeInvestor(business.InvestorOffers()[0].Who);
+			for (var i = 0; i < 40 && business.InvestorOffers().Count > 0; i++) business.TakeInvestor(business.InvestorOffers()[0]);
 			Assert.LessOrEqual(business.PartOfOthers, Business.MostForOthers + 0.0001);
 			Assert.GreaterOrEqual(business.PartOfOwner, 0.4 - 0.0001);
 		}
@@ -301,6 +301,38 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			var business = new Business(new BusinessState { PartnerMoney = 20000 });
 			Assert.AreEqual(Business.PartnerShare, business.PartOfOthers);
+		}
+
+		/// <summary>Nobody signs numbers that were never on the screen.</summary>
+		[Test]
+		public void AnOfferThatChanged_IsNotTaken()
+		{
+			var business = NewShop(200000, PlanIds.Free);
+			business.State.Cash = -19500;
+			business.State.OpeningPaid = true;
+			var seen = business.InvestorOffers()[0];
+			business.State.Cash = -20500;
+			Assert.AreNotEqual(seen.Amount, business.InvestorOffers()[0].Amount);
+			Assert.AreEqual("This offer is over", business.TakeInvestor(seen));
+			Assert.AreEqual(-20500, business.State.Cash);
+			Assert.AreEqual(0, business.PartOfOthers);
+			Assert.IsNull(business.TakeInvestor(business.InvestorOffers()[0]));
+		}
+
+		/// <summary>A new plan brings its till at once, not after the next start of the game.</summary>
+		[Test]
+		public void ThePlan_ChangesTheTillAtOnce()
+		{
+			var business = NewShop(500000, PlanIds.Free);
+			foreach (var role in new[] { RoleIds.Barista, RoleIds.Barista, RoleIds.Barista, RoleIds.Cashier }) Crew.Hire(business, role);
+			business.State.Rating = 5;
+			business.Advance(Business.DayTicks);
+			var free = Copy(business);
+			Assert.IsNull(business.ChoosePlan(PlanIds.Start));
+			var again = Copy(business);
+			foreach (var shop in new[] { free, business, again }) shop.Advance(Business.OpenTicks);
+			Assert.AreEqual(again.State.Total.Served, business.State.Total.Served);
+			Assert.AreEqual(again.State.Total.Lost, business.State.Total.Lost);
 		}
 	}
 }

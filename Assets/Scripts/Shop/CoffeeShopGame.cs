@@ -242,7 +242,7 @@ namespace WebArtWork.CoffeeShop
 		public void TakeLoan(double amount) => Decide(Business.TakeLoan(amount), ShopSound.Coin, false);
 		public void RepayLoan() => Decide(Business.RepayLoan(this), ShopSound.Coin, false);
 		public void BuyOut() => Decide(Business.BuyOut(this), ShopSound.Coin, false);
-		public void TakeInvestor(string who) => Decide(Business.TakeInvestor(who), ShopSound.Coin, false);
+		public void TakeInvestor(InvestorOffer offer) => Decide(Business.TakeInvestor(offer), ShopSound.Coin, false);
 		public void PutIn(double amount) => Decide(Business.PutIn(amount), ShopSound.Coin, false);
 		public void TakeOut(double amount) => Decide(Business.TakeOut(amount), ShopSound.Coin, false);
 		public void BuyBrand(string id) => Decide(Business.BuyBrand(id), ShopSound.Buy, false);
@@ -389,9 +389,19 @@ namespace WebArtWork.CoffeeShop
 			Save();
 		}
 
-		/// <summary>A room from VRoom was read: the rules learn what is in it, and the scene shows it when the shop is in it.</summary>
-		public void RoomArrived(RoomInterior room, ShopLayout layout, bool newest)
+		/// <summary>A room from VRoom was read: the rules learn what is in it, and the scene shows it when the shop is in it. What is wrong with it, or null.</summary>
+		public string RoomArrived(RoomInterior room, ShopLayout layout, bool newest)
 		{
+			// The workers build what was paid for, not what was drawn since then.
+			if (Business.State.Works is Works works && works.InteriorId == room.Id)
+			{
+				var bought = works.Room ?? Business.State.Rooms.Find(known => known.Id == room.Id);
+				if (bought != null && bought.Revision != room.Revision)
+				{
+					Destroy(layout.gameObject);
+					return "The workers are still building";
+				}
+			}
 			foreach (var shop in Company.Shops)
 				if (shop == Business || shop.State.Rooms.Exists(known => known.Id == room.Id)) shop.PutRoom(room, newest);
 			// The shop stays in the old version until workers have built the new one.
@@ -401,20 +411,24 @@ namespace WebArtWork.CoffeeShop
 			{
 				layout.InteriorId += RoomInterior.NewMark;
 				ReplaceLayout(layout.InteriorId, layout);
-				if (state.ChangedRoom != null) Preview = room.Id;
+				var look = state.ChangedRoom != null;
+				if (look) LookAt(room.Id);
 				Refresh();
+				if (look) ShowCrowd();
 				Save();
-				return;
+				return null;
 			}
 			// The player works between the old walls.
 			if (Layout != null && Layout.InteriorId == room.Id) Play.End();
 			ReplaceLayout(room.Id, layout);
 			var isHere = state.InteriorId == room.Id;
 			// Who opens a room wants to see it.
-			if (!isHere && state.Works == null && newest) Preview = room.Id;
+			var opened = !isHere && state.Works == null && newest;
+			if (opened) LookAt(room.Id);
 			Refresh();
-			if (isHere) ShowCrowd();
+			if (isHere || opened) ShowCrowd();
 			Save();
+			return null;
 		}
 
 		// ---- Looking at an interior before it is built ----
@@ -422,11 +436,17 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The interior the player looks at; null while the shop is shown as it is.</summary>
 		public string Preview { get; private set; }
 
+		/// <summary>Nobody works in a room that is only looked at.</summary>
+		void LookAt(string id)
+		{
+			Play.End();
+			Preview = id;
+		}
+
 		public void StartPreview(string id)
 		{
 			if (Business.InteriorToBuild(id) == null) return;
-			Play.End();
-			Preview = id;
+			LookAt(id);
 			Sounds.Play(ShopSound.Click);
 			Refresh();
 			ShowCrowd();

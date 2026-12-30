@@ -25,7 +25,20 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>What the page depends on: draw it again when this changes.</summary>
-		public int Version => Job == null ? 0 : Job.At * 100 + Job.Entered.Count + (Business.MyOrder != null ? 50 : 0);
+		public int Version
+		{
+			get
+			{
+				if (Job == null) return 0;
+				var version = Job.At * 2 + (Business.MyOrder != null ? 1 : 0);
+				// What is entered, not how much: "To go" can take the place of "Here".
+				unchecked
+				{
+					for (var i = 0; i < Job.Entered.Count; i++) version = version * 31 + Job.Entered[i].GetHashCode();
+				}
+				return version;
+			}
+		}
 
 		string NameOf(string id)
 		{
@@ -117,7 +130,7 @@ namespace WebArtWork.CoffeeShop
 				var id = lines[i];
 				var y = 6 + row * (i + 1);
 				if (pressed) _kit.Button(paper, "X", 8, y + 3, row - 6, row - 6, UiKit.Look.Quiet, () => Job.TakeBack(id), small).name = "Remove " + id;
-				_kit.Text(paper, NameOf(id), pressed ? row + 10 : 14, y, size.x * 0.6f, row, small, Palette.Ink, TextAnchor.MiddleLeft, false, false);
+				_kit.Raw(paper, NameOf(id), pressed ? row + 10 : 14, y, size.x * 0.6f, row, small, Palette.Ink, TextAnchor.MiddleLeft, false, false);
 				if (PriceOf(id) > 0) _kit.Text(paper, UiKit.Money(PriceOf(id)), size.x * 0.6f, y, size.x * 0.4f - 14, row, small, Palette.Ink, TextAnchor.MiddleRight, false, false);
 			}
 			var foot = pressed ? waiter ? 60f : 82f : 0f;
@@ -140,7 +153,8 @@ namespace WebArtWork.CoffeeShop
 			var price = PriceOf(id);
 			var name = price > 0 ? NameOf(id) + "\n" + UiKit.Money(price) : NameOf(id);
 			var look = on ? UiKit.Look.Primary : extra ? UiKit.Look.Accent : UiKit.Look.Quiet;
-			var button = _kit.Button(page, name, x, y, width, height, look, () => Press(id), Mathf.RoundToInt(Mathf.Min(height * 0.31f, 27f)));
+			var button = _kit.Button(page, "", x, y, width, height, look, () => Press(id), Mathf.RoundToInt(Mathf.Min(height * 0.31f, 27f)));
+			UiKit.Raw(button, name);
 			button.name = "Key " + id;
 			if (!pressed) button.GetComponent<Image>().raycastTarget = false;
 		}

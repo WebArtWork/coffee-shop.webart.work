@@ -192,7 +192,7 @@ namespace WebArtWork.CoffeeShop
 			var bar = kit.Card("Header", page, 0, 0, width, 98, Color.white, 0.1f);
 			var pill = role == null ? 0f : 168f;
 			kit.Text(bar, title, left, 10, width - left - right - pill - 12, 44, 32, Palette.Ink, TextAnchor.MiddleLeft, true, false);
-			kit.Text(bar, text, left, 55, width - left - right, 32, 21, Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			kit.Raw(bar, text, left, 55, width - left - right, 32, 21, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 			if (role != null) Pill(kit, bar, role, width - right - pill, 15, pill, 34);
 		}
 	}

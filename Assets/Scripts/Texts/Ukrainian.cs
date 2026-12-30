@@ -1565,6 +1565,7 @@ namespace WebArtWork.CoffeeShop
 			["The owner of a bakery chain"] = "Власник мережі пекарень",
 			["Investors talk to you in your first shop"] = "Інвестори говорять з вами у першій кав’ярні",
 			["Others already have a big part of the shop"] = "Інші вже мають велику частку кав’ярні",
+			["No company does this work"] = "Жодна компанія не бере таку роботу",
 			["This offer is over"] = "Ця пропозиція вже не діє",
 			["Do this in your first shop"] = "Зробіть це у першій кав’ярні",
 			["You do not have so much"] = "У вас немає стільки",

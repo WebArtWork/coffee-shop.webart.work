@@ -30,10 +30,10 @@ namespace WebArtWork.CoffeeShop
 		readonly List<Drink> _menu = new List<Drink>();
 		readonly List<VisitWay> _ways = new List<VisitWay>();
 		readonly List<Snack> _snacks = new List<Snack>();
-		JobStep _wayStep, _join, _sit, _howStep, _drinkStep, _snackStep, _timeStep, _whereStep, _order;
+		JobStep _wayStep, _join, _sit, _howStep, _drinkStep, _snackStep, _timeStep, _whereStep, _order, _take;
 		Drink _drink;
 		Snack _snack;
-		int _answer, _minutes;
+		int _answer, _minutes, _drinkPrice, _snackPrice;
 		bool _over, _toGo;
 
 		public ClientJob(Business business, int seed) : base(business, seed)
@@ -76,7 +76,7 @@ namespace WebArtWork.CoffeeShop
 		protected override void Plan()
 		{
 			_over = false;
-			_wayStep = _join = _sit = _howStep = _drinkStep = _snackStep = _timeStep = _whereStep = _order = null;
+			_wayStep = _join = _sit = _howStep = _drinkStep = _snackStep = _timeStep = _whereStep = _order = _take = null;
 			if (!Business.DoorsAreOpen)
 			{
 				Waiting = Say.It(Business.IsNight ? "Night. The first guests come at 08:00." : "The doors are closed now. Guests have to wait outside.");
@@ -115,18 +115,23 @@ namespace WebArtWork.CoffeeShop
 			else if (step == _snackStep) _snack = _snacks[_answer];
 			else if (step == _timeStep) _minutes = Times[_answer];
 			else if (step == _whereStep) _toGo = _answer == 1;
+			else if (step == _take && !_toGo) FindTable();
 			if (step == _order && !_over) Send();
 			else FillTheCart();
 			foreach (var other in Steps)
 				if (other.Spot == Spot.Table) other.Index = Table;
 		}
 
+		/// <summary>Keeps a table in the room: only for a guest who is going to sit there.</summary>
+		void FindTable() => Table = Business.Seats > 0 ? FreeTable?.Invoke() ?? 0 : 0;
+
 		void Go(VisitWay way)
 		{
 			Way = way;
 			_snack = Snack.None;
 			_minutes = 0;
-			Table = Business.Seats > 0 ? FreeTable?.Invoke() ?? 0 : 0;
+			Table = 0;
+			if (way == VisitWay.Table) FindTable();
 			// Without a choice there is only one of the two.
 			_toGo = Business.Seats == 0;
 			switch (way)
@@ -191,12 +196,11 @@ namespace WebArtWork.CoffeeShop
 		void FillTheCart()
 		{
 			if (_order == null || !_order.InApp || _drink == null) return;
-			var lines = new List<string> { Say.It("{0}, {1}", Say.It(_drink.Name), UiKit.Money(Business.PriceNow(_drink.Id))) };
-			var sum = Business.PriceNow(_drink.Id);
+			var lines = new List<string> { Say.It("{0}, {1}", Business.NameOf(_drink), UiKit.Money(Business.PriceNow(_drink.Id))) };
+			(_drinkPrice, _snackPrice) = (Business.PriceNow(_drink.Id), _snack == Snack.None ? 0 : Business.SnackPriceNow(_snack));
 			if (_snack != Snack.None)
 			{
-				sum += Business.SnackPriceNow(_snack);
-				lines.Add(Say.It("{0}, {1}", Say.It(NameOf(_snack)), UiKit.Money(Business.SnackPriceNow(_snack))));
+				lines.Add(Say.It("{0}, {1}", Say.It(NameOf(_snack)), UiKit.Money(_snackPrice)));
 			}
 			if (_minutes > 0) lines.Add(Say.It("In {0} minutes", _minutes));
 			if (Way == VisitWay.Table) lines.Add(Say.It("Table {0}", Table + 1));
@@ -204,7 +208,7 @@ namespace WebArtWork.CoffeeShop
 			foreach (var step in Steps)
 				if (step.InApp && step != _order) step.Cart = string.Join("\n", lines);
 			_order.Question.Text = string.Join("\n", lines);
-			_order.Question.Options = new[] { Say.It("Pay {0}", UiKit.Money(sum)) };
+			_order.Question.Options = new[] { Say.It("Pay {0}", UiKit.Money(_drinkPrice + _snackPrice)) };
 		}
 
 		static string NameOf(Snack snack) => snack == Snack.Dessert ? "Dessert" : snack == Snack.Sandwich ? "Sandwich" : "Hot dish";
@@ -213,7 +217,7 @@ namespace WebArtWork.CoffeeShop
 		void Order(Spot spot, bool spoken, bool time)
 		{
 			var hello = Say.It("Hello! What would you like?");
-			_drinkStep = Choose(spot, Say.It(spoken ? "Say what you would like" : "Choose from the menu"), Say.It("Menu"), spoken ? hello : Say.It("Choose what you would like."), _menu.Select(d => spoken ? Say.It("{0}, {1}", Say.It(d.Name), UiKit.Money(Business.PriceNow(d.Id))) : Say.It(d.Name)).ToArray());
+			_drinkStep = Choose(spot, Say.It(spoken ? "Say what you would like" : "Choose from the menu"), Say.It("Menu"), spoken ? hello : Say.It("Choose what you would like."), _menu.Select(d => spoken ? Say.It("{0}, {1}", Business.NameOf(d), UiKit.Money(Business.PriceNow(d.Id))) : Business.NameOf(d)).ToArray());
 			if (!spoken) _drinkStep.Prices = _menu.Select(d => UiKit.Money(Business.PriceNow(d.Id))).ToArray();
 			Asked(_drinkStep, spoken ? hello : null, "This is the real menu with the prices of today.");
 			_snacks.Clear();
@@ -259,13 +263,17 @@ namespace WebArtWork.CoffeeShop
 				_over = true;
 				return;
 			}
+			// The button said how much, and a minute has passed since.
+			if (Way != VisitWay.Queue) (Business.Visit.DrinkPrice, Business.Visit.SnackPrice) = (_drinkPrice, _snackPrice);
+			if (Way == VisitWay.Phone && Business.Visit.Reserved) FindTable();
 			Func<bool> ready = () => Business.Visit?.State == VisitState.Served && (Way != VisitWay.Queue || IsHanded == null || IsHanded());
 			if (Way == VisitWay.Table) Watch(Spot.Table, Say.It("Wait at your table"), ready).Tip = Say.It("Your order comes to the table. The phone can call the waiter.");
 			else
 			{
 				var from = Way == VisitWay.Queue ? Spot.Pickup : Spot.Shelf;
 				Watch(from, Way == VisitWay.Queue ? Say.It("Wait for your drink") : Say.It("Your order is ready at {0}", Clock(Business.Visit.ReadyAt)), ready).Tip = Say.It("The phone says when it is ready.");
-				Add(StepKind.Do, from, Say.It(Way == VisitWay.Queue ? "Take your drink" : "Take your order from the shelf")).Tip = Say.It(Way == VisitWay.Queue ? "It is ready at the counter." : "The shelf for orders is at the bar. Nobody has to wait there.");
+				_take = Add(StepKind.Do, from, Say.It(Way == VisitWay.Queue ? "Take your drink" : "Take your order from the shelf"));
+				_take.Tip = Say.It(Way == VisitWay.Queue ? "It is ready at the counter." : "The shelf for orders is at the bar. Nobody has to wait there.");
 			}
 			if (_toGo) Add(StepKind.Do, Spot.Exit, Say.It("Leave with your order"), Item.Coffee).Tip = Say.It("It is packed. Have a nice day!");
 			else Add(StepKind.Wait, Spot.Table, Say.It("Drink it"), Timings.Drink, Item.Coffee, ShopSound.Click).Tip = Say.It("Find a table. Is it clean? Is it cosy?");

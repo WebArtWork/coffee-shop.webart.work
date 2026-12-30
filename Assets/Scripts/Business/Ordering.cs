@@ -110,6 +110,7 @@ namespace WebArtWork.CoffeeShop
 			var drink = DrinkOf(drinkId);
 			if (drink == null || Visit == null || Visit.State != VisitState.Waiting || !Visit.Asked) return false;
 			(Visit.Drink, Visit.Snack, Visit.TakeAway) = (drink, snack, takeAway);
+			TellThePrice();
 			return true;
 		}
 
@@ -140,11 +141,14 @@ namespace WebArtWork.CoffeeShop
 				}
 			}
 			(Visit.Drink, Visit.Snack) = (drink, snack);
+			TellThePrice();
 			Visit.Since = State.Tick;
 			Visit.ReadyAt = State.Tick + Math.Max(MakeMinutes, minutes);
 			Visit.State = VisitState.Making;
 			return true;
 		}
+
+		void TellThePrice() => (Visit.DrinkPrice, Visit.SnackPrice) = (DrinkPriceNow(Visit.Drink.Id), Visit.Snack == Snack.None ? 0 : SnackPriceNow(Visit.Snack));
 
 		/// <summary>Somebody comes to the table; an order that is not ready yet is made next.</summary>
 		public bool CallWaiter()
@@ -272,8 +276,10 @@ namespace WebArtWork.CoffeeShop
 			if (TableOrder != null || State.SeatsBusy == 0) return;
 			var cooks = ShiftRole == RoleIds.Chef;
 			if (cooks && !CanCook) return;
-			TableOrder = NextOrder(out _);
-			if (TableOrder == null) return;
+			var order = NextOrder(out _);
+			// The plate and the drink take milk from the same shelf.
+			if (order == null || cooks && Lacks(Catalog.DishRecipe, false, order.Drink, order.PlantMilk) >= 0) return;
+			TableOrder = order;
 			if (cooks) AddFood(TableOrder, Snack.Dish);
 			else WhatSuits(TableOrder);
 		}

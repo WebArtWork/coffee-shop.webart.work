@@ -27,6 +27,8 @@ namespace WebArtWork.CoffeeShop.Tests
 		CoffeeShopGame _game;
 		bool _online;
 		string _otherwise;
+		/// <summary>So many times the project was saved again in VRoom.</summary>
+		int _newer;
 
 		static string Folder => Path.Combine(Application.dataPath, "Tests", "Rooms~");
 
@@ -37,6 +39,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			_now = 1_800_000_000_000;
 			_online = true;
 			_otherwise = null;
+			_newer = 0;
 			CoffeeShopGame.SaveDirectory = _directory;
 			CoffeeShopGame.Now = () => _now;
 			CoffeeShopGame.NewSeed = () => 0;
@@ -66,6 +69,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			if (body != null) name = "catalog.json";
 			else if (Files.TryGetValue(name, out var room)) name = (_otherwise ?? room) + ".json";
 			var path = Path.Combine(Folder, name);
+			if (_newer > 0 && body == null && File.Exists(path)) return new VRoomClient.Answer(200, Encoding.UTF8.GetBytes(File.ReadAllText(path).Replace("\"revision\":{\"integerValue\":\"7\"}", "\"revision\":{\"integerValue\":\"" + (7 + _newer) + "\"}")));
 			return File.Exists(path) ? new VRoomClient.Answer(200, File.ReadAllBytes(path)) : new VRoomClient.Answer(404, null);
 		}
 
@@ -399,6 +403,68 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(cash, _game.Business.State.Cash);
 			Assert.AreEqual(1, _game.Layouts.Count(layout => layout.VRoom != null));
 			Assert.IsTrue(_game.Layout.gameObject.activeInHierarchy);
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>A room that is not built yet is shown empty: the guests and the team stay in the shop they are in.</summary>
+		[UnityTest]
+		public IEnumerator RoomThatIsOnlyLookedAt_IsEmpty()
+		{
+			yield return Open(Small, RoleIds.Barista, RoleIds.Cashier);
+			static int People() => PersonView.All.Count(person => person.isActiveAndEnabled);
+			for (var i = 0; i < 2000 && _game.Crowd.People < 3; i++)
+			{
+				_now += 1000;
+				yield return null;
+			}
+			Assert.GreaterOrEqual(_game.Crowd.People, 3);
+			Assert.GreaterOrEqual(People(), 5, "The guests and the team");
+			_game.Rooms.Load(Big, true);
+			yield return Arrive();
+			Assert.AreEqual(RoomInterior.IdOf(Big), _game.Preview, "It opens by itself");
+			var served = _game.Business.State.Total.Served;
+			for (var i = 0; i < 300; i++)
+			{
+				Assert.AreEqual(0, People(), "Frame " + i);
+				_now += 1000;
+				yield return null;
+			}
+			Shot("only-looked-at", _game.Play.Lens);
+			Assert.Greater(_game.Business.State.Total.Served, served, "The shop goes on");
+			_game.EndPreview(true);
+			yield return null;
+			Assert.GreaterOrEqual(People(), 2, "Everybody is back");
+			LogAssert.NoUnexpectedReceived();
+		}
+
+		/// <summary>The workers build what was paid for, also when the project is changed again. Nobody works in a room that is only looked at.</summary>
+		[UnityTest]
+		public IEnumerator RoomThatIsBuilt_KeepsTheVersionThatWasPaid()
+		{
+			yield return Open(Small, RoleIds.Barista, RoleIds.Cashier);
+			var business = _game.Business;
+			business.State.Cash = 1_000_000;
+			business.State.Total.Served = 1;
+			_game.StartShift(RoleIds.Manager);
+			Assert.IsTrue(_game.Play.Playing);
+			(_otherwise, _newer) = ("big", 1);
+			_game.Rooms.Load(Small, true);
+			yield return Arrive();
+			Assert.IsFalse(_game.Play.Playing);
+			Assert.AreEqual(RoomInterior.IdOf(Small), _game.Preview);
+			var bought = business.State.ChangedRoom.Revision;
+			_game.Renovate(false);
+			Assert.IsTrue(business.Renovating);
+
+			(_otherwise, _newer) = ("small", 2);
+			_game.Rooms.Load(Small, true);
+			yield return Arrive();
+			Assert.AreEqual("The workers are still building", _game.Rooms.Problem);
+			business.FinishWorks();
+			_game.ChooseLanguage(Language.English);
+			yield return Arrive();
+			Assert.AreEqual(bought, business.CurrentRoom.Revision);
+			Assert.AreEqual(business.Seats, _game.Layout.Seats.Length);
 			LogAssert.NoUnexpectedReceived();
 		}
 

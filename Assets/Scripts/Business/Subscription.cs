@@ -92,6 +92,8 @@ namespace WebArtWork.CoffeeShop
 			PayPlan(price);
 			s.ProgramPlan = id;
 			UseParts(ProgramPlan);
+			// The plan brings the till, or takes it away.
+			WorkOutEquipment();
 			return null;
 		}
 
@@ -142,6 +144,7 @@ namespace WebArtWork.CoffeeShop
 			s.ProgramPlan = plan.Id;
 			s.NextPlan = null;
 			UseParts(plan);
+			WorkOutEquipment();
 			var activity = new Activity { Tick = s.Tick, App = SoftwareIds.OnlineOrders, Kind = unpaid ? ActivityIds.PlanStopped : ActivityIds.PlanChanged, ItemId = plan.Id, Negative = unpaid };
 			s.Journal.Add(activity);
 			listener?.Happened(activity);

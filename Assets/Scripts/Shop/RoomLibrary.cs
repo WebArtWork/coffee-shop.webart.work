@@ -34,6 +34,8 @@ namespace WebArtWork.CoffeeShop
 		int _turn;
 		/// <summary>A room that could not be loaded is not asked for again and again.</summary>
 		string _failed;
+		/// <summary>When the workers are ready, it may be another version that is needed.</summary>
+		Works _failedDuring;
 
 		public static RoomLibrary Create(CoffeeShopGame game)
 		{
@@ -55,7 +57,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var project = RoomInterior.ProjectOf(interiorId);
 			if (project == null || Find(interiorId) != null) return true;
-			if (Loading != project && _failed != interiorId) Load(project, false, interiorId.EndsWith(RoomInterior.NewMark, StringComparison.Ordinal));
+			if (Loading != project && (_failed != interiorId || _failedDuring != _game.Business.State.Works)) Load(project, false, interiorId.EndsWith(RoomInterior.NewMark, StringComparison.Ordinal));
 			return false;
 		}
 
@@ -79,13 +81,13 @@ namespace WebArtWork.CoffeeShop
 			if (this == null || turn != _turn) return;
 			Loading = null;
 			Problem = problem;
-			if (problem != null) _failed = RoomInterior.IdOf(id) + (changed ? RoomInterior.NewMark : "");
+			if (problem != null) (_failed, _failedDuring) = (RoomInterior.IdOf(id) + (changed ? RoomInterior.NewMark : ""), _game.Business.State.Works);
 			Changed?.Invoke();
 		}
 
 		async Task<string> Read(string id, bool fresh, bool newest, int turn)
 		{
-			var (project, problem) = await _client.Project(id, fresh, newest ? null : _game.Business.State.Rooms.Find(room => room.Id == RoomInterior.IdOf(id))?.Revision);
+			var (project, problem) = await _client.Project(id, fresh, RevisionOf(RoomInterior.IdOf(id), newest));
 			if (this == null || turn != _turn) return null;
 			switch (problem)
 			{
@@ -125,8 +127,15 @@ namespace WebArtWork.CoffeeShop
 			var facts = RoomLayout.Fill(shop, room, Find(InteriorIds.Cozy));
 			shop.gameObject.SetActive(false);
 			ForgetOthers(shop.InteriorId);
-			_game.RoomArrived(facts, shop, newest);
-			return null;
+			return _game.RoomArrived(facts, shop, newest);
+		}
+
+		/// <summary>The version the shop needs: the one it is in, or the new one that waits or is being built. Null asks for the latest.</summary>
+		long? RevisionOf(string interiorId, bool newer)
+		{
+			var state = _game.Business.State;
+			var room = !newer ? state.Rooms.Find(known => known.Id == interiorId) : state.Works?.Room?.Id == interiorId ? state.Works.Room : state.ChangedRoom?.Id == interiorId ? state.ChangedRoom : null;
+			return room?.Revision;
 		}
 
 		/// <summary>One room at a time besides the one in use: models are big.</summary>

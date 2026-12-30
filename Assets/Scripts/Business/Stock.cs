@@ -207,43 +207,51 @@ namespace WebArtWork.CoffeeShop
 
 		static int GoodsOf(Part part, bool plantMilk) => plantMilk && part.Goods == Milk ? PlantMilk : part.Goods;
 
+		/// <summary>The order in the hands of the player, from the queue or from a table.</summary>
+		Order Held => MyOrder ?? TableOrder;
+
+		static long AmountIn(Part[] recipe, bool plantMilk, int goods)
+		{
+			long amount = 0;
+			foreach (var part in recipe)
+				if (GoodsOf(part, plantMilk) == goods) amount += part.Amount;
+			return amount;
+		}
+
 		/// <summary>What the guest of the player gets is not for the others.</summary>
 		long Reserved(int goods)
 		{
-			if (MyOrder == null) return 0;
-			long amount = 0;
-			foreach (var part in MyOrder.Drink.Recipe)
-				if (GoodsOf(part, MyOrder.PlantMilk) == goods) amount += part.Amount;
-			if (MyOrder.Sandwich && goods == Sandwiches) amount++;
-			if (MyOrder.Dish)
-				foreach (var part in Catalog.DishRecipe)
-					if (part.Goods == goods) amount += part.Amount;
-			if (!MyOrder.Dessert || State.FreshDesserts > 0) return amount;
+			var held = Held;
+			if (held == null) return 0;
+			var amount = AmountIn(held.Drink.Recipe, held.PlantMilk, goods);
+			if (held.Sandwich && goods == Sandwiches) amount++;
+			if (held.Dish) amount += AmountIn(Catalog.DishRecipe, false, goods);
+			if (!held.Dessert || State.FreshDesserts > 0) return amount;
 			if (goods == ReadyDesserts) amount++;
-			else if (_cook)
-				foreach (var part in Catalog.DessertRecipe)
-					if (part.Goods == goods) amount += part.Amount;
+			else if (_cook) amount += AmountIn(Catalog.DessertRecipe, false, goods);
 			return amount;
 		}
 
 		long Free(int goods) => Math.Max(0, _shelves[goods].Left() - Reserved(goods));
 
-		/// <summary>The first thing that is missing for a recipe; -1 when everything is there.</summary>
-		int Lacks(Part[] recipe, bool plantMilk)
+		/// <summary>The first thing that is missing for a recipe; -1 when everything is there. <paramref name="with"/>: a drink that is made for the same guest.</summary>
+		int Lacks(Part[] recipe, bool plantMilk, Drink with = null, bool withPlantMilk = false)
 		{
 			foreach (var part in recipe)
 			{
 				var goods = GoodsOf(part, plantMilk);
-				if (!_shelves[goods].Has(MyOrder == null ? part.Amount : part.Amount + Reserved(goods))) return goods;
+				var needs = part.Amount + Reserved(goods);
+				if (with != null) needs += AmountIn(with.Recipe, withPlantMilk, goods);
+				if (!_shelves[goods].Has(needs)) return goods;
 			}
 			return -1;
 		}
 
-		int LacksDesserts()
+		int LacksDesserts(Drink with = null, bool withPlantMilk = false)
 		{
-			if (State.FreshDesserts > (MyOrder != null && MyOrder.Dessert ? 1 : 0)) return -1;
+			if (State.FreshDesserts > (Held?.Dessert == true ? 1 : 0)) return -1;
 			if (_shelves[ReadyDesserts].Has(1 + Reserved(ReadyDesserts))) return -1;
-			return _cook ? Lacks(Catalog.DessertRecipe, false) : ReadyDesserts;
+			return _cook ? Lacks(Catalog.DessertRecipe, false, with, withPlantMilk) : ReadyDesserts;
 		}
 
 		/// <summary>Something on the menu that can be made now; -1 when there is nothing.</summary>

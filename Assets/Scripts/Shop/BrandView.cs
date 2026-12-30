@@ -67,7 +67,7 @@ namespace WebArtWork.CoffeeShop
 			board.Put(at + Vector3.up * 1.6f, at + Vector3.back * 5f);
 			var face = _kit.Card("Face", board.Page, 0, 0, 840, 280, ColourOf(business), 0.1f);
 			Logo(_kit, face, business, 30, 50, 180, true);
-			_kit.Text(face, NameOf(business), 236, 40, 580, 200, 96, Palette.Cream, TextAnchor.MiddleLeft, true);
+			_kit.Raw(face, NameOf(business), 236, 40, 580, 200, 96, Palette.Cream, TextAnchor.MiddleLeft, true);
 		}
 	}
 }

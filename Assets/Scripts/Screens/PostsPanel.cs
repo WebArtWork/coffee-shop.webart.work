@@ -63,9 +63,9 @@ namespace WebArtWork.CoffeeShop
 				return;
 			}
 			// The specialist makes them all, so only what the player wrote says whose it is.
-			var note = posted != null ? "Is online" : post.AuthorName == null ? "By you" : null;
+			var note = post == null ? "Is online" : post.AuthorName == null ? "By you" : null;
 			_kit.Text(row, post != null ? post.Text : posted.Text, 134, 3, room, note == null ? height - 6 : height * 0.56f, phone ? 17 : 19, Palette.Ink, TextAnchor.MiddleLeft, false, true);
-			if (note != null) _kit.Text(row, note, 134, height * 0.58f, room, height * 0.36f, 16, posted != null ? Palette.Good : Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			if (note != null) _kit.Text(row, note, 134, height * 0.58f, room, height * 0.36f, 16, post == null ? Palette.Good : Palette.Muted, TextAnchor.MiddleLeft, false, false);
 			if (post == null) return;
 			var high = Mathf.Min(44f, height - 8f);
 			var top = (height - high) / 2f;

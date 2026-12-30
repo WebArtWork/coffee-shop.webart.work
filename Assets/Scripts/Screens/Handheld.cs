@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ITKamianets.Engine.UI;
 using UnityEngine;
 using UnityEngine.UI;
@@ -69,11 +70,22 @@ namespace WebArtWork.CoffeeShop
 			for (var i = 0; i < 4; i++) Still(Kit.Card("Signal", Screen, x - 85 + i * 8, y + 13 - i * 4, 5, 5 + i * 4, Palette.Ink, 0.1f));
 		}
 
-		protected void Badge(Transform parent, string badge, float x, float y)
+		readonly Dictionary<GameScreens.Place, Text> _badges = new Dictionary<GameScreens.Place, Text>();
+
+		/// <summary>The red number on an app; none for an empty text.</summary>
+		public void ShowBadge(GameScreens.Place app, string badge)
 		{
-			if (badge == "") return;
+			var text = _badges[app];
+			UiBuilder.SetText(text, badge);
+			var card = text.transform.parent.gameObject;
+			if (card.activeSelf != (badge != "")) card.SetActive(badge != "");
+		}
+
+		protected void Badge(GameScreens.Place app, Transform parent, string badge, float x, float y)
+		{
 			var card = Still(Kit.Card("Badge", parent, x, y, 38, 34, Palette.Danger, 1f));
-			Kit.Text(card, badge, 0, 0, 38, 34, 21, Palette.Cream, TextAnchor.MiddleCenter, true, false);
+			_badges[app] = Kit.Text(card, "", 0, 0, 38, 34, 21, Palette.Cream, TextAnchor.MiddleCenter, true, false);
+			ShowBadge(app, badge);
 		}
 	}
 
@@ -99,7 +111,7 @@ namespace WebArtWork.CoffeeShop
 			kit.Text(Screen, Catalog.ProgramName, 84, Status + 8, Rail - 96, 52, 27, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			// The shop and who works with it.
 			var card = Still(kit.Card("ShopCard", Screen, 14, Status + 72, Rail - 28, 78, CrmLook.Back));
-			kit.Text(card, shop, 16, 8, Rail - 60, 34, 23, Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			kit.Raw(card, shop, 16, 8, Rail - 60, 34, 23, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			kit.Text(card, person, 16, 42, Rail - 60, 28, 19, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 		}
 
@@ -112,7 +124,7 @@ namespace WebArtWork.CoffeeShop
 			_next += high + 6f;
 			CrmLook.Icon(app, row.transform, 16, 14, 30, open ? Color.white : CrmLook.Muted);
 			Kit.Text(row.transform, app.ToString(), 62, 0, Rail - 28 - 62 - 56, high, 24, open ? Palette.Cream : Palette.Ink, TextAnchor.MiddleLeft, open, false);
-			Badge(row.transform, badge, Rail - 28 - 50, 12);
+			Badge(app, row.transform, badge, Rail - 28 - 50, 12);
 		}
 
 		public override void AddPutAway(Action press) =>
@@ -149,7 +161,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var place = Add(app, app.ToString(), open, press);
 			place.name = "App " + app;
-			Badge(place.transform, badge, _step / 2f + 14f, 2);
+			Badge(app, place.transform, badge, _step / 2f + 14f, 2);
 		}
 
 		public override void AddPutAway(Action press) => Add(GameScreens.Place.None, "Put away", false, press).name = "Put away";

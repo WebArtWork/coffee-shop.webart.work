@@ -287,6 +287,8 @@ namespace WebArtWork.CoffeeShop
 		public List<Bill> Bills = new List<Bill>();
 		public long BillsDay;
 		public long BilledMonth = -1;
+		/// <summary>The first day whose costs and profit are in no bill yet; 0 in a save from before it was kept.</summary>
+		public long OwedFrom;
 
 		/// <summary>The start the player chose, and all the money of it. A save from before there was a choice had an easy start with savings.</summary>
 		public string Source = SourceIds.Savings;

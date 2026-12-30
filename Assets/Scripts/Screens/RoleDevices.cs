@@ -294,20 +294,20 @@ namespace WebArtWork.CoffeeShop
 				case RoleIds.Client: Visit(page, edge, y, inner, size); break;
 				default:
 					Numbers(page, edge, y, inner, size);
-					if (Play.RoleId == RoleIds.Manager && Job.Note != "") Ticket(page, "Request", Job.Note, "", edge, y + size * 7.4f + 30f, inner, size * 5f);
+					if (Play.RoleId == RoleIds.Manager && Job.Note != "") Ticket(page, Say.It("Request"), Job.Note, "", edge, y + size * 7.4f + 30f, inner, size * 5f);
 					break;
 			}
 		}
 
 		// ---- What each of them looks at ----
 
-		/// <summary>A card with a small name, a large line and a smaller one.</summary>
+		/// <summary>A card with a small name, a large line and a smaller one, all in the language of the player.</summary>
 		void Ticket(RectTransform page, string name, string title, string text, float x, float y, float width, float height)
 		{
 			var card = _kit.Card("Ticket", page, x, y, width, height, Color.white);
-			_kit.Text(card, name, 20, height * 0.06f, width - 40, height * 0.22f, Mathf.RoundToInt(height * 0.13f), Palette.Muted, TextAnchor.MiddleLeft, false, false);
-			_kit.Text(card, title, 20, height * 0.28f, width - 40, height * 0.38f, Mathf.RoundToInt(height * 0.23f), Palette.Ink, TextAnchor.MiddleLeft, true, false);
-			_kit.Text(card, text, 20, height * 0.66f, width - 40, height * 0.28f, Mathf.RoundToInt(height * 0.15f), CrmLook.PrimaryDark, TextAnchor.MiddleLeft, true, false);
+			_kit.Raw(card, name, 20, height * 0.06f, width - 40, height * 0.22f, Mathf.RoundToInt(height * 0.13f), Palette.Muted, TextAnchor.MiddleLeft, false, false);
+			_kit.Raw(card, title, 20, height * 0.28f, width - 40, height * 0.38f, Mathf.RoundToInt(height * 0.23f), Palette.Ink, TextAnchor.MiddleLeft, true, false);
+			_kit.Raw(card, text, 20, height * 0.66f, width - 40, height * 0.28f, Mathf.RoundToInt(height * 0.15f), CrmLook.PrimaryDark, TextAnchor.MiddleLeft, true, false);
 		}
 
 		/// <summary>One line of a list: a name, and what is known about it on the right.</summary>
@@ -346,11 +346,11 @@ namespace WebArtWork.CoffeeShop
 			if (order != null)
 			{
 				if (order.PlantMilk) more.Add(Say.It("Plant milk"));
-				if (order.SnackId != null) more.Add(Say.It(Business.ItemName(order.SnackId)));
+				if (order.SnackId != null) more.Add(Business.ItemName(order.SnackId));
 				if (more.Count == 0 && order.Regular != null) more.Add(Say.It(order.Regular.Name));
 			}
 			var high = height * 0.6f;
-			Ticket(page, order == null ? "Orders" : "Make now", order != null ? Say.It(order.Drink.Name) : Job.Steps.Count > 0 ? Job.Note : Say.It("No orders"), string.Join(", ", more), x, y, width, high);
+			Ticket(page, Say.It(order == null ? "Orders" : "Make now"), order != null ? Business.NameOf(order.Drink) : Job.Steps.Count > 0 ? Job.Note : Say.It("No orders"), string.Join(", ", more), x, y, width, high);
 			var queue = _kit.Text(page, "", x, y + 8, width - 20, 36, 26, CrmLook.Primary, TextAnchor.MiddleRight, true, false);
 			_live.Add(() => UiBuilder.SetText(queue, Say.It("Queue: {0}", Business.State.Queue)));
 			Places(page, x, y + high + 12f, width, height - high - 12f, to, (Job as BaristaJob)?.Table ?? 0);
@@ -360,7 +360,7 @@ namespace WebArtWork.CoffeeShop
 		void Display(RectTransform page, float x, float y, float width, float height)
 		{
 			var high = height * 0.58f;
-			Ticket(page, "Make next", Job.Steps.Count > 0 ? Job.Note : Say.It(Business.State.FreshDesserts >= Business.MostDesserts ? "The display is full" : "Nothing to make from"), "", x, y, width, high);
+			Ticket(page, Say.It("Make next"), Job.Steps.Count > 0 ? Job.Note : Say.It(Business.State.FreshDesserts >= Business.MostDesserts ? "The display is full" : "Nothing to make from"), "", x, y, width, high);
 			Stats(page, x, y + high + 12f, width, height - high - 12f,
 				("In the display", () => Say.It("{0} of {1}", Business.State.FreshDesserts, Business.MostDesserts)), ("Portions in the stock", () => UiKit.Whole(Business.CanBake)));
 		}
@@ -369,7 +369,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var high = height * 0.58f;
 			var to = Job is ChefJob job && job.Steps.Count > 0 ? job.ToShelf ? Say.It("For the waiter: online orders") : Say.It("Table {0}", job.Table + 1) : "";
-			Ticket(page, "Make now", Job.Steps.Count > 0 ? Job.Note : Say.It("No orders"), to, x, y, width, high);
+			Ticket(page, Say.It("Make now"), Job.Steps.Count > 0 ? Job.Note : Say.It("No orders"), to, x, y, width, high);
 			Stats(page, x, y + high + 12f, width, height - high - 12f,
 				("Eggs", () => GoodsTexts.Amount(GoodsIds.Eggs, Business.Left(GoodsIds.Eggs))), ("Flour", () => GoodsTexts.Amount(GoodsIds.Flour, Business.Left(GoodsIds.Flour))), ("Butter", () => GoodsTexts.Amount(GoodsIds.Butter, Business.Left(GoodsIds.Butter))));
 		}
@@ -435,8 +435,12 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
+		(int, long, long) _posts;
+		(int, long, long) PostsNow => (Business.PlanVersion, Business.Day, Business.State.Page.LastId);
+
 		void Posts(RectTransform page, float x, float y, float width, int size)
 		{
+			_posts = PostsNow;
 			for (var i = 0; i < Business.PlanDays; i++)
 			{
 				var day = Business.Day + i;
@@ -451,7 +455,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			var visit = Business.Visit;
 			if (visit == null || visit.Drink == null) return;
-			Ticket(page, BrandView.NameOf(Business), Say.It(visit.Drink.Name), visit.Way == VisitWay.Table && Job is ClientJob client ? Say.It("Table {0}", client.Table + 1) : Say.It("Online order"), x, y, width, size * 6f);
+			Ticket(page, BrandView.NameOf(Business), VisitTexts.What(visit), visit.Way == VisitWay.Table && Job is ClientJob client ? Say.It("Table {0}", client.Table + 1) : Say.It("Online order"), x, y, width, size * 6f);
 			var state = _kit.Text(page, "", x, y + size * 6.6f, width, size * 4f, size + 1, CrmLook.PrimaryDark, TextAnchor.UpperLeft, true);
 			_live.Add(() => UiBuilder.SetText(state, Business.Visit == null ? "" : VisitTexts.Now(Business)));
 		}
@@ -497,7 +501,7 @@ namespace WebArtWork.CoffeeShop
 			if (_page == null) return;
 			if (_alert != null && Time.time > _alertUntil) _alert = null;
 			var next = _step != Job.Step;
-			if (next || (Play.RoleId == RoleIds.Cashier && _padVersion != _pad.Version) || _waiting != Job.Waiting || _guided != Play.Guided || _drawnAlert != (_alert != null) || (_alert != null && _alertUntil - Time.time > 8.95f))
+			if (next || (Play.RoleId == RoleIds.Cashier && _padVersion != _pad.Version) || (Play.RoleId == RoleIds.Marketing && _posts != PostsNow) || _waiting != Job.Waiting || _guided != Play.Guided || _drawnAlert != (_alert != null) || (_alert != null && _alertUntil - Time.time > 8.95f))
 			{
 				Draw();
 				if (next && Job.Step != null && !Job.Showing) _held.Notice(5f);

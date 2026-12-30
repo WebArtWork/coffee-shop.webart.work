@@ -123,5 +123,65 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.IsNull(business.OrderNow(GoodsIds.Milk));
 			Assert.Greater(business.Left(GoodsIds.Milk) + business.Ordered(GoodsIds.Milk), milk);
 		}
+
+		static void Milk(Business business, long amount)
+		{
+			var shelf = business.State.Stock.Find(s => s.Id == GoodsIds.Milk);
+			shelf.Batches.Clear();
+			shelf.Put(amount, 0.04, business.Day + 5);
+		}
+
+		static long MilkIn(Order order)
+		{
+			var milk = Catalog.GoodsAt(GoodsIds.Milk);
+			return (order.PlantMilk ? 0 : order.Drink.Recipe.Where(p => p.Goods == milk).Sum(p => (long)p.Amount)) + (order.Dish ? Catalog.DishRecipe.Where(p => p.Goods == milk).Sum(p => (long)p.Amount) : 0);
+		}
+
+		/// <summary>Enough for a latte and enough for a plate is not enough for both.</summary>
+		[Test]
+		public void ADrinkAndADish_ShareTheMilk()
+		{
+			var business = NewShop(RoleIds.Barista, RoleIds.Cashier);
+			var taken = 0;
+			for (var i = 0; i < 1500; i++)
+			{
+				if (business.ShiftRole == null) business.StartShift(RoleIds.Chef);
+				Milk(business, 350);
+				business.WantsOrder = true;
+				business.Advance(1);
+				if (business.TableOrder == null) continue;
+				taken++;
+				Assert.LessOrEqual(MilkIn(business.TableOrder), 350, business.TableOrder.Drink.Name);
+				business.EndShift();
+			}
+			Assert.Greater(taken, 20);
+		}
+
+		[Test]
+		public void TheOrderOfATable_IsNotCookedForOthers()
+		{
+			var business = NewShop(RoleIds.Barista, RoleIds.Barista, RoleIds.Cashier);
+			business.StartShift(RoleIds.Chef);
+			for (var i = 0; i < 600 && (business.TableOrder == null || business.ClockHours > 14); i++)
+			{
+				business.WantsOrder = true;
+				business.Advance(1);
+			}
+			var order = business.TableOrder;
+			Assert.IsNotNull(order);
+			var needs = MilkIn(order);
+			Milk(business, needs + 200);
+			for (var i = 0; i < 120; i++) business.Advance(1);
+			Assert.AreSame(order, business.TableOrder);
+			Assert.GreaterOrEqual(business.Left(GoodsIds.Milk), needs);
+		}
+
+		[Test]
+		public void TheRecipesToLookUp_AreThoseOfTheWork()
+		{
+			var cards = ChefJob.Cards().ToList();
+			CollectionAssert.AreEqual(ChefJob.Dishes.Select(d => Say.It(d)), cards.Select(c => c.Name));
+			Assert.AreEqual("eggs 3, butter 1", cards[0].Parts);
+		}
 	}
 }

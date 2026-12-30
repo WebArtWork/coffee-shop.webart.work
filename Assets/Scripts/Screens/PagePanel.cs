@@ -145,12 +145,12 @@ namespace WebArtWork.CoffeeShop
 			_kit.Card(name, parent, x, y, width, height, colour, corner);
 
 		Text ISocialSkin.Text(Transform parent, string text, float x, float y, float width, float height, int size, Color colour, TextAnchor anchor, bool bold, bool wrap) =>
-			_kit.Text(parent, text, x, y, width, height, size, colour, anchor, bold, wrap);
+			_kit.Raw(parent, text, x, y, width, height, size, colour, anchor, bold, wrap);
 
 		Button ISocialSkin.Button(Transform parent, string name, string text, float x, float y, float width, float height, bool primary, int size, Action onClick)
 		{
-			var button = _kit.Button(parent, text, x, y, width, height, primary ? UiKit.Look.Primary : UiKit.Look.Quiet, onClick, size);
-			button.name = name;
+			var button = _kit.Button(parent, "", x, y, width, height, primary ? UiKit.Look.Primary : UiKit.Look.Quiet, onClick, size);
+			UiKit.Raw(button, text).name = name;
 			return button;
 		}
 	}

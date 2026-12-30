@@ -167,5 +167,36 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual(watched.State.Cash, away.State.Cash, 1e-6);
 			Assert.AreEqual(watched.State.Total.Served, away.State.Total.Served);
 		}
+
+		/// <summary>The button on the phone said a price of the happy hour; the drink is made after it.</summary>
+		[Test]
+		public void ThePriceOnTheButton_IsThePriceThatIsPaid()
+		{
+			var business = NewShop(RoleIds.Barista, RoleIds.Barista, RoleIds.Cashier);
+			business.SetHappyHour(true);
+			for (var i = 0; i < Business.DayTicks && !business.IsHappyHour; i++) business.Advance(1);
+			var told = 0;
+			// The last minute of the happy hour.
+			while (true)
+			{
+				told = business.PriceNow("latte");
+				var copy = new Business(Newtonsoft.Json.JsonConvert.DeserializeObject<BusinessState>(Newtonsoft.Json.JsonConvert.SerializeObject(business.State)));
+				copy.Advance(1);
+				if (!copy.IsHappyHour) break;
+				business.Advance(1);
+			}
+			Assert.Less(told, business.OnMenu("latte").Price);
+			Assert.IsTrue(business.OrderByPhone("latte", Snack.None, true, 30));
+			Wait(business, () => business.Visit.State == VisitState.Served, 60);
+			Assert.IsFalse(business.IsHappyHour);
+			Assert.AreEqual(told, business.Visit.Price);
+		}
+
+		[Test]
+		public void TheEndOfAVisit_HasWordsForEveryOrder()
+		{
+			Assert.AreEqual("Nothing yet", VisitTexts.What(new Visit()), "The doors closed before the guest said anything");
+			StringAssert.Contains("something hot", VisitTexts.What(new Visit { Drink = Catalog.DrinkOf("latte"), Snack = Snack.Dish }));
+		}
 	}
 }

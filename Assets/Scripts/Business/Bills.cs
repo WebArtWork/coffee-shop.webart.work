@@ -146,7 +146,7 @@ namespace WebArtWork.CoffeeShop
 			var s = State;
 			s.BillsDay = Day;
 			var month = MonthNumber(Day);
-			if (s.BilledMonth < 0) s.BilledMonth = month;
+			if (s.BilledMonth < 0) (s.BilledMonth, s.OwedFrom) = (month, Day);
 			else if (month > s.BilledMonth)
 			{
 				s.BilledMonth = month;
@@ -154,6 +154,7 @@ namespace WebArtWork.CoffeeShop
 				Send(BillIds.Power, ref s.PowerOwed, 10);
 				Send(BillIds.Equipment, ref s.EquipmentOwed, 12);
 				FinanceOfTheMonth(listener);
+				s.OwedFrom = Day;
 				Report();
 				Send(BillIds.Tax, ref s.TaxOwed, 20);
 				Send(BillIds.Social, ref s.SocialOwed, 20);
@@ -303,12 +304,16 @@ namespace WebArtWork.CoffeeShop
 
 		public static bool CanChangeContract(string roleId) => !WorksInHalves(roleId);
 
+		/// <summary>A company from outside can do this work.</summary>
+		public static bool CanBeOutside(string roleId) => Catalog.Role(roleId).Outside > 0;
+
 		/// <summary>Full time, half time, or a company from outside that does the work.</summary>
 		public string SetContract(string employeeId, Contract contract)
 		{
 			var employee = State.Team.Find(e => e.Id == employeeId);
 			if (employee == null) return "Not here";
 			if (!CanChangeContract(employee.RoleId)) return "Only full time";
+			if (contract == Contract.Outsourced && !CanBeOutside(employee.RoleId)) return "No company does this work";
 			if (employee.Contract == Contract.Outsourced && contract != Contract.Outsourced && State.TaxGroup == 2 && Employed >= Taxes2026.Group2People) return PeopleOfGroup2;
 			employee.Contract = contract;
 			PlanWeek();
@@ -323,6 +328,9 @@ namespace WebArtWork.CoffeeShop
 
 		// ---- What the owner sees ----
 
+		/// <summary>The first day that is in no bill yet. The first month of a shop is shorter, the one in which an old save got its dates can be longer.</summary>
+		long OwedSince => State.OwedFrom > 0 ? State.OwedFrom : Day - Math.Min(DayOfMonth, Day) + 1;
+
 		/// <summary>What has to be paid in the next 30 days, in the order of the days. Sums of this month are a guess.</summary>
 		public List<Payment> NextPayments()
 		{
@@ -330,9 +338,9 @@ namespace WebArtWork.CoffeeShop
 			var list = new List<Payment>();
 			foreach (var bill in s.Bills) list.Add(new Payment { Kind = bill.Kind, Day = bill.Due, Amount = -bill.Amount, Late = bill.Late });
 			var next = Day - DayOfMonth + 1 + DaysInMonth(Day);
-			// The first month of a shop is shorter.
-			var counted = Math.Max(1.0, Math.Min(DayOfMonth, Day) - 1 + Math.Min(1, TickOfDay / (double)OpenTicks));
-			var whole = (Math.Min(DayOfMonth, Day) - 1 + next - Day) / counted;
+			var from = OwedSince;
+			var counted = Math.Max(1.0, Day - from + Math.Min(1, TickOfDay / (double)OpenTicks));
+			var whole = (next - from) / counted;
 			void Expect(string kind, double owed, int due)
 			{
 				if (owed >= 1 && next + due - 1 <= Day + MonthDays) list.Add(new Payment { Kind = kind, Day = next + due - 1, Amount = -owed * whole, Guess = true });

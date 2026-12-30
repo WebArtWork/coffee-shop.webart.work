@@ -113,14 +113,14 @@ namespace WebArtWork.CoffeeShop
 		{
 			// A drink of the player is made like the common one, with something added.
 			var name = (order.Drink.Like ?? order.Drink).Name;
-			var called = order.Drink.Name;
+			var called = Business.NameOf(order.Drink);
 			var guest = order.Regular;
 			var usual = guest != null && guest.Drink == order.Drink.Id;
-			Note = usual && guest.Known ? Say.It("{0} is here: the usual!", Say.It(guest.Name)) : guest != null ? Say.It("{0} orders: {1}", Say.It(guest.Name), Say.It(called)) : Say.It("Order: {0}", Say.It(called));
+			Note = usual && guest.Known ? Say.It("{0} is here: the usual!", Say.It(guest.Name)) : guest != null ? Say.It("{0} orders: {1}", Say.It(guest.Name), called) : Say.It("Order: {0}", called);
 			Skill = Learning.Find(RoleIds.Barista, name);
 			if (usual && guest.Known)
 			{
-				var options = new List<string> { Say.It(called) };
+				var options = new List<string> { called };
 				var first = Random.Next(Catalog.Drinks.Count);
 				for (var i = 0; options.Count < 3; i++)
 				{
@@ -400,6 +400,22 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
+		/// <summary>The recipes as they are cooked here, to look up.</summary>
+		public static IEnumerable<(string Name, string Parts)> Cards()
+		{
+			foreach (var recipe in Recipes) yield return (Say.It(recipe.Name), Written(PartsOf(recipe)));
+		}
+
+		static List<(Spot Spot, int Count)> PartsOf((string Name, int Flour, int Eggs, int Butter, int Sugar, WorkTime Cook, int From, int To) recipe)
+		{
+			var parts = new List<(Spot, int)>();
+			foreach (var part in new[] { (Spot.Flour, recipe.Flour), (Spot.Eggs, recipe.Eggs), (Spot.Butter, recipe.Butter), (Spot.Sugar, recipe.Sugar) })
+				if (part.Item2 > 0) parts.Add(part);
+			return parts;
+		}
+
+		static string Written(List<(Spot Spot, int Count)> parts) => string.Join(", ", parts.ConvertAll(p => Say.It(GoodsName(p.Spot)) + " " + p.Count));
+
 		public ChefJob(Business business, int seed) : base(business, seed) { }
 
 		/// <summary>A table where somebody sits; without a scene any.</summary>
@@ -424,18 +440,10 @@ namespace WebArtWork.CoffeeShop
 			var recipe = Pick(Recipes);
 			Note = Say.It(recipe.Name);
 			Skill = Learning.Find(RoleIds.Chef, recipe.Name);
-			var parts = new List<(Spot, int)>();
-			void Need(Spot spot, int count)
-			{
-				if (count > 0) parts.Add((spot, count));
-			}
-			Need(Spot.Flour, recipe.Flour);
-			Need(Spot.Eggs, recipe.Eggs);
-			Need(Spot.Butter, recipe.Butter);
-			Need(Spot.Sugar, recipe.Sugar);
-			var bowl = Add(StepKind.Recipe, parts[0].Item1, Say.It("Put everything into the bowl"), Item.Bowl);
+			var parts = PartsOf(recipe);
+			var bowl = Add(StepKind.Recipe, parts[0].Spot, Say.It("Put everything into the bowl"), Item.Bowl);
 			bowl.Recipe = parts.ToArray();
-			bowl.Tip = string.Join(", ", parts.ConvertAll(p => Say.It(GoodsName(p.Item1)) + " " + p.Item2)) + ". " + Say.It("What is in the bowl stays in the bowl.");
+			bowl.Tip = Written(parts) + ". " + Say.It("What is in the bowl stays in the bowl.");
 			Add(StepKind.Hold, Spot.Bowl, Say.It("Mix it"), Timings.Mix, Item.Bowl, ShopSound.Scrub).Tip = Say.It("Mix without a pause until it is smooth.");
 			Add(StepKind.Timing, Spot.Oven, Say.It("Cook it until it is golden"), recipe.Cook, Item.Bowl, ShopSound.Good).Tip = Say.It("Stay at the stove. This one needs {0} to {1} minutes.", recipe.From, recipe.To);
 			if (ToShelf) Add(StepKind.Do, Spot.Shelf, Say.It("Put the plate on the shelf for orders"), Item.Dessert, ShopSound.Coin).Tip = Say.It("The waiter takes it from the shelf to the table.");

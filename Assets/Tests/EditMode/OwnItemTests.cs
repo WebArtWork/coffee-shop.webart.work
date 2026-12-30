@@ -121,5 +121,43 @@ namespace WebArtWork.CoffeeShop.Tests
 			Assert.AreEqual("Cappuccino", job.Skill.Name);
 			Assert.IsTrue(job.Steps.Any(s => s.Text == "Add the syrup of the season"));
 		}
+
+		[Test]
+		public void AName_StaysAsLongAsAReceiptHasIt()
+		{
+			var business = NewShop();
+			var raf = Add(business, "Raf", "latte");
+			business.Advance(Business.DayTicks * 2);
+			Assert.IsTrue(business.State.Receipts.Latest.Exists(r => r.Lines.Exists(l => l.Id == raf)));
+			// The days with the numbers of the sales are over, the receipts are still there.
+			business.State.Days.Clear();
+			business.State.Today.Sold?.Clear();
+			business.State.Regulars.Clear();
+			Assert.AreEqual(0, business.SoldLately(raf));
+			Assert.IsTrue(business.RemoveItem(raf));
+			Add(business, "Another", "tea");
+			Assert.AreEqual("Raf", business.ItemName(raf));
+		}
+
+		[Test]
+		public void ANameOfThePlayer_IsNotTranslated()
+		{
+			var business = NewShop();
+			var card = Add(business, "Card", "latte");
+			Say.Use(Language.Ukrainian);
+			try
+			{
+				var drink = business.DrinksOnBoard.First(d => d.Id == card);
+				Assert.AreNotEqual("Card", Say.It("Card"));
+				Assert.AreEqual("Card", Business.NameOf(drink));
+				Assert.AreEqual("Card", VisitTexts.What(new Visit { Drink = drink }));
+				StringAssert.Contains("Card", OrderJob.Words(new Order { Drink = drink }, false));
+				Assert.AreEqual(Say.It("Latte"), Business.NameOf(drink.Like));
+			}
+			finally
+			{
+				Say.Use(Language.English);
+			}
+		}
 	}
 }
