@@ -129,6 +129,7 @@ namespace WebArtWork.CoffeeShop.Tests
 		{
 			yield return Open(Small, RoleIds.Barista, RoleIds.Cashier);
 			var id = "removed:" + Small;
+			_game.Business.State.Rooms.Find(room => room.Id == _game.Business.State.InteriorId).Id = id;
 			_game.Business.State.InteriorId = id;
 			for (var i = 0; i < 5; i++)
 			{
@@ -142,12 +143,14 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return Press("Tab rooms");
 			bool Reads(string text) => UnityEngine.Object.FindObjectsByType<Text>().Any(line => line.text == text);
 			Assert.IsTrue(Reads("The program that drew this room is not in the game any more"));
+			Assert.IsFalse(Find("Update " + id).interactable, "Another program cannot update it");
 			// What is wrong with another project is not hidden by it.
 			_game.Rooms.Load("00000000000000000000000000000009", true);
 			yield return Arrive();
-			Assert.IsNotNull(_game.Rooms.Problem);
-			for (var i = 0; i < 30 && !Reads(_game.Rooms.Problem); i++) yield return null;
-			Assert.IsTrue(Reads(_game.Rooms.Problem));
+			const string missing = "VRoom has no project with this id";
+			Assert.AreEqual(missing, _game.Rooms.Problem);
+			for (var i = 0; i < 30 && !Reads(missing); i++) yield return null;
+			Assert.IsTrue(Reads(missing));
 			screens.Open(GameScreens.Place.None);
 			_game.UseInterior(InteriorIds.Cozy);
 			yield return null;

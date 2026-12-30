@@ -17,6 +17,8 @@ namespace WebArtWork.CoffeeShop
 
 		Business Business => _game.Business;
 
+		const string Lost = "The program that drew this room is not in the game any more";
+
 		public RoomPanel(UiKit kit, CoffeeShopGame game)
 		{
 			_kit = kit;
@@ -55,7 +57,7 @@ namespace WebArtWork.CoffeeShop
 			live.Add(() =>
 			{
 				// What went wrong with the project that was just opened is more important than the room of the shop.
-				var problem = _game.Rooms.Problem ?? (RoomInterior.IsLost(_game.Business.State.InteriorId) ? "The program that drew this room is not in the game any more" : null);
+				var problem = _game.Rooms.Problem ?? (RoomInterior.IsLost(_game.Business.State.InteriorId) ? Lost : null);
 				var text = _game.Rooms.Loading != null ? "Loading the room and its furniture..." : problem ?? "";
 				state.text = Say.It(text);
 				state.color = _game.Rooms.Loading == null && problem != null ? Palette.Danger : Palette.Muted;
@@ -105,11 +107,12 @@ namespace WebArtWork.CoffeeShop
 			live.Add(Panels.LookAt(_kit, _game, card, room, width - 194, 6, 176));
 			var again = _kit.Button(card, "Update", width - 194, 96, 176, 36, UiKit.Look.Quiet, () => _game.Rooms.Load(RoomInterior.ProjectOf(room.Id), true, false, RoomInterior.SoftwareOf(room.Id)), 20);
 			again.name = "Update " + room.Id;
-			live.Add(() => UiKit.SetState(again, _game.Rooms.Loading == null && _game.Business.State.Works == null, UiKit.Look.Quiet, "Update"));
+			live.Add(() => UiKit.SetState(again, !RoomInterior.IsLost(room.Id) && _game.Rooms.Loading == null && _game.Business.State.Works == null, UiKit.Look.Quiet, "Update"));
 		}
 
 		public static (string Text, bool Bad) Note(RoomInterior room)
 		{
+			if (RoomInterior.IsLost(room.Id)) return (Lost, true);
 			if (!room.HasTill && !room.HasMachine) return ("No till and no coffee machine: this shop will earn nothing.", true);
 			if (!room.HasTill) return ("No till that guests can come to: this shop will earn nothing.", true);
 			if (!room.HasMachine) return ("No coffee machine that a barista can use: this shop will earn nothing.", true);
