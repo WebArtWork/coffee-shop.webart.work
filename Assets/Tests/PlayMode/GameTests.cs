@@ -1200,7 +1200,8 @@ namespace WebArtWork.CoffeeShop.Tests
 			_game.Business.Advance(Business.DayTicks);
 			_game.CloseShop();
 			yield return new WaitForSeconds(0.6f);
-			Assert.Greater(_game.Business.State.Total.Served, 0, "The first steps are over");
+			Assert.Greater(_game.Business.State.Total.Served, 0, "Only the barista is left of the first steps");
+			Assert.IsNotNull(Find("OpenDoors"), "The first steps do not open the shop any more");
 			_game.Hire(_game.Business.Candidates(RoleIds.Barista)[0]);
 			yield return new WaitForSeconds(0.6f);
 			yield return Press("OpenDoors");
@@ -1250,6 +1251,12 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return null;
 			yield return DoorIs(true);
 			StringAssert.Contains("go out", play.Job.Waiting);
+			play.Motor.Teleport(new Vector3(ShopPlaces.DoorX, 0f, -4.4f), 180f);
+			yield return WalkAlong(Vector3.back, 0.9f);
+			Assert.Less(play.Motor.transform.position.z, -ShopPlaces.HalfDepth - 0.5f, "The door let the guest out");
+			Assert.IsTrue(play.DoorIsShut);
+			yield return WalkAlong(Vector3.forward, 0.9f);
+			Assert.IsTrue(play.Outside, "And it stays shut behind them");
 			_game.EndShift();
 			yield return null;
 
@@ -1271,6 +1278,20 @@ namespace WebArtWork.CoffeeShop.Tests
 				Assert.IsNull(business.ShiftRole, role);
 				Assert.IsNull(business.Visit, role);
 			}
+		}
+
+		/// <summary>Real steps, with everything that stands in the way.</summary>
+		IEnumerator WalkAlong(Vector3 way, float seconds)
+		{
+			var motor = _game.Play.Motor;
+			// The controls would stop the player in every frame without a key.
+			motor.SimulateInUpdate = false;
+			for (var i = 0; i < seconds * 50f; i++)
+			{
+				motor.Simulate(new ITKamianets.Engine.Character.CharacterCommand { Move = way, Yaw = motor.Yaw }, 0.02f);
+				yield return null;
+			}
+			motor.SimulateInUpdate = true;
 		}
 
 		/// <summary>Whether somebody fits through the entrance.</summary>

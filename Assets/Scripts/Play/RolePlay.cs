@@ -203,10 +203,15 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>A few steps more and the shift is over.</summary>
 		public bool IsLeaving => FromDoor > SaysSoAt;
 		/// <summary>A guest in front of the closed shop. Whoever is inside can always go out.</summary>
-		public bool DoorIsShut => Job is ClientJob && !Game.Business.DoorsAreOpen && Outside;
+		public bool DoorIsShut => Job is ClientJob && !Game.Business.DoorsAreOpen && _onStreet;
+
+		/// <summary>Clear of the doorway: a door that shuts earlier would catch whoever walks out.</summary>
+		bool _onStreet;
 
 		void HoldDoor()
 		{
+			if (!Outside) _onStreet = false;
+			else if (Motor.transform.position.z < DoorAt.z - 0.5f) _onStreet = true;
 			if (_door == null)
 			{
 				_door = new GameObject("ShutDoor").AddComponent<BoxCollider>();

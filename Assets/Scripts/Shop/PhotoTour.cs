@@ -483,6 +483,11 @@ namespace WebArtWork.CoffeeShop
 			if (room < 0) yield break;
 			_game.Rooms.Load(args[room + 1], true);
 			while (_game.Rooms.Loading != null) yield return null;
+			if (_game.Rooms.Problem != null)
+			{
+				Debug.LogError("[PhotoTour] The room did not load: " + _game.Rooms.Problem);
+				yield break;
+			}
 			_game.UseInterior(RoomInterior.IdOf(args[room + 1]));
 			yield return Shot("w3-room", 2f);
 			yield return AtTheDoor("w4-room");

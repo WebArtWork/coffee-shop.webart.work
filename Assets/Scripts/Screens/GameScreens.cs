@@ -71,6 +71,8 @@ namespace WebArtWork.CoffeeShop
 		RectTransform _safe;
 		RectTransform _panel;
 		RectTransform _goals;
+		/// <summary>The first steps show the button that opens the shop.</summary>
+		bool _goalsOpen;
 		RectTransform _message;
 		RectTransform _alert;
 		string _alertId;
@@ -387,6 +389,7 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (_goals != null) Destroy(_goals.gameObject);
 			_goals = null;
+			_goalsOpen = false;
 			if (Playing || Game.Preview != null) return;
 			var business = Game.Business;
 			var steps = new (string text, bool done, Place place)[]
@@ -398,6 +401,7 @@ namespace WebArtWork.CoffeeShop
 			};
 			var next = Array.FindIndex(steps, s => !s.done);
 			if (next < 0) return;
+			_goalsOpen = steps[next].place == Place.Shop;
 
 			_goals = _kit.Card("FirstSteps", _safe, 24, LeftTop, 380, 78 + steps.Length * 60, Palette.Cream);
 			_kit.Text(_goals, "First steps", 26, 14, 330, 44, 28, Palette.Brand, TextAnchor.MiddleLeft, true, false);
@@ -638,8 +642,8 @@ namespace WebArtWork.CoffeeShop
 
 		bool WantsMoney => !Playing && Game.Preview == null && Game.Business.NeedsMoney;
 
-		/// <summary>The first steps have a button of their own for it.</summary>
-		bool WantsDoors => !Playing && _goals == null && Game.Preview == null && !Game.Business.State.Open && Game.Business.CanOpen;
+		/// <summary>Not while the first steps have a button of their own for it.</summary>
+		bool WantsDoors => !Playing && !_goalsOpen && Game.Preview == null && !Game.Business.State.Open && Game.Business.CanOpen;
 
 		/// <summary>A closed shop: one button opens it. And no money: where it can come from.</summary>
 		void BuildMoney()
