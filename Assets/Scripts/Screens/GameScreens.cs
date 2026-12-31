@@ -176,7 +176,7 @@ namespace WebArtWork.CoffeeShop
 			Game.Claimed += money => _floaters.Banner(money > 0 ? Say.It("Came back: {0}", UiKit.Money(money)) : Say.It("Nothing came back"), money > 0 ? Palette.Good : Palette.Danger);
 			Rebuild();
 			if (Game.IsNew) ShowWelcome();
-			else if (!Game.CanSave) ShowMessage("Please update the game", "Your business was saved by a newer version. It is safe, but this version cannot open it and nothing you do now will be saved.", "I understand", null);
+			else if (!Game.CanSave) ShowMessage("Please update the simulator", "Your business was saved by a newer version. It is safe, but this version cannot open it and nothing you do now will be saved.", "I understand", null);
 			else if (Game.Business.State.ClosedReason != null) ShowMessage("The shop is closed", ShopTexts.Reason(Game.Business.State.ClosedReason, Game.Business), "Go to the shop", () => Open(Place.Shop));
 		}
 
@@ -444,7 +444,7 @@ namespace WebArtWork.CoffeeShop
 			const float width = 1000f, inner = width - 96f, third = (inner - 32f) / 3f;
 			var card = Message("Your first coffee shop", width, 720);
 			var money = Business.MoneyOf(_startSource, _startLevel);
-			_kit.Text(card, Say.It("You have {0} and an empty room.\n\nChoose how it looks, buy a till, open the door and hire your team. One second is one minute in the shop, and the business keeps running when the game is closed.", UiKit.Money(money.All)), 48, 92, inner, 170, 25, Palette.Ink, TextAnchor.UpperLeft);
+			_kit.Text(card, Say.It("You have {0} and an empty room.\n\nChoose how it looks, buy a till, open the door and hire your team. One second is one minute in the shop, and the business keeps running when the simulator is closed.", UiKit.Money(money.All)), 48, 92, inner, 170, 25, Palette.Ink, TextAnchor.UpperLeft);
 
 			void Choice(string title, float y, string[] ids, string chosen, Func<string, string> name, Func<string, string> about, Action<string> choose)
 			{

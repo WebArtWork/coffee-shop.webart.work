@@ -179,9 +179,9 @@ namespace WebArtWork.CoffeeShop
 				_kit.Text(card, learned >= 1 ? Say.It("You work alone") : learned > 0 || Business.WasShown(role.Id) ? Say.It("Learned {0}%", Math.Floor(learned * 100)) : Say.It("New for you"), room - 190, 2, 200, 28, 20, learned >= 1 ? Palette.Good : Palette.Muted, TextAnchor.MiddleRight, true, false);
 			}
 			_kit.Text(card, Jobs.About(role.Id), 20, 29, room, 25, 19, Palette.Muted, TextAnchor.MiddleLeft, false, false);
-			var button = _kit.Button(card, "Play", Inner - 132, 6, 122, 45, UiKit.Look.Primary, () => _game.StartShift(role.Id), 24);
+			var button = _kit.Button(card, "Begin", Inner - 132, 6, 122, 45, UiKit.Look.Primary, () => _game.StartShift(role.Id), 24);
 			button.name = "Play " + role.Id;
-			live.Add(() => UiKit.SetState(button, Business.WhyNotWork(role.Id) == null, UiKit.Look.Primary, Business.WhyNotWork(role.Id) == null ? visitor ? "Go in" : "Play" : "Closed"));
+			live.Add(() => UiKit.SetState(button, Business.WhyNotWork(role.Id) == null, UiKit.Look.Primary, Business.WhyNotWork(role.Id) == null ? visitor ? "Go in" : "Begin" : "Closed"));
 			var open = _kit.Button(card, tablet ? "Tablet" : "Phone", Inner - 276, 6, 136, 45, UiKit.Look.Accent, () => DeviceAsked?.Invoke(role.Id), 22);
 			open.name = (tablet ? "Tablet " : "Phone ") + role.Id;
 			if (!tablet)
@@ -776,7 +776,7 @@ namespace WebArtWork.CoffeeShop
 				_game.Save();
 				UiShapes.Quit();
 			});
-			_kit.Text(panel, "Move: W A S D, or drag. Zoom: mouse wheel, or pinch.\nThe business keeps running while the game is closed.\nRoles come from EduDB: edudb.webart.work", Left, 650, Inner, 120, 23, Palette.Muted, TextAnchor.UpperLeft);
+			_kit.Text(panel, "Move: W A S D, or drag. Zoom: mouse wheel, or pinch.\nThe business keeps running while the simulator is closed.\nRoles come from EduDB: edudb.webart.work", Left, 650, Inner, 120, 23, Palette.Muted, TextAnchor.UpperLeft);
 			return () => UiKit.SetState(update, _game.Updater.State != UpdateState.Checking && _game.Updater.State != UpdateState.Downloading, _game.Updater.Available ? UiKit.Look.Accent : UiKit.Look.Quiet, UpdateText(_game.Updater));
 		}
 

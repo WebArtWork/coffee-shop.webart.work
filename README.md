@@ -1,14 +1,14 @@
 # Coffee Shop Business Simulator
 
-Run your own coffee shop: choose an interior, buy software, hire a team and watch the money come in. The business keeps running while the game is closed; when you open it again, all the time that passed is calculated.
+Run your own coffee shop: choose an interior, buy software, hire a team and watch the money come in. The business keeps running while the simulator is closed; when you open it again, all the time that passed is calculated.
 
 - Website and downloads: https://coffee-shop.webart.work
 - Releases: https://github.com/WebArtWork/coffee-shop.webart.work/releases
 - The business it is based on: https://edudb.webart.work/business/coffee-shop
 
-Single player, for Windows and Android. Built with Unity 6000.7 on the [IT Kamianets 3D Engine](https://3d.itkamianets.com).
+For one person, on Windows and Android. Built with Unity 6000.7 on the [IT Kamianets 3D Engine](https://3d.itkamianets.com).
 
-## How it plays
+## How it works
 
 1. Choose an interior: Cozy Corner, City Loft or Green Garden, or open your own room from VRoom by its project id (`Interior`, then `VRoom`).
 2. Choose a plan of [Waiter Cloud](https://waiter.cloud), the software of Web Art Work: Start (690 hryvnias a month) has the till, and nobody can pay without it.
@@ -16,15 +16,15 @@ Single player, for Windows and Android. Built with Unity 6000.7 on the [IT Kamia
 4. Hire people when the queue gets long. The roles, their duties and the subjects they learn come from EduDB: barista, cashier, manager, pastry cook, purchasing manager, accountant, marketing specialist and cleaner. We added the waiter and the chef, because many coffee shops have them and EduDB does not list them yet.
 5. Take the plan Pro (1,290 a month) when the shop grows: it adds stock, money and reports with tax records.
 6. Work in the shop yourself: press Work, choose any of the ten roles and do its job in first person. Or go in as the owner, or as a client.
-7. Close the game. The shop goes on without you, with the same rules as when you watch.
+7. Close the simulator. The shop goes on without you, with the same rules as when you watch.
 
 **Guests do not wait for ever.** Each one has their own patience. If you stand still in a shift, or somebody of the team sits in the phone, guests leave, and bad reviews name the person they are about. Talk to that person, or let them go. Good service brings good reviews.
 
-**The shop has its own page** (press Page): your posts with the photos you took, followers and likes, and what guests write. You can answer each review. It lives only inside the game.
+**The shop has its own page** (press Page): your posts with the photos you took, followers and likes, and what guests write. You can answer each review. It lives only inside the simulator.
 
 **Posts are planned.** `Posts` on the tablets of the manager and the owner and on the phone of the marketing specialist shows the next ten days. A post goes out at 10:00 of its day; move it, post it now or throw it away. The specialist makes four a week by default, as much as advice for small shops says ([Buffer](https://buffer.com/resources/social-media-frequency-guide/) and [Shopify](https://www.shopify.com/blog/how-often-post-instagram): three to five a week). More than five a week tires the followers. A single shop needs only a few hours of this work a week, so half a week of a specialist is enough.
 
-A new player is not alone. The person you hired for the role (or a trainer) shows the first task, then tells you what to do, then only checks. After ten good lattes you make a latte by heart: no colleague and no markers. Every drink and dessert is learned by itself.
+A new owner is not alone. The person you hired for the role (or a trainer) shows the first task, then tells you what to do, then only checks. After ten good lattes you make a latte by heart: no colleague and no markers. Every drink and dessert is learned by itself.
 
 **Everybody has a device with Waiter Cloud.** It shows what the business needs: what to make, where to put it, what is missing. How to do it is never written there. While you learn, a colleague tells you, and later you know it yourself:
 
@@ -58,7 +58,7 @@ Every role can take out the phone or the tablet (its button, or V) and look at t
 | Marketing specialist | Photograph the shop, write a post and plan it | A page with a steady rhythm |
 | Cleaner | Choose a safe product, mop, wipe a table | A cleaner shop |
 
-One real second is one minute in the shop. A business day lasts 12 and a half real minutes. Closing the shop (not the game) stops the clock.
+One real second is one minute in the shop. A business day lasts 12 and a half real minutes. Closing the shop (not the simulator) stops the clock.
 
 **Controls:** drag or W A S D to move, mouse wheel or pinch to zoom, Esc for the menu. In a role: W A S D and the mouse to walk and look, E or the left button to work (hold it to mix and mop), V for the phone or the tablet, Esc for a break. On a phone: the stick, a drag to look, and the button.
 
@@ -75,7 +75,7 @@ Every shop loses some money. Good people, a manager and the right plan make it l
 | Loyalty cards | A free coffee taken twice |
 | Online orders | An order nobody picked up |
 
-At closing time the program also records the normal day: sales, ingredients, taxes, wages, deliveries, a count of the stock, and when the till was opened and closed. The owner can ask for some of the money back, or talk to the person. How often things go wrong and what they cost are game numbers, not statistics.
+At closing time the program also records the normal day: sales, ingredients, taxes, wages, deliveries, a count of the stock, and when the till was opened and closed. The owner can ask for some of the money back, or talk to the person. How often things go wrong and what they cost are simplified numbers, not statistics.
 
 **For the next version:** real software connects through `IActivitySink` of [3d-unity-journal](https://github.com/IT-Kamianets/3d-unity-journal). Every activity has a stable id, a program, an amount and a person, and the outbox repeats what did not arrive. Nothing is sent anywhere yet.
 
@@ -85,7 +85,7 @@ Every drink and dessert has a recipe: an espresso is 18 g of beans and one cup. 
 
 Goods are ordered by themselves, a little too much. On the tablet of the manager, in the app `Stock`, you see how many days each one lasts and what is on its way, and you can set your own rule, choose the supplier, or call a courier who comes in an hour for a quarter more. Stock control and a purchasing manager order better, so less is thrown away.
 
-Prices, dates and pack sizes are game numbers close to a wholesale shop, not a price list.
+Prices, dates and pack sizes are simplified numbers close to a wholesale shop, not a price list.
 
 ## Receipts and money
 
@@ -104,7 +104,7 @@ The plan is made by itself every Monday, a colleague steps in for the ill, raise
 - **Menu.** 13 drinks, desserts and sandwiches, each with its own price. Guests choose by taste, the hour, the season, the weather and the price. A combo and cheap hours are on the tablet of the manager, in `Shop`, then `Menu`. Add up to 8 things of your own there: a name, the common one it is made like, something added (syrup, more coffee, more milk) and a price.
 - **Place.** Five places with their own rent, hours, guests and competitors: a housing estate, an office district, a shopping centre, an old town and a kiosk at the station.
 - **Machines.** Used and new machines, with wear, service and breakdowns. A machine that is cleaned every evening lives twice as long.
-- **Outside.** The game begins on the date of the day you start it. From there the days have real dates and real months, they only pass faster. There are seasons, holidays, festivals, days without water and power cuts, which can be turned off in the menu. A gas burner, a battery or a generator helps.
+- **Outside.** The simulator begins on the date of the day you start it. From there the days have real dates and real months, they only pass faster. There are seasons, holidays, festivals, days without water and power cuts, which can be turned off in the menu. A gas burner, a battery or a generator helps.
 - **Regular guests.** Up to 40 people with invented names, a favourite drink and trust. Good service makes them bring friends, bad service sends them to a competitor. The page on a phone or tablet, then `Guests`.
 - **Start, goals and a second shop.** Own savings, a loan or a partner, and an easy, normal or hard start. A plan against the fact, five goals, and a second shop with the same account. `Reports`, then `Goals`.
 
@@ -129,7 +129,7 @@ The owner is a sole trader. All rates are those of Ukraine in 2026, in one file:
 
 Rent, electricity and taxes of a month are paid in the next one, by themselves when there is money. So a shop can earn well and still be short of cash. `Reports`, then `Bills` shows the next 30 days and the lowest point. Rent that is not paid for 30 days closes the shop.
 
-A manager, pastry cook, purchasing manager, accountant, marketing specialist or cleaner can work full time, half time, or for a company from outside. The price of electricity, of work from outside and of a sale without a receipt for the tax office are game numbers.
+A manager, pastry cook, purchasing manager, accountant, marketing specialist or cleaner can work full time, half time, or for a company from outside. The price of electricity, of work from outside and of a sale without a receipt for the tax office are simplified numbers.
 
 ## Ways to order
 
@@ -144,9 +144,9 @@ At the till the words of the guest stand over their head, and the till has a rea
 
 ## How long things take
 
-The green part of a bar is the time a real coffee shop needs. The game runs work at the counter 2.75 times faster, and waiting for tea or the oven much faster.
+The green part of a bar is the time a real coffee shop needs. The simulator runs work at the counter 2.75 times faster, and waiting for tea or the oven much faster.
 
-| Work | Real time | In the game |
+| Work | Real time | In the simulator |
 | --- | --- | --- |
 | Espresso, 18 g in and 36 g out | 25-30 s ([Clive Coffee](https://clivecoffee.com), [Home-Barista](https://www.home-barista.com)) | 10 s |
 | Milk for a flat white, latte, cappuccino | 15-19, 20-24, 25-30 s (15 to 30 s to 60-65 °C, [Clive Coffee](https://clivecoffee.com)) | 6, 8, 10 s |
@@ -161,7 +161,7 @@ The plan is in [roadmap.md](roadmap.md). After its ten phases comes real softwar
 
 ## Add your software
 
-Waiter Cloud, VRoom and EduDB are real products, and yours can be the next one players choose. Each has its own folder in `Assets/Scripts/Software`. Copy the one most like yours and follow [the guide for developers](https://coffee-shop.webart.work/en/developers/) ([українською](https://coffee-shop.webart.work/developers/)).
+Waiter Cloud, VRoom and EduDB are real products, and yours can be the next one people choose. Each has its own folder in `Assets/Scripts/Software`. Copy the one most like yours and follow [the guide for developers](https://coffee-shop.webart.work/en/developers/) ([українською](https://coffee-shop.webart.work/developers/)).
 
 ## Open the project
 

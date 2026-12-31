@@ -145,7 +145,7 @@ namespace WebArtWork.CoffeeShop.Tests
 			screens.Open(GameScreens.Place.Interior);
 			yield return Press("Tab rooms");
 			bool Reads(string text) => UnityEngine.Object.FindObjectsByType<Text>().Any(line => line.text == text);
-			Assert.IsTrue(Reads("The program that drew this room is not in the game any more"));
+			Assert.IsTrue(Reads("The program that drew this room is not in the simulator any more"));
 			Assert.IsFalse(Find("Update " + id).interactable, "Another program cannot update it");
 			// What is wrong with another project is not hidden by it.
 			_game.Rooms.Load("00000000000000000000000000000009", true);

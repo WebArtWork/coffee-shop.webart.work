@@ -68,12 +68,12 @@ namespace WebArtWork.CoffeeShop
 			["Open the shop"] = "Відчинити кав’ярню",
 			["Hire your first barista"] = "Найміть першого баристу",
 			["Your first coffee shop"] = "Ваша перша кав’ярня",
-			["You have {0} and an empty room.\n\nChoose how it looks, buy a till, open the door and hire your team. One second is one minute in the shop, and the business keeps running when the game is closed."] =
-				"У вас є {0} і порожнє приміщення.\n\nОберіть інтер’єр, купіть касову програму, відчиніть двері й найміть команду. Одна секунда тут дорівнює хвилині в кав’ярні, а бізнес працює, навіть коли гру закрито.",
+			["You have {0} and an empty room.\n\nChoose how it looks, buy a till, open the door and hire your team. One second is one minute in the shop, and the business keeps running when the simulator is closed."] =
+				"У вас є {0} і порожнє приміщення.\n\nОберіть інтер’єр, купіть касову програму, відчиніть двері й найміть команду. Одна секунда тут дорівнює хвилині в кав’ярні, а бізнес працює, навіть коли симулятор закрито.",
 			["The shop is closed"] = "Кав’ярню зачинено",
 			["Go to the shop"] = "До кав’ярні",
 			["Queue too long"] = "Задовга черга",
-			["Please update the game"] = "Оновіть гру",
+			["Please update the simulator"] = "Оновіть симулятор",
 			["Your business was saved by a newer version. It is safe, but this version cannot open it and nothing you do now will be saved."] =
 				"Ваш бізнес збережено в новішій версії. Він у безпеці, але ця версія не може його відкрити, і нічого з того, що ви зробите зараз, не збережеться.",
 			["I understand"] = "Зрозуміло",
@@ -210,7 +210,7 @@ namespace WebArtWork.CoffeeShop
 			["Everything that a coffee shop needs is here."] = "Тут є все, що потрібно кав’ярні.",
 			["The interior is still loading"] = "Інтер’єр ще завантажується",
 			["This room cannot be read"] = "Цю кімнату не вдалося прочитати",
-			["The program that drew this room is not in the game any more"] = "Програми, в якій намальовано цю кімнату, більше немає в грі",
+			["The program that drew this room is not in the simulator any more"] = "Програми, в якій намальовано цю кімнату, більше немає в симуляторі",
 			["There is no room in this project yet"] = "У цьому проєкті ще немає кімнати",
 			["The room needs a door in an outside wall"] = "Кімнаті потрібні двері в зовнішній стіні",
 			[Business.NothingToSellAt] = "У цьому інтер’єрі немає де продавати каву, тож доходу не було. {0} гроші скінчилися, і кав’ярня зачинилася.",
@@ -252,8 +252,8 @@ namespace WebArtWork.CoffeeShop
 			["Start over"] = "Почати спочатку",
 			["Yes, delete my business and start over"] = "Так, видалити мій бізнес і почати спочатку",
 			["Save and quit"] = "Зберегти й вийти",
-			["Move: W A S D, or drag. Zoom: mouse wheel, or pinch.\nThe business keeps running while the game is closed.\nRoles come from EduDB: edudb.webart.work"] =
-				"Рух: W A S D чи перетягування. Масштаб: коліщатко чи два пальці.\nБізнес працює, навіть коли гру закрито.\nРолі взято з EduDB: edudb.webart.work",
+			["Move: W A S D, or drag. Zoom: mouse wheel, or pinch.\nThe business keeps running while the simulator is closed.\nRoles come from EduDB: edudb.webart.work"] =
+				"Рух: W A S D чи перетягування. Масштаб: коліщатко чи два пальці.\nБізнес працює, навіть коли симулятор закрито.\nРолі взято з EduDB: edudb.webart.work",
 			["Looking for updates"] = "Шукаємо оновлення",
 			["Update to {0}"] = "Оновити до {0}",
 			["Downloading {0}%"] = "Завантаження {0}%",
@@ -517,7 +517,7 @@ namespace WebArtWork.CoffeeShop
 			["Your shift is over"] = "Вашу зміну завершено",
 			["Back to the business"] = "До бізнесу",
 			["Work"] = "Робота",
-			["Play"] = "Грати",
+			["Begin"] = "Почати",
 
 			// ---- Learning from a colleague ----
 			["Every drink starts with a clean cup. They are by the grinder."] = "Кожен напій починається з чистого стаканчика. Вони біля кавомолки.",
