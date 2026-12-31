@@ -18,6 +18,9 @@ namespace WebArtWork.CoffeeShop
 
 		ShopLayout _layout;
 
+		// The scene is saved with fog, or the build would leave its shaders out. Only Haze switches it on.
+		void Awake() => RenderSettings.fog = false;
+
 		public void Use(ShopLayout layout) => _layout = layout;
 
 		public void Show(double hours)

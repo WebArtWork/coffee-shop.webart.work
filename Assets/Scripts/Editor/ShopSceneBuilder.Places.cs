@@ -70,6 +70,121 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			return views.ToArray();
 		}
 
+		const float NearKerb = -8.4f;
+		const float FarKerb = -17.45f;
+		/// <summary>From here on each side the houses of the street stand on our side of the road too.</summary>
+		const float FirstNeighbour = 21f;
+		/// <summary>The road ends at a house: behind it there is only haze.</summary>
+		const float StreetEnd = 62f;
+		const float GroundEnd = 90f;
+
+		static void Kerb(Transform parent, float x, float length, float z) =>
+			ShapeKit.Soft(parent, "Kerb", new Vector3(x, -0.2f, z), new Vector3(length, 0.38f, 0.24f), Color.Lerp(Palette.Pavement, Palette.Ink, 0.18f), 0.03f);
+
+		/// <summary>
+		/// What somebody sees who looks out of the door: the other side of the road, the neighbours of the shop, and a street
+		/// that goes on in both directions until a house closes it. Shown only in first person, together with <see cref="Haze"/>.
+		/// </summary>
+		static GameObject[] BuildAcross(PlaceView[] places, Transform snow, Camera lens)
+		{
+			var all = new List<GameObject> { BuildHaze(lens) };
+			Transform Begin(Transform parent)
+			{
+				var side = ShapeKit.Group(parent, "Across", default, 0f, "environment/across");
+				all.Add(side.gameObject);
+				return side;
+			}
+			const float wing = GroundEnd - 30f, middle = 30f + wing / 2f;
+			var lawn = ShapeKit.Lawn();
+			void Ground(Transform parent, string name, Material material, float left, float right, float front, float back, float top) =>
+				ShapeKit.Soft(parent, name, new Vector3((left + right) / 2f, top - 0.1f, (front + back) / 2f), new Vector3(right - left, 0.2f, back - front), Color.white, 0.02f).GetComponent<Renderer>().sharedMaterial = material;
+
+			var street = Begin(places[0].transform.parent);
+			ShapeKit.Soft(street, "FarPavement", new Vector3(0f, -0.2f, -19.2f), new Vector3(GroundEnd * 2f, 0.36f, 3.6f), Palette.Pavement, 0.03f);
+			Ground(street, "FarGrass", lawn, -GroundEnd, GroundEnd, -GroundEnd, -20.9f, -0.06f);
+			Ground(street, "BackGrass", lawn, -GroundEnd, GroundEnd, 24f, GroundEnd, LawnHeight);
+			Kerb(street, 0f, GroundEnd * 2f, FarKerb);
+			foreach (var way in new[] { -1f, 1f })
+			{
+				ShapeKit.Soft(street, "FarRoad", new Vector3(way * middle, -0.3f, -13f), new Vector3(wing, 0.3f, 9f), Palette.Road, 0.02f);
+				ShapeKit.Soft(street, "NearPavement", new Vector3(way * middle, -0.2f, (LawnFront - 8.3f) / 2f), new Vector3(wing, 0.36f, LawnFront + 8.3f), Palette.Pavement, 0.03f);
+				Ground(street, "NearGrass", lawn, way > 0f ? 30f : -GroundEnd, way > 0f ? GroundEnd : -30f, LawnFront, 24f, LawnHeight);
+				Kerb(street, way * middle, wing, NearKerb);
+				for (var x = 32f; x < StreetEnd - 3f; x += 4f) ShapeKit.Soft(street, "Line", new Vector3(way * x, -0.145f, -13f), new Vector3(1.8f, 0.02f, 0.16f), Palette.Oat, 0.005f);
+				foreach (var x in new[] { 27f, 45f }) StreetLamp(street, new Vector3(way * x, 0f, -8f));
+				foreach (var x in new[] { 9.3f, 27f, 45f }) StreetLamp(street, new Vector3(way * x, 0f, -18.4f));
+				foreach (var x in new[] { 18.6f, 33f, 47f }) Tree(street, new Vector3(way * x, LawnHeight, -2.6f), x < 30f ? "chestnut" : "maple", 1.15f);
+				foreach (var x in new[] { 31f, 40f, 50f }) Tree(street, new Vector3(way * x, -0.06f, -22.4f), x < 45f ? "maple" : "chestnut", 1.15f);
+			}
+			foreach (var x in new[] { -24f, -14.5f, 0.5f, 9f, 19f }) Tree(street, new Vector3(x, -0.06f, -22.4f), x < 0f ? "maple" : "chestnut", 1.1f);
+			// Parked on both sides of the road.
+			foreach (var (x, colours) in new[] { (-41f, "car"), (-27f, "car-amber"), (29f, "car-green"), (38f, "car-amber") }) Car(street, new Vector3(x, 0f, -9.9f), colours);
+			foreach (var (x, colours) in new[] { (-34f, "car-green"), (-19f, "car"), (16f, "car-amber"), (33f, "car") }) Car(street, new Vector3(x, 0f, -16.1f), colours);
+
+			var rows = new Dictionary<string, (string[] Houses, float Gap)>
+			{
+				[LocationIds.Estate] = (new[] { "block-of-flats" }, 3f),
+				[LocationIds.Office] = (new[] { "office-steel", "office-glass" }, 1.6f),
+				[LocationIds.Mall] = (new[] { "block-of-flats", "office-steel" }, 2.4f),
+				[LocationIds.OldTown] = (new[] { "old-house-flat", "old-house-gable" }, 0.15f),
+				[LocationIds.Kiosk] = (new[] { "old-house-gable", "old-house-flat", "block-of-flats" }, 2f),
+			};
+			foreach (var place in places)
+			{
+				var (houses, gap) = rows[place.LocationId];
+				var side = Begin(place.transform);
+				// Opposite, and a second row that closes the gaps of the first one.
+				Houses(side, houses, gap, -StreetEnd, StreetEnd, -26f, 180f);
+				Houses(side, houses, gap, -StreetEnd - 5f, StreetEnd, -42f, 180f);
+				// Behind the houses that are seen from above too.
+				Houses(side, houses, gap, -StreetEnd, StreetEnd, 32f, 0f);
+				foreach (var way in new[] { -1f, 1f })
+				{
+					Houses(side, houses, gap, way > 0f ? FirstNeighbour : -StreetEnd, way > 0f ? StreetEnd : -FirstNeighbour, -0.4f, 0f);
+					// Across the road, so it does not run into nothing.
+					var end = ShapeKit.Group(side, "StreetEnd", new Vector3(way * StreetEnd, 0f, -13f), way * 90f);
+					Houses(end, houses, gap, -24f, 24f, 0f, 0f);
+				}
+			}
+
+			// The same snow as in front of the shop. It lies there only while the cover of the weather does.
+			var cover = Begin(snow);
+			var thin = ShapeKit.SnowyLawn();
+			var white = ShapeKit.Paint(Color.white);
+			Ground(cover, "FarPavement", white, -GroundEnd, GroundEnd, -20.9f, -17.6f, 0f);
+			Ground(cover, "FarGrass", thin, -GroundEnd, GroundEnd, -GroundEnd, -20.9f, -0.02f);
+			Ground(cover, "BackGrass", thin, -GroundEnd, GroundEnd, 24f, GroundEnd, 0.02f);
+			foreach (var way in new[] { -1f, 1f })
+			{
+				float left = way > 0f ? 30f : -GroundEnd, right = way > 0f ? GroundEnd : -30f;
+				Ground(cover, "NearPavement", white, left, right, -8.2f, LawnFront, 0.02f);
+				Ground(cover, "NearGrass", thin, left, right, LawnFront, 24f, 0.02f);
+			}
+			foreach (var side in all) side.SetActive(false);
+			return all.ToArray();
+		}
+
+		/// <summary>A row of houses from <paramref name="left"/> to <paramref name="right"/>, all with their front on one line.</summary>
+		/// <param name="yaw">0 when they look against the z axis, 180 when they look along it.</param>
+		static void Houses(Transform parent, string[] ids, float gap, float left, float right, float front, float yaw)
+		{
+			var places = new List<(string Id, float X, float Depth, float Size)>();
+			var x = left;
+			for (var i = 0; ; i++)
+			{
+				var id = ids[i % ids.Length];
+				var size = 1f + i % 3 * 0.05f;
+				var room = StreetModels.SizeOf(id) * size;
+				if (x + room.x > right) break;
+				places.Add((id, x + room.x / 2f, room.z / 2f, size));
+				x += room.x + gap;
+			}
+			// What is left over goes to both ends.
+			var shift = (right - x + gap) / 2f;
+			foreach (var (id, at, depth, size) in places)
+				StreetModels.Place(ShapeKit.Group(parent, "Building", new Vector3(at + shift, 0f, front + (yaw == 0f ? depth : -depth)), yaw, "buildings/" + id), id, size: size);
+		}
+
 		static void Building(Transform parent, string id, Vector3 position, float size) =>
 			StreetModels.Place(ShapeKit.Group(parent, "Building", position, 0f, "buildings/" + id), id, size: size);
 

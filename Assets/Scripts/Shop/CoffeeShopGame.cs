@@ -355,13 +355,44 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>The player works in this role, in first person.</summary>
-		public void StartShift(string roleId)
+		public void StartShift(string roleId) => StartShift(roleId, roleId == RoleIds.Owner, null, 0f, 0f);
+
+		/// <summary>The owner takes over the work of a role, right where they stand. The tablet of the owner stays in the hand.</summary>
+		public void TakeOver(string roleId)
+		{
+			if (Business.WhyNotWork(roleId) is string problem)
+			{
+				Decide(problem, ShopSound.DoorBell, false);
+				return;
+			}
+			Vector3? at = null;
+			float yaw = 0f, pitch = 0f;
+			if (Play.Playing && Play.AsOwner)
+			{
+				at = Play.Motor.transform.position;
+				var look = Play.Lens.transform.eulerAngles;
+				(yaw, pitch) = (look.y, Mathf.DeltaAngle(0f, look.x));
+				Play.End(true);
+			}
+			StartShift(roleId, true, at, yaw, pitch);
+		}
+
+		/// <summary>The work is done: the owner walks on through the shop, everybody else goes back to the view from above.</summary>
+		public void FinishWork()
+		{
+			if (Play.Playing && Play.AsOwner && Play.RoleId != RoleIds.Owner) TakeOver(RoleIds.Owner);
+			else EndShift();
+		}
+
+		void StartShift(string roleId, bool asOwner, Vector3? at, float yaw, float pitch)
 		{
 			Play.End();
 			EndPreview();
 			var problem = Rooms.IsHere(Business.State.InteriorId) ? Business.StartShift(roleId) : "The interior is still loading";
 			Decide(problem, ShopSound.DoorBell, false);
-			if (problem == null) Play.Begin(roleId, Layout);
+			if (problem != null) return;
+			Play.Begin(roleId, Layout, asOwner, at, yaw, pitch);
+			ShowTeam();
 		}
 
 		/// <summary>Back to the view from above.</summary>
@@ -586,7 +617,7 @@ namespace WebArtWork.CoffeeShop
 		void ShowTeam()
 		{
 			_idleVersion = Business.IdleVersion;
-			Staff.Refresh(Business, Layout, Preview == null && !Business.Renovating);
+			Staff.Refresh(Business, Layout, Preview == null && !Business.Renovating, Play.Playing);
 		}
 
 		// ---- What the business reports while we watch ----
