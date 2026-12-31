@@ -99,13 +99,16 @@ namespace WebArtWork.CoffeeShop
 		const float Bezel = 27f, Status = 44f, Rail = 326f;
 		const float Width = Bezel * 2 + Rail + Panels.Width, Height = Bezel * 2 + Status + Panels.Height;
 
-		float _next = Status + 166f;
+		const float Top = Status + 166f;
+		float _next = Top;
+		readonly float _high;
 
 		public override Vector2 Page => new Vector2(Bezel + Rail, Bezel + Status);
 		public override Vector2 PageSize => new Vector2(Panels.Width, Panels.Height);
 
-		public Tablet(UiKit kit, Transform parent, string person, string shop) : base(kit)
+		public Tablet(UiKit kit, Transform parent, string person, string shop, int apps) : base(kit)
 		{
+			_high = Mathf.Min(58f, (Height - Bezel * 2 - Top - 12f) / apps - 6f);
 			Body = Shell(kit, "Tablet", parent, Width, Height, 2.6f, 5f);
 			Dot("Camera", Body, 11f, Height / 2f - 5f, 10f, Palette.Muted);
 			Screen = kit.Card("Screen", Body, Bezel, Bezel, Width - Bezel * 2, Height - Bezel * 2, Color.white);
@@ -121,14 +124,14 @@ namespace WebArtWork.CoffeeShop
 
 		public override void AddApp(GameScreens.Place app, bool open, string badge, Action press)
 		{
-			const float high = 58f;
+			var high = _high;
 			var row = Kit.Button(Screen, "", 14, _next, Rail - 28, high, open ? UiKit.Look.Primary : UiKit.Look.Quiet, press, 25);
 			row.name = "App " + app;
 			if (!open) row.GetComponent<Image>().sprite = CrmLook.Full;
 			_next += high + 6f;
-			CrmLook.Icon(app, row.transform, 16, 14, 30, open ? Color.white : CrmLook.Muted);
+			CrmLook.Icon(app, row.transform, 16, (high - 30f) / 2f, 30, open ? Color.white : CrmLook.Muted);
 			Kit.Text(row.transform, app.ToString(), 62, 0, Rail - 28 - 62 - 56, high, 24, open ? Palette.Cream : Palette.Ink, TextAnchor.MiddleLeft, open, false);
-			Badge(app, row.transform, badge, Rail - 28 - 50, 12);
+			Badge(app, row.transform, badge, Rail - 28 - 50, (high - 34f) / 2f);
 		}
 
 		protected override Rect Beside => new Rect(Width / 2f - 120f, Height + 16f, 240f, 60f);

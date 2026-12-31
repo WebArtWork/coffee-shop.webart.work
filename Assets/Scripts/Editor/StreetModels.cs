@@ -33,6 +33,9 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			return model;
 		}
 
+		/// <summary>Width, height and depth of a model in metres.</summary>
+		public static Vector3 SizeOf(string id) => AssetDatabase.LoadAllAssetsAtPath(Folder + "/" + id + ".glb").OfType<Mesh>().Single().bounds.size;
+
 		static Material Material(string id, string colours, float smoothness, float light)
 		{
 			var bumps = AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "/" + id + "-normal.jpg");

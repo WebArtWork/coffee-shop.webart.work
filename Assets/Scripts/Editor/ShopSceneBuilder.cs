@@ -113,6 +113,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			ShapeKit.Soft(street, "Pavement", new Vector3(0f, -0.2f, (LawnFront - 8.3f) * 0.5f), new Vector3(60f, 0.36f, LawnFront + 8.3f), Palette.Pavement, 0.03f);
 			ShapeKit.Soft(street, "PavementShop", new Vector3(0f, -0.2f, (LawnFront + PavementBack) * 0.5f), new Vector3(LawnFrom * 2f, 0.36f, PavementBack - LawnFront), Palette.Pavement, 0.03f);
 			BuildLawns(street);
+			Kerb(street, 0f, 60f, NearKerb);
 			ShapeKit.Soft(street, "Road", new Vector3(0f, -0.3f, -13f), new Vector3(60f, 0.3f, 9f), Palette.Road, 0.02f);
 			for (var x = -28; x <= 28; x += 4) ShapeKit.Soft(street, "Line", new Vector3(x, -0.145f, -13f), new Vector3(1.8f, 0.02f, 0.16f), Palette.Oat, 0.005f);
 			Tree(street, new Vector3(-13f, 0f, 1.5f), "chestnut", 1.1f);
@@ -648,7 +649,9 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			RenderSettings.ambientGroundColor = Palette.Bounce;
 			RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
 			RenderSettings.reflectionIntensity = 0f;
-			RenderSettings.fog = false;
+			// On in the saved scene, so that the build keeps the shaders. DayLight switches it off, Haze on again.
+			RenderSettings.fog = true;
+			RenderSettings.fogMode = FogMode.Linear;
 
 			foreach (var guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets/Settings" }))
 			{
@@ -682,6 +685,33 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			var volume = new GameObject("Look").AddComponent<Volume>();
 			volume.isGlobal = true;
 			volume.sharedProfile = profile;
+		}
+
+		/// <summary>Far things get soft in first person, together with <see cref="Haze"/>.</summary>
+		static GameObject BuildHaze(Camera lens)
+		{
+			const string path = ShapeKit.Folder + "/FarBlur.asset";
+			AssetDatabase.DeleteAsset(path);
+			var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+			AssetDatabase.CreateAsset(profile, path);
+			var depth = Add<DepthOfField>(profile);
+			depth.mode.Override(DepthOfFieldMode.Gaussian);
+			depth.gaussianStart.Override(26f);
+			depth.gaussianEnd.Override(64f);
+			depth.gaussianMaxRadius.Override(1.2f);
+			depth.highQualitySampling.Override(true);
+			EditorUtility.SetDirty(profile);
+
+			var far = new GameObject("Haze");
+			far.SetActive(false);
+			var volume = far.AddComponent<Volume>();
+			volume.isGlobal = true;
+			volume.priority = 1f;
+			volume.sharedProfile = profile;
+			var haze = far.AddComponent<Haze>();
+			haze.Lens = lens;
+			haze.Blur = volume;
+			return far;
 		}
 
 		static T Add<T>(VolumeProfile profile) where T : VolumeComponent

@@ -13,6 +13,8 @@ namespace WebArtWork.CoffeeShop
 	public sealed class ShiftSummary
 	{
 		public string RoleId;
+		/// <summary>The owner stays in the shop and does something else now.</summary>
+		public bool GoesOn;
 		public int Tasks;
 		public double Quality;
 		public double Money;
@@ -58,6 +60,10 @@ namespace WebArtWork.CoffeeShop
 
 		public RoleJob Job { get; private set; }
 		public string RoleId { get; private set; }
+		/// <summary>The player is the owner, also while they do the work of somebody else.</summary>
+		public bool AsOwner { get; private set; }
+		/// <summary>Whose phone or tablet is in the pocket.</summary>
+		public string DeviceOf => AsOwner ? RoleIds.Owner : RoleId;
 		public bool Playing => Job != null;
 		/// <summary>The place that is worked at when the player presses now; null when nothing is close enough.</summary>
 		public WorkSpot Focus { get; private set; }
@@ -112,9 +118,11 @@ namespace WebArtWork.CoffeeShop
 		JobStep _idleStep;
 
 		/// <summary>Called by the game after the business accepted the shift.</summary>
-		public void Begin(string roleId, ShopLayout layout)
+		/// <param name="at">Where the owner stood before taking over this work; null to begin at the usual place.</param>
+		public void Begin(string roleId, ShopLayout layout, bool asOwner = false, Vector3? at = null, float yaw = 0f, float pitch = 0f)
 		{
 			RoleId = roleId;
+			AsOwner = asOwner;
 			_summary = new ShiftSummary { RoleId = roleId };
 			Job = Jobs.Create(roleId, Game.Business, unchecked((int)Game.Business.State.Tick * 397 ^ (int)Game.Business.State.CustomerNumber));
 			_idle = 0f;
@@ -159,17 +167,20 @@ namespace WebArtWork.CoffeeShop
 			Hands.SetActive(true);
 			Motor.gameObject.SetActive(true);
 			var start = roleId == RoleIds.Client ? layout.Plan.LookIn()[0] : roleId == RoleIds.Owner ? layout.Plan.OwnerFree.At : layout.Plan.Start(roleId);
-			Motor.Teleport(start, 180f);
+			if (at != null) start = at.Value;
+			Motor.Teleport(start, at != null ? yaw : 180f);
 			View.Target = Motor;
 			View.enabled = true;
-			Mentor.Begin(roleId, start);
+			// The colleague waits at the place of work, not in front of the owner's nose.
+			Mentor.Begin(roleId, at != null && !Catalog.IsVisitor(roleId) ? layout.Plan.Start(roleId) : start);
 			Job.CanBeShown = Mentor.Here;
 			if (Mentor.Here && !Game.Business.WasShown(roleId))
 			{
 				// Out of the way of the colleague, who works at the counter first.
-				Motor.Teleport(layout.Plan.Aside(roleId, start), 180f);
+				if (at == null) Motor.Teleport(layout.Plan.Aside(roleId, start), 180f);
 				LookAt(Mentor.Place + Vector3.up * 1.3f);
 			}
+			else if (at != null) View.SetLook(yaw, pitch);
 			else if (roleId == RoleIds.Client) View.SetLook(0f, 4f);
 			else if (Catalog.IsVisitor(roleId)) LookAt(layout.Plan.Till + Vector3.up * 1.3f);
 			else if (layout.VRoom != null && NextSpot() is WorkSpot first) LookAt(first.transform.position);
@@ -372,14 +383,17 @@ namespace WebArtWork.CoffeeShop
 			}
 		}
 
-		public void End()
+		/// <param name="goesOn">The owner only changes the work and stays in the shop.</param>
+		public void End(bool goesOn = false)
 		{
 			if (!Playing) return;
 			var summary = _summary;
+			summary.GoesOn = goesOn;
 			summary.Tasks = Job.Done;
 			summary.Quality = Job.AverageQuality;
 			Job = null;
 			RoleId = null;
+			AsOwner = false;
 			Focus = null;
 			Paused = OnDevice = false;
 			Mentor.End();

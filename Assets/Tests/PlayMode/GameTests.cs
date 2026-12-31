@@ -1102,7 +1102,13 @@ namespace WebArtWork.CoffeeShop.Tests
 			yield return Press("Tablet " + RoleIds.Owner);
 			Assert.AreEqual(GameScreens.Place.Dashboard, screens.Current);
 			AssertUkrainian("Dashboard of the owner");
-			Assert.IsNull(Find("App Shop"));
+			foreach (var role in Catalog.Roles)
+				foreach (var app in GameScreens.AppsOf(role.Id)) Assert.IsNotNull(Find("App " + app), "The owner has everything: " + app);
+			foreach (var app in GameScreens.AppsOf(RoleIds.Owner))
+			{
+				yield return Press("App " + app);
+				if (app != GameScreens.Place.Page) AssertUkrainian(app + " of the owner");
+			}
 			AssertNothingClosesTheScreen();
 			yield return Press("Put away");
 
@@ -1151,7 +1157,73 @@ namespace WebArtWork.CoffeeShop.Tests
 			LogAssert.NoUnexpectedReceived();
 		}
 
+		[UnityTest]
+		public IEnumerator Door_OwnerTakesOverAnyWork()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.Advance(60);
+			foreach (var role in Catalog.Roles) _game.Business.MarkShown(role.Id);
+			_game.StartShift(RoleIds.Owner);
+			yield return null;
+			var play = _game.Play;
+			foreach (var role in Catalog.Roles)
+			{
+				var before = play.Motor.transform.position;
+				yield return Press("TakeDevice");
+				yield return Press("App Shifts");
+				yield return Press("TakeOver-" + role.Id);
+				Assert.AreEqual(role.Id, play.RoleId);
+				Assert.AreEqual(role.Id, _game.Business.ShiftRole);
+				Assert.IsFalse(play.OnDevice, role.Id);
+				Assert.Less(Vector3.Distance(before, play.Motor.transform.position), 0.5f, role.Id + ": the owner goes on from where they stand");
+				Assert.AreEqual(RoleDevices.Of(role.Id) == RoleDevices.Kind.Screen, UnityEngine.Object.FindAnyObjectByType<GameScreens>().DeviceScreen != null, role.Id);
+				yield return Press("TakeDevice");
+				Assert.IsNotNull(GameObject.Find("Tablet"), role.Id);
+				Assert.IsNotNull(Find("App Reports"), role.Id);
+				yield return Press("Put away");
+				yield return Press("Finish this work");
+				Assert.AreEqual(RoleIds.Owner, play.RoleId, role.Id);
+				Assert.IsNull(_game.Business.ShiftRole, role.Id);
+			}
+			yield return Press("Back to the business");
+			Assert.IsFalse(play.Playing);
+			LogAssert.NoUnexpectedReceived();
+		}
+
 		/// <summary>The player comes in, orders, waits for the team, drinks and reads the own review.</summary>
+		[UnityTest]
+		public IEnumerator Door_OpensFromTheMainScreen_AndInTheShop()
+		{
+			yield return Load();
+			yield return StartBusiness();
+			_game.Business.Advance(Business.DayTicks);
+			_game.CloseShop();
+			yield return new WaitForSeconds(0.6f);
+			Assert.Greater(_game.Business.State.Total.Served, 0, "The first steps are over");
+			_game.Hire(_game.Business.Candidates(RoleIds.Barista)[0]);
+			yield return new WaitForSeconds(0.6f);
+			yield return Press("OpenDoors");
+			Assert.IsTrue(_game.Business.State.Open);
+			yield return new WaitForSeconds(0.6f);
+			Assert.IsNull(Find("OpenDoors"), "An open shop needs no button for it");
+
+			Assert.IsFalse(RenderSettings.fog, "From above there is no haze");
+			_game.CloseShop();
+			_game.StartShift(RoleIds.Owner);
+			yield return null;
+			yield return null;
+			Assert.IsTrue(_game.Play.Playing);
+			Assert.IsTrue(RenderSettings.fog, "The end of the street is in haze");
+			yield return Press("OpenDoors");
+			Assert.IsTrue(_game.Business.State.Open);
+			yield return null;
+			Assert.IsNull(Find("OpenDoors"));
+			_game.EndShift();
+			yield return null;
+			Assert.IsFalse(RenderSettings.fog);
+		}
+
 		[UnityTest]
 		public IEnumerator Door_LeadsToTheStreet_AndAwayFromWork()
 		{

@@ -298,7 +298,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			BuildBlocks();
 			BuildOutdoors();
 			play.Room = BuildRoom();
-			play.Across = BuildAcross(game.Places);
+			play.Across = BuildAcross(game.Places, game.Weather.Cover.transform, lens);
 
 			var view = lens.gameObject.AddComponent<CharacterViewCamera>();
 			view.enabled = false;

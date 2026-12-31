@@ -58,6 +58,9 @@ namespace WebArtWork.CoffeeShop
 		}
 
 		/// <summary>The manager and the owner have a tablet, everybody else takes out a phone.</summary>
+		/// <summary>The owner has the tablet with them, whatever they do.</summary>
+		Kind InHand => Play.AsOwner && Of(Play.RoleId) == Kind.Phone ? Kind.Tablet : Of(Play.RoleId);
+
 		public static bool HasTablet(string roleId) => Of(roleId) == Kind.Tablet;
 
 		/// <summary>Whose tablet tells what went wrong.</summary>
@@ -112,7 +115,7 @@ namespace WebArtWork.CoffeeShop
 		public void Open()
 		{
 			Close();
-			switch (Of(Play.RoleId))
+			switch (InHand)
 			{
 				case Kind.Screen: Mount(); break;
 				case Kind.Watch: _hand = Hand("Watch", WatchSize, WatchSize, 2.6f); break;
@@ -296,7 +299,7 @@ namespace WebArtWork.CoffeeShop
 				Task(_page, Units.x, Units.y, 30);
 				return;
 			}
-			var kind = Of(Play.RoleId);
+			var kind = InHand;
 			var watch = kind == Kind.Watch;
 			var edge = watch ? Strap : kind == Kind.Tablet ? TabletEdge : PhoneEdge;
 			var size = _hand.sizeDelta - Vector2.one * edge * 2f;
@@ -308,7 +311,8 @@ namespace WebArtWork.CoffeeShop
 			}
 			else if (kind == Kind.Tablet)
 			{
-				Task(_page, size.x, size.y, 24);
+				// The pages of a phone are long lists: smaller words, so that all of it is on the tablet too.
+				Task(_page, size.x, size.y, Of(Play.RoleId) == Kind.Phone ? 20 : 24);
 			}
 			else
 			{
@@ -329,7 +333,7 @@ namespace WebArtWork.CoffeeShop
 			const float edge = 22f;
 			var inner = width - edge * 2f;
 			// A phone has its camera and the time above the title.
-			var phone = Of(Play.RoleId) == Kind.Phone;
+			var phone = InHand == Kind.Phone;
 			var above = phone ? 26f : 0f;
 			var bar = size * 2.2f;
 			var header = _kit.Card("Header", page, 0, 0, width, bar + above, Color.white);
@@ -506,7 +510,7 @@ namespace WebArtWork.CoffeeShop
 
 		void Posts(RectTransform page, float x, float y, float width, int size)
 		{
-			for (var i = 0; i < Business.PlanDays; i++)
+			for (var i = 0; i < Business.PlanDays && y + size * 2f < page.sizeDelta.y; i++)
 			{
 				var day = Business.Day + i;
 				var state = Line(page, Business.Written(day).Substring(0, 5), x, ref y, width, size);

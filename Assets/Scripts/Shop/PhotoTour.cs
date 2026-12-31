@@ -455,6 +455,28 @@ namespace WebArtWork.CoffeeShop
 			_screens.OpenDevice(RoleIds.Marketing);
 			yield return Shot("w1-phone-above");
 			_screens.Open(GameScreens.Place.None);
+			_game.CloseShop();
+			_screens.Open(GameScreens.Place.None);
+			yield return Shot("w1-closed", 1f);
+			_game.StartShift(RoleIds.Owner);
+			yield return Shot("w1-owner-closed", 1f);
+			_game.OpenShop();
+			foreach (var app in new[] { GameScreens.Place.Shop, GameScreens.Place.Shifts, GameScreens.Place.Recipes })
+			{
+				_screens.OpenDevice(RoleIds.Owner, app);
+				yield return Shot("w1-owner-" + app);
+			}
+			foreach (var role in new[] { RoleIds.Marketing, RoleIds.Waiter, RoleIds.Barista })
+			{
+				business.MarkShown(role);
+				_game.TakeOver(role);
+				yield return Shot("w1-owner-as-" + role, 1.5f);
+			}
+			_screens.OpenDevice(RoleIds.Owner, GameScreens.Place.Shifts);
+			yield return Shot("w1-owner-shifts-busy");
+			_game.EndShift();
+			yield return null;
+			CloseMessage();
 			yield return AtTheDoor("w2-built");
 			var args = Environment.GetCommandLineArgs();
 			var room = Array.IndexOf(args, "-room");
@@ -996,6 +1018,25 @@ namespace WebArtWork.CoffeeShop
 				yield return Shot(view.LocationId + "-9-snow-evening", 0.3f);
 				_game.DayLight.Show(12);
 				_game.Weather.Show(Weather.Sun, 10);
+				// What somebody sees from the pavement in front of the door.
+				foreach (var side in _game.Play.Across) side.SetActive(true);
+				var angle = lens.fieldOfView;
+				lens.fieldOfView = 68f;
+				foreach (var (name, yaw) in new[] { ("left", -90f), ("across", 180f), ("right", 90f), ("across-left", -130f), ("back-left", -55f), ("back-right", 55f) })
+				{
+					lens.transform.SetPositionAndRotation(new Vector3(yaw < 0f && yaw > -60f ? -8f : yaw == 55f ? 8f : -4f, 1.5f, -6.6f), Quaternion.Euler(1f, yaw, 0f));
+					yield return Shot(view.LocationId + "-door-" + name, 0.3f);
+				}
+				_game.Weather.Show(Weather.Snow, -5);
+				_game.DayLight.Clouds = 1f;
+				_game.DayLight.Show(20);
+				lens.transform.SetPositionAndRotation(new Vector3(-4f, 1.5f, -6.6f), Quaternion.Euler(1f, 90f, 0f));
+				yield return Shot(view.LocationId + "-door-snow-evening", 0.3f);
+				_game.DayLight.Clouds = 0f;
+				_game.DayLight.Show(12);
+				_game.Weather.Show(Weather.Sun, 10);
+				lens.fieldOfView = angle;
+				foreach (var side in _game.Play.Across) side.SetActive(false);
 				_game.enabled = true;
 				_game.DayLight.enabled = true;
 				_screens.Overhead.enabled = true;
