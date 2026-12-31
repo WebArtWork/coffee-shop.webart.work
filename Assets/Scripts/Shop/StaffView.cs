@@ -1,4 +1,7 @@
+using ITKamianets.Engine.People;
 using System.Collections.Generic;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
@@ -9,20 +12,11 @@ namespace WebArtWork.CoffeeShop
 		public PersonView PersonPrefab;
 		public Material Basis;
 
-		public readonly struct Tag
-		{
-			public readonly Transform Who;
-			public readonly string Text;
-			/// <summary>Something is wrong with this person.</summary>
-			public readonly bool Alert;
-			public Tag(Transform who, string text, bool alert = false) { Who = who; Text = text; Alert = alert; }
-		}
-
 		/// <summary>Who is in the shop and what to write above them.</summary>
-		public IReadOnlyList<Tag> Tags => _tags;
+		public IReadOnlyList<NameTag> Tags => _tags;
 
 		readonly Dictionary<string, PersonView> _people = new Dictionary<string, PersonView>();
-		readonly List<Tag> _tags = new List<Tag>();
+		readonly List<NameTag> _tags = new List<NameTag>();
 		readonly HashSet<string> _seen = new HashSet<string>();
 		Color _apron = Palette.Brand;
 		PersonView _cleaner;
@@ -85,7 +79,7 @@ namespace WebArtWork.CoffeeShop
 				var replaced = employee.RoleId == business.ShiftRole && index == 0;
 				view.gameObject.SetActive(!replaced);
 				if (replaced) continue;
-				_tags.Add(new Tag(view.transform, idle ? Say.It("{0}: on the phone", Say.It(employee.Name)) : Say.It(Catalog.Role(employee.RoleId).Name), idle));
+				_tags.Add(new NameTag(view.transform, idle ? Say.It("{0}: on the phone", Say.It(employee.Name)) : Say.It(Catalog.Role(employee.RoleId).Name), idle));
 			}
 
 			var noCashier = business.Here(RoleIds.Cashier) == 0;
@@ -97,7 +91,7 @@ namespace WebArtWork.CoffeeShop
 				if (noCashier) Stand(owner, plan.Cashiers[0], true);
 				else if (noBarista) Stand(owner, plan.Baristas[0], true);
 				else Stand(owner, plan.OwnerFree, false);
-				_tags.Add(new Tag(owner.transform, Say.It(played ? Catalog.PersonName(RoleIds.Owner) : "You")));
+				_tags.Add(new NameTag(owner.transform, Say.It(played ? Catalog.PersonName(RoleIds.Owner) : "You")));
 			}
 
 			foreach (var pair in new List<KeyValuePair<string, PersonView>>(_people))

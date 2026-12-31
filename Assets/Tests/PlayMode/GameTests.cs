@@ -1,13 +1,16 @@
-using System.Linq;
-using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
+using System;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
+using ITKamianets.Engine.Street;
 using ITKamianets.Engine.Work;
 using NUnit.Framework;
-using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace WebArtWork.CoffeeShop.Tests
 {

@@ -1,3 +1,7 @@
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
+using ITKamianets.Engine.Street;
+
 #if COFFEE_TOUR
 using System;
 using System.Collections;
@@ -1017,12 +1021,12 @@ namespace WebArtWork.CoffeeShop
 				yield return Shot(view.LocationId + "-7-lawn", 0.3f);
 				var above = new Vector3(-13f, 15f, -17f);
 				lens.transform.SetPositionAndRotation(above, Quaternion.LookRotation(new Vector3(0f, 0f, 1f) - above));
-				_game.Weather.Show(Weather.Snow, -5);
+				_game.Weather.Show(Fall.Snow, true);
 				yield return Shot(view.LocationId + "-8-snow", 0.3f);
 				_game.DayLight.Show(20);
 				yield return Shot(view.LocationId + "-9-snow-evening", 0.3f);
 				_game.DayLight.Show(12);
-				_game.Weather.Show(Weather.Sun, 10);
+				_game.Weather.Show(Fall.Nothing, false);
 				// What somebody sees from the pavement in front of the door.
 				foreach (var side in _game.Play.Across) side.SetActive(true);
 				var angle = lens.fieldOfView;
@@ -1032,14 +1036,14 @@ namespace WebArtWork.CoffeeShop
 					lens.transform.SetPositionAndRotation(new Vector3(yaw < 0f && yaw > -60f ? -8f : yaw == 55f ? 8f : -4f, 1.5f, -6.6f), Quaternion.Euler(1f, yaw, 0f));
 					yield return Shot(view.LocationId + "-door-" + name, 0.3f);
 				}
-				_game.Weather.Show(Weather.Snow, -5);
+				_game.Weather.Show(Fall.Snow, true);
 				_game.DayLight.Clouds = 1f;
 				_game.DayLight.Show(20);
 				lens.transform.SetPositionAndRotation(new Vector3(-4f, 1.5f, -6.6f), Quaternion.Euler(1f, 90f, 0f));
 				yield return Shot(view.LocationId + "-door-snow-evening", 0.3f);
 				_game.DayLight.Clouds = 0f;
 				_game.DayLight.Show(12);
-				_game.Weather.Show(Weather.Sun, 10);
+				_game.Weather.Show(Fall.Nothing, false);
 				lens.fieldOfView = angle;
 				foreach (var side in _game.Play.Across) side.SetActive(false);
 				_game.enabled = true;

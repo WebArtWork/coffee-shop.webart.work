@@ -1,12 +1,14 @@
-using System;
 using System.Collections.Generic;
+using System;
 using ITKamianets.Engine.Devices;
 using ITKamianets.Engine.Input;
 using ITKamianets.Engine.Journal;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using ITKamianets.Engine.TopDown;
 using ITKamianets.Engine.UI;
-using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -169,13 +171,13 @@ namespace WebArtWork.CoffeeShop
 				_nextNews = Time.unscaledTime + 8f;
 				_floaters.Banner(JournalTexts.Title(activity) + (activity.PersonName != null ? ": " + Say.It(activity.PersonName) : "") + (activity.Money < 0 ? "  " + UiKit.Money(activity.Money) : ""), activity.Negative ? Palette.Danger : Palette.Good);
 			};
-			Game.OtherClosed += reason => ShowMessage("The other shop is closed", Say.Reason(reason, Game.Business), "Go to the other shop", () => Game.GoToOther());
+			Game.OtherClosed += reason => ShowMessage("The other shop is closed", ShopTexts.Reason(reason, Game.Business), "Go to the other shop", () => Game.GoToOther());
 			Game.Restarted += ShowWelcome;
 			Game.Claimed += money => _floaters.Banner(money > 0 ? Say.It("Came back: {0}", UiKit.Money(money)) : Say.It("Nothing came back"), money > 0 ? Palette.Good : Palette.Danger);
 			Rebuild();
 			if (Game.IsNew) ShowWelcome();
 			else if (!Game.CanSave) ShowMessage("Please update the game", "Your business was saved by a newer version. It is safe, but this version cannot open it and nothing you do now will be saved.", "I understand", null);
-			else if (Game.Business.State.ClosedReason != null) ShowMessage("The shop is closed", Say.Reason(Game.Business.State.ClosedReason, Game.Business), "Go to the shop", () => Open(Place.Shop));
+			else if (Game.Business.State.ClosedReason != null) ShowMessage("The shop is closed", ShopTexts.Reason(Game.Business.State.ClosedReason, Game.Business), "Go to the shop", () => Open(Place.Shop));
 		}
 
 		void FitSafeArea()
@@ -271,8 +273,8 @@ namespace WebArtWork.CoffeeShop
 
 		void ShowClosed(string reason)
 		{
-			if (Game.Business.NeedsMoney) ShowMessage("The shop is closed", Say.Reason(reason, Game.Business), "Find money", OpenMoney);
-			else ShowMessage("The shop is closed", Say.Reason(reason, Game.Business), "Go to the shop", () => Open(Place.Shop));
+			if (Game.Business.NeedsMoney) ShowMessage("The shop is closed", ShopTexts.Reason(reason, Game.Business), "Find money", OpenMoney);
+			else ShowMessage("The shop is closed", ShopTexts.Reason(reason, Game.Business), "Go to the shop", () => Open(Place.Shop));
 		}
 
 		/// <summary>Own money and investors, on the tablet of the owner.</summary>
@@ -297,11 +299,11 @@ namespace WebArtWork.CoffeeShop
 		/// <summary>The phone or the tablet around the panel, with the apps of that person.</summary>
 		RectTransform BuildDevice()
 		{
-			_device = RoleDevices.HasTablet(Holder) ? new Tablet(_kit, _safe, Catalog.PersonName(Holder), BrandView.NameOf(Game.Business), AppsOf(Holder).Length) : (Handheld)new Phone(_kit, _safe, AppsOf(Holder).Length);
+			_device = RoleDevices.HasTablet(Holder) ? new Tablet(_kit, _safe, Catalog.PersonName(Holder), BrandView.NameOf(Game.Business), AppsOf(Holder).Length, new Vector2(Panels.Width, Panels.Height)) : (HandDevice)new Phone(_kit, _safe, AppsOf(Holder).Length);
 			var body = _device.Body;
 			body.anchorMin = body.anchorMax = body.pivot = Playing ? new Vector2(0.5f, 0.5f) : new Vector2(1f, 0.5f);
 			body.anchoredPosition = Playing ? Vector2.zero : new Vector2(-24f, 0f);
-			foreach (var app in AppsOf(Holder)) _device.AddApp(app, app == Current, BadgeOf(app), () => OpenApp(app));
+			foreach (var app in AppsOf(Holder)) _device.AddApp(app.ToString(), app == Current, BadgeOf(app), () => OpenApp(app));
 			_device.AddPutAway(() => Open(Place.None));
 			return body;
 		}
@@ -314,7 +316,7 @@ namespace WebArtWork.CoffeeShop
 			return app == Place.Stock && business.SomethingRunsOut || app == Place.Reports && business.HasLateBill ? "!" : "";
 		}
 
-		Handheld _device;
+		HandDevice _device;
 
 		void OpenApp(Place app)
 		{
@@ -366,7 +368,7 @@ namespace WebArtWork.CoffeeShop
 					if (live != null) _kit.Crm(crm, live);
 					// A page that was opened is read: its number goes away, and new ones come while it is open.
 					if (device != null && device == _device)
-						foreach (var app in AppsOf(Holder)) device.ShowBadge(app, BadgeOf(app));
+						foreach (var app in AppsOf(Holder)) device.ShowBadge(app.ToString(), BadgeOf(app));
 				};
 				// A device is put away as a whole: nothing on its screen closes it.
 				if (_device == null) _kit.Crm(crm, () => _kit.Button(_panel, "X", Panels.Width - 72, 20, 52, 52, UiKit.Look.Quiet, () => Open(Place.None), 24).transform.SetAsLastSibling());

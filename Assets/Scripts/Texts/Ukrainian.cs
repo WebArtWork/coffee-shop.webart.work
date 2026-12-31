@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -1653,7 +1655,6 @@ namespace WebArtWork.CoffeeShop
 			["Investors"] = "Інвестори",
 			["Brand and ads"] = "Бренд і реклама",
 			["The workers are building. The doors open on {0}."] = "Робітники працюють. Двері відчиняться {0}.",
-			["{0}: soon"] = "{0}: скоро",
 			["The new interior is ready, the doors are open"] = "Новий інтер’єр готовий, двері відчинено",
 			["We close for a few days: our room gets a new look. See you soon!"] = "Ми зачиняємось на кілька днів: зала отримує новий вигляд. До зустрічі!",
 			["Fills croissants, cuts cakes and fills ice cream for the display."] = "Начиняє круасани, ріже торти й накладає морозиво для вітрини.",

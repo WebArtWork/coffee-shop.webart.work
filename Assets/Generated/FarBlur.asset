@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: FarBlur
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: 2903638165465458749}
---- !u!114 &2903638165465458749
+  - {fileID: 7529041555396580001}
+--- !u!114 &7529041555396580001
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}

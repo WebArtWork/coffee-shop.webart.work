@@ -1,8 +1,10 @@
 using System;
 using ITKamianets.Engine.Journal;
+using ITKamianets.Engine.Language;
 using ITKamianets.Engine.Service;
 using ITKamianets.Engine.Social;
 using ITKamianets.Engine.Stock;
+using ITKamianets.Engine.Street;
 using ITKamianets.Engine.Update;
 using UnityEngine;
 
@@ -138,7 +140,7 @@ namespace WebArtWork.CoffeeShop
 			DayLight.Clouds = outside.Weather == WebArtWork.CoffeeShop.Weather.Sun ? 0f : outside.Weather == WebArtWork.CoffeeShop.Weather.Clouds ? 0.5f : 1f;
 			DayLight.Lamps = !Business.NoPowerNow ? 1f : Business.Backup.Id == BackupIds.Generator ? 0.8f : Business.Backup.Id == BackupIds.None ? 0f : 0.35f;
 			DayLight.Show(Business.ClockHours);
-			if (Weather != null) Weather.Show(outside.Weather, outside.Degrees);
+			if (Weather != null) Weather.Show(OutsideTexts.FallOf(outside.Weather), outside.Weather == WebArtWork.CoffeeShop.Weather.Snow && outside.Degrees <= 0);
 			if (Terrace != null && Terrace.activeSelf != Business.TerraceIsOpen) Terrace.SetActive(!Terrace.activeSelf);
 			if (Business.GeneratorRuns && Time.unscaledTime >= _nextEngine)
 			{
@@ -596,7 +598,7 @@ namespace WebArtWork.CoffeeShop
 				place.gameObject.SetActive(here);
 				if (here) DayLight.Tint = place.Tint;
 			}
-			DayLight.Use(current);
+			DayLight.Use(current.Lamps);
 			ShowTeam();
 			ShowGoods();
 			Changed?.Invoke();

@@ -1,11 +1,13 @@
-using System;
 using System.Collections.Generic;
+using System;
 using ITKamianets.Engine.Devices;
+using ITKamianets.Engine.Language;
+using ITKamianets.Engine.SimUi;
 using ITKamianets.Engine.UI;
 using ITKamianets.Engine.VRoom;
 using ITKamianets.Engine.Work;
-using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace WebArtWork.CoffeeShop
 {
@@ -121,7 +123,7 @@ namespace WebArtWork.CoffeeShop
 				case Kind.Watch: _hand = Hand("Watch", WatchSize, WatchSize, 2.6f); break;
 				case Kind.Tablet: 
 					_hand = Hand("TabletInHand", TabletWidth, TabletHeight, 1.6f);
-					Handheld.Dot("Camera", _hand, _hand.sizeDelta.x / 2f - 4f, 9f, 8f, Palette.Muted);
+					HandDevice.Dot("Camera", _hand, _hand.sizeDelta.x / 2f - 4f, 9f, 8f, Palette.Muted);
 					break;
 				default: _hand = Hand("PhoneInHand", PhoneWidth, PhoneHeight, 2.4f); break;
 			}
@@ -253,7 +255,7 @@ namespace WebArtWork.CoffeeShop
 
 		RectTransform Hand(string name, float width, float height, float corner)
 		{
-			var body = name == "Watch" ? _kit.Card(name, _safe, 0, 0, width, height, Palette.Ink, corner) : Handheld.Shell(_kit, name, _safe, width, height, corner, 4f);
+			var body = name == "Watch" ? _kit.Card(name, _safe, 0, 0, width, height, Palette.Ink, corner) : HandDevice.Shell(_kit, name, _safe, width, height, corner, 4f);
 			body.anchorMin = body.anchorMax = body.pivot = Vector2.zero;
 			body.GetComponent<Image>().raycastTarget = false;
 			body.anchoredPosition = new Vector2(24f, -height - 40f);
@@ -317,7 +319,7 @@ namespace WebArtWork.CoffeeShop
 			else
 			{
 				Task(_page, size.x, size.y, 22);
-				Handheld.Dot("Camera", _page, size.x / 2f - 7f, 9f, 14f, Color.black);
+				HandDevice.Dot("Camera", _page, size.x / 2f - 7f, 9f, 14f, Color.black);
 				var home = _kit.Card("Home", _page, size.x / 2f - 50f, size.y - 11f, 100f, 5f, Palette.Ink, 0.2f);
 				home.GetComponent<Image>().raycastTarget = false;
 			}
