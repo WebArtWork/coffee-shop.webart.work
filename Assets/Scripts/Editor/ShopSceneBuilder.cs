@@ -19,7 +19,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 	public static partial class ShopSceneBuilder
 	{
 		public const string ScenePath = "Assets/Scenes/Main.unity";
-		public const string Version = "0.1.0";
+		public const string Version = "0.2.0";
 		const string Id = "work.webart.coffeeshop";
 		const float W = ShopPlaces.HalfWidth;
 		const float D = ShopPlaces.HalfDepth;
