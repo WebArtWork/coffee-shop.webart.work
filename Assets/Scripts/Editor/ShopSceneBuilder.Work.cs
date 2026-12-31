@@ -1,11 +1,14 @@
 using System.Collections.Generic;
 using ITKamianets.Engine.Character;
 using ITKamianets.Engine.CharacterView;
-using ITKamianets.Engine.Graybox;
 using ITKamianets.Engine.Graybox.EditorTools;
+using ITKamianets.Engine.Graybox;
+using ITKamianets.Engine.SimUi;
+using ITKamianets.Engine.Street.EditorTools;
 using ITKamianets.Engine.TopDown;
-using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine;
+using static ITKamianets.Engine.Street.EditorTools.StreetBuilder;
 
 namespace WebArtWork.CoffeeShop.EditorTools
 {
@@ -298,7 +301,7 @@ namespace WebArtWork.CoffeeShop.EditorTools
 			BuildBlocks();
 			BuildOutdoors();
 			play.Room = BuildRoom();
-			play.Across = BuildAcross(game.Places, game.Weather.Cover.transform, lens);
+			play.Across = Outside.Across(Rows, game.Places, game.Weather.Cover.transform, lens);
 
 			var view = lens.gameObject.AddComponent<CharacterViewCamera>();
 			view.enabled = false;
