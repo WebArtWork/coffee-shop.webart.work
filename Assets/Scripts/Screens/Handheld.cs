@@ -25,7 +25,11 @@ namespace WebArtWork.CoffeeShop
 		public virtual float PageScale => 1f;
 
 		public abstract void AddApp(GameScreens.Place app, bool open, string badge, Action press);
-		public abstract void AddPutAway(Action press);
+		/// <summary>Where the button to put it away stands, from the corner of the body.</summary>
+		protected abstract Rect Beside { get; }
+
+		/// <summary>Putting a device away is done by the hand, not by a program: the button belongs to the game and stands outside of the screen.</summary>
+		public void AddPutAway(Action press) => Kit.Crm(false, () => Kit.Button(Body, "Put away", Beside.x, Beside.y, Beside.width, Beside.height, UiKit.Look.Quiet, press, 24));
 		public void ShowTime(double hours) => UiBuilder.SetText(Clock, UiKit.Clock(hours));
 
 		/// <summary>The edge, the bezel and the buttons of a device of any size.</summary>
@@ -127,8 +131,7 @@ namespace WebArtWork.CoffeeShop
 			Badge(app, row.transform, badge, Rail - 28 - 50, 12);
 		}
 
-		public override void AddPutAway(Action press) =>
-			Kit.Button(Screen, "Put away", 14, Screen.sizeDelta.y - 78, Rail - 28, 58, UiKit.Look.Quiet, press, 23);
+		protected override Rect Beside => new Rect(Width / 2f - 120f, Height + 16f, 240f, 60f);
 	}
 
 	/// <summary>The phone of everybody else: standing and narrow, with the apps in a dock at the bottom.</summary>
@@ -136,7 +139,7 @@ namespace WebArtWork.CoffeeShop
 	{
 		const float Width = 540f, Height = 1040f, Bezel = 15f, Status = 46f, Dock = 124f, Layout = 600f;
 
-		/// <summary>The width of one app; they share the dock with the button to put the phone away.</summary>
+		/// <summary>The width of one app in the dock.</summary>
 		readonly float _step;
 		int _apps;
 
@@ -154,7 +157,7 @@ namespace WebArtWork.CoffeeShop
 			Clock = kit.Text(Screen, "", 34, 0, 140, Status, 23, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			StatusIcons(Screen.sizeDelta.x - 32f, 14f);
 			Still(kit.Card("Home", Screen, Screen.sizeDelta.x / 2f - 80f, Screen.sizeDelta.y - 14f, 160f, 6f, Palette.Ink, 0.2f));
-			_step = (Screen.sizeDelta.x - 32f) / (apps + 1);
+			_step = (Screen.sizeDelta.x - 32f) / apps;
 		}
 
 		public override void AddApp(GameScreens.Place app, bool open, string badge, Action press)
@@ -164,7 +167,8 @@ namespace WebArtWork.CoffeeShop
 			Badge(app, place.transform, badge, _step / 2f + 14f, 2);
 		}
 
-		public override void AddPutAway(Action press) => Add(GameScreens.Place.None, "Put away", false, press).name = "Put away";
+		// A phone is as high as the picture, so there is place only next to it.
+		protected override Rect Beside => new Rect(-216f, Height - 76f, 200f, 60f);
 
 		Button Add(GameScreens.Place app, string name, bool open, Action press)
 		{

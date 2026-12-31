@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ITKamianets.Engine.Devices;
 using ITKamianets.Engine.UI;
+using ITKamianets.Engine.VRoom;
 using ITKamianets.Engine.Work;
 using UnityEngine;
 using UnityEngine.UI;
@@ -129,6 +130,8 @@ namespace WebArtWork.CoffeeShop
 		{
 			_held.PutAway();
 			_live.Clear();
+			if (_replaced != null && _replaced.Root != null) _replaced.Root.gameObject.SetActive(true);
+			_replaced = null;
 			if (_stand != null) UnityEngine.Object.Destroy(_stand.gameObject);
 			_stand = null;
 			if (_hand != null) UnityEngine.Object.Destroy(_hand.gameObject);
@@ -143,6 +146,47 @@ namespace WebArtWork.CoffeeShop
 
 		/// <summary>The rail with the cups on top of the coffee machine ends here.</summary>
 		const float MachineTop = 1.73f;
+
+		/// <summary>The till from VRoom has a picture of a program on it, which nobody can use. While the player works there, a real one stands in its place.</summary>
+		VRoomThing _replaced;
+
+		/// <summary>The piece of a room from VRoom that belongs to this place; null in the interiors of the game.</summary>
+		VRoomThing PieceAt(string tag, Vector3 place)
+		{
+			VRoomThing nearest = null;
+			if (_game.Layout.VRoom == null) return null;
+			foreach (var thing in _game.Layout.VRoom.Things)
+				if (RoomTags.Of(thing.Model) == tag && (nearest == null || (thing.Root.position - place).sqrMagnitude < (nearest.Root.position - place).sqrMagnitude)) nearest = thing;
+			return nearest;
+		}
+
+		/// <summary>A part of the stand, in metres from the counter at <paramref name="floor"/>; it looks where the screen looks.</summary>
+		Transform Stand(string name, Vector3 at, Quaternion turn, Vector3 size, Color colour)
+		{
+			var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+			part.name = name;
+			UnityEngine.Object.Destroy(part.GetComponent<Collider>());
+			part.GetComponent<Renderer>().sharedMaterial = Palette.Paint(_game.Crowd.Basis, colour);
+			part.transform.SetParent(_stand);
+			part.transform.SetPositionAndRotation(at, turn);
+			part.transform.localScale = size;
+			return part.transform;
+		}
+
+		/// <summary>A foot for the screen of the till and the card reader for guests next to it, on a counter of this height.</summary>
+		void TillStand(Vector3 screen, Vector3 way, float counter)
+		{
+			var turn = Quaternion.LookRotation(way);
+			var right = Vector3.Cross(Vector3.up, way);
+			var under = new Vector3(screen.x, counter, screen.z) + way * 0.05f;
+			Stand("Foot", under + Vector3.up * 0.01f, turn, new Vector3(0.26f, 0.02f, 0.2f), Palette.Muted);
+			var high = Mathf.Max(0.02f, screen.y - counter - 0.03f);
+			Stand("Neck", under + Vector3.up * (high / 2f), turn, new Vector3(0.05f, high, 0.03f), Palette.Muted);
+			// It lies on the side of the guests and looks at them.
+			var reader = under + right * 0.33f + way * 0.08f;
+			Stand("Reader", reader + Vector3.up * 0.04f, turn * Quaternion.Euler(-18f, 0f, 0f), new Vector3(0.09f, 0.03f, 0.17f), Palette.Ink);
+			Stand("ReaderScreen", reader + Vector3.up * 0.057f, turn * Quaternion.Euler(-18f, 0f, 0f), new Vector3(0.07f, 0.004f, 0.06f), Palette.MorningSky);
+		}
 		static readonly Vector2 Units = new Vector2(720f, 520f);
 
 		void Mount()
@@ -159,12 +203,13 @@ namespace WebArtWork.CoffeeShop
 			_screen = MountedScreen.Create("RoleScreen", _stand, role == RoleIds.Barista ? 0.66f : role == RoleIds.Cashier ? 0.47f : 0.48f, Units, body);
 			Vector3 place;
 			var lean = 0f;
+			var top = PieceAt(RoomTags.Machine, spot.transform.position)?.Top ?? MachineTop;
 			switch (role)
 			{
 				case RoleIds.Barista:
 					// Fixed on the rail of the machine and tilted down to the face: it never turns, and the hands stay free under it. In a room of VRoom the place is at the front already.
 					place = spot.transform.position - way * (_game.Layout.Plan is StandardPlan ? 0.2f : 0f);
-					place.y = MachineTop + _screen.Size.y / 2f + 0.02f;
+					place.y = top + _screen.Size.y / 2f + 0.02f;
 					lean = 24f;
 					break;
 				case RoleIds.Cashier:
@@ -172,6 +217,11 @@ namespace WebArtWork.CoffeeShop
 					place = spot.transform.position - way * 0.09f;
 					place.y = Mathf.Max(spot.transform.position.y - 0.05f, 1.2f);
 					lean = -56f;
+					_replaced = PieceAt(RoomTags.Till, spot.transform.position);
+					if (_replaced == null) break;
+					_replaced.Root.gameObject.SetActive(false);
+					place.y = _replaced.Piece.Y + 0.2f;
+					TillStand(place, way, _replaced.Piece.Y);
 					break;
 				default:
 					// On the wall over the ingredients and under the shelf, where every bowl and bag is in reach.
@@ -190,7 +240,7 @@ namespace WebArtWork.CoffeeShop
 					UnityEngine.Object.Destroy(foot.GetComponent<Collider>());
 					foot.GetComponent<Renderer>().sharedMaterial = body;
 					foot.transform.SetParent(_stand);
-					foot.transform.SetPositionAndRotation(new Vector3(place.x, MachineTop + 0.03f, place.z) + Vector3.Cross(Vector3.up, way) * (side * 0.2f) + way * 0.13f, Quaternion.LookRotation(way));
+					foot.transform.SetPositionAndRotation(new Vector3(place.x, top + 0.03f, place.z) + Vector3.Cross(Vector3.up, way) * (side * 0.2f) + way * 0.13f, Quaternion.LookRotation(way));
 					foot.transform.localScale = new Vector3(0.05f, 0.08f, 0.05f);
 				}
 			}

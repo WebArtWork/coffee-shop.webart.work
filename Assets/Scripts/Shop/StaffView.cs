@@ -43,8 +43,9 @@ namespace WebArtWork.CoffeeShop
 
 		ShopPlan _plan = StandardPlan.Shared;
 
-		/// <summary><paramref name="here"/> is false while nobody works in the room that is shown: a look at an interior, or a renovation.</summary>
-		public void Refresh(Business business, ShopLayout layout, bool here = true)
+		/// <summary><paramref name="here"/> is false while nobody works in the room that is shown: a look at an interior, or a renovation.
+		/// <paramref name="played"/>: the player walks in the shop, as a guest or as the owner.</summary>
+		public void Refresh(Business business, ShopLayout layout, bool here = true, bool played = false)
 		{
 			var apron = business.HasBrand(BrandIds.Uniform) ? BrandView.ColourOf(business) : Palette.Brand;
 			if (_apron != apron)
@@ -87,15 +88,16 @@ namespace WebArtWork.CoffeeShop
 				_tags.Add(new Tag(view.transform, idle ? Say.It("{0}: on the phone", Say.It(employee.Name)) : Say.It(Catalog.Role(employee.RoleId).Name), idle));
 			}
 
-			if (here && business.CanOpen && business.ShiftRole == null)
+			var noCashier = business.Here(RoleIds.Cashier) == 0;
+			var noBarista = business.Here(RoleIds.Barista) == 0;
+			// Who walks here themselves does not also stand there, but somebody has to serve the guests.
+			if (here && business.CanOpen && business.ShiftRole == null && (!played || noCashier || noBarista))
 			{
 				var owner = Person("owner", 2, Palette.Terracotta);
-				var noCashier = business.Here(RoleIds.Cashier) == 0;
-				var noBarista = business.Here(RoleIds.Barista) == 0;
 				if (noCashier) Stand(owner, plan.Cashiers[0], true);
 				else if (noBarista) Stand(owner, plan.Baristas[0], true);
 				else Stand(owner, plan.OwnerFree, false);
-				_tags.Add(new Tag(owner.transform, Say.It("You")));
+				_tags.Add(new Tag(owner.transform, Say.It(played ? Catalog.PersonName(RoleIds.Owner) : "You")));
 			}
 
 			foreach (var pair in new List<KeyValuePair<string, PersonView>>(_people))

@@ -361,7 +361,9 @@ namespace WebArtWork.CoffeeShop
 			EndPreview();
 			var problem = Rooms.IsHere(Business.State.InteriorId) ? Business.StartShift(roleId) : "The interior is still loading";
 			Decide(problem, ShopSound.DoorBell, false);
-			if (problem == null) Play.Begin(roleId, Layout);
+			if (problem != null) return;
+			Play.Begin(roleId, Layout);
+			ShowTeam();
 		}
 
 		/// <summary>Back to the view from above.</summary>
@@ -586,7 +588,7 @@ namespace WebArtWork.CoffeeShop
 		void ShowTeam()
 		{
 			_idleVersion = Business.IdleVersion;
-			Staff.Refresh(Business, Layout, Preview == null && !Business.Renovating);
+			Staff.Refresh(Business, Layout, Preview == null && !Business.Renovating, Play.Playing);
 		}
 
 		// ---- What the business reports while we watch ----

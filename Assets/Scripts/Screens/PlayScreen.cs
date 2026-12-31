@@ -588,7 +588,7 @@ namespace WebArtWork.CoffeeShop
 			if (low && line != null && _whisper == null) Whisper();
 			if (low && _whisper != null) UiBuilder.SetText(_whisper, line == null ? "" : Say.It(Play.Mentor.Name) + ": " + line);
 			if (_beside != null) _beside.gameObject.SetActive(line != null);
-			_speechCard.gameObject.SetActive(line != null && !low);
+			_speechCard.gameObject.SetActive(line != null && !low && !Play.IsLeaving && !Play.OnDevice);
 			if (line != null)
 			{
 				// The step to do, in the words of the colleague.

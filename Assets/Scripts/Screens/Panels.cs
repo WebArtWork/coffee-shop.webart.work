@@ -131,9 +131,9 @@ namespace WebArtWork.CoffeeShop
 		{
 			if (_kit.IsCrm)
 			{
-				// The cross to close stands on the right of a tablet.
+				// Only a panel without a device has a cross to close on the right.
 				var phone = panel.sizeDelta.x < Width;
-				CrmLook.Header(_kit, panel, panel.sizeDelta.x, phone ? 20f : Left, title, Say.It(text), Holder == null ? null : Catalog.PersonName(Holder), phone ? 20f : 84f);
+				CrmLook.Header(_kit, panel, panel.sizeDelta.x, phone ? 20f : Left, title, Say.It(text), Holder == null ? null : Catalog.PersonName(Holder), phone ? 20f : Holder != null ? Left : 84f);
 				return;
 			}
 			_kit.Text(panel, title, Left, 18, 640, 48, 38, Palette.Brand, TextAnchor.MiddleLeft, true, false);

@@ -245,7 +245,11 @@ namespace WebArtWork.CoffeeShop
 				ShowMessage("Your visit is over", Say.It("You ordered: {0}", VisitTexts.What(shift.Visit)) + "\n" + Say.It("Time in the queue: {0} min", shift.Visit.Waited) + "\n" + Say.It("Your honest review: {0} of 5", shift.Visit.Stars) + "\n" + Say.It("You remember most: {0}", Say.It(Panels.Remembers(shift.Visit.Reason))), "Back to the business", null);
 				return;
 			}
-			if (shift.Tasks == 0) return;
+			if (shift.Tasks == 0)
+			{
+				if (shift.WalkedOut) _floaters.Banner(Say.It(shift.RoleId == RoleIds.Client ? "You left the coffee shop" : "You left work"), Palette.Brand);
+				return;
+			}
 			var known = string.Join(", ", shift.Mastered.ConvertAll(s => Say.It(s.Name)));
 			var lines = Say.It("Role: {0}", Say.It(Catalog.PersonName(shift.RoleId))) + "\n" + Say.It("Tasks done: {0}", shift.Tasks) + "\n" + Say.It("Quality: {0}%", Math.Round(shift.Quality * 100));
 			if (shift.Money > 0) lines += "\n" + Say.It("Sales and tips by your hands: {0}", UiKit.Money(shift.Money));
@@ -355,8 +359,8 @@ namespace WebArtWork.CoffeeShop
 					if (device != null && device == _device)
 						foreach (var app in AppsOf(Holder)) device.ShowBadge(app, BadgeOf(app));
 				};
-				// A phone is put away from its dock.
-				if (!(_device is Phone)) _kit.Crm(crm, () => _kit.Button(_panel, "X", Panels.Width - 72, 20, 52, 52, UiKit.Look.Quiet, () => Open(Place.None), 24).transform.SetAsLastSibling());
+				// A device is put away as a whole: nothing on its screen closes it.
+				if (_device == null) _kit.Crm(crm, () => _kit.Button(_panel, "X", Panels.Width - 72, 20, 52, 52, UiKit.Look.Quiet, () => Open(Place.None), 24).transform.SetAsLastSibling());
 			}
 			BuildGoals();
 			BuildOther();

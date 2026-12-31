@@ -21,6 +21,8 @@ namespace WebArtWork.CoffeeShop
 		public double Clean;
 		/// <summary>The last visit as a guest.</summary>
 		public Visit Visit;
+		/// <summary>The player went out of the door and away, without a button.</summary>
+		public bool WalkedOut;
 		/// <summary>What the player can do alone since this shift.</summary>
 		public readonly List<Skill> Mastered = new List<Skill>();
 	}
@@ -35,6 +37,9 @@ namespace WebArtWork.CoffeeShop
 		const float PhotoAngle = 14f;
 		const float PhotoDistance = 6.5f;
 		const float NearPerson = 0.62f;
+		/// <summary>Metres from the door: so far away nobody is at work any more.</summary>
+		public const float LeavesAt = 3.4f;
+		const float SaysSoAt = 1.9f;
 
 		public CoffeeShopGame Game;
 		public CharacterMotor Motor;
@@ -43,6 +48,8 @@ namespace WebArtWork.CoffeeShop
 		public Camera Lens;
 		/// <summary>Ceiling and the walls the overhead view leaves out.</summary>
 		public GameObject Room;
+		/// <summary>The other side of the road: from above it would stand in front of the camera.</summary>
+		public GameObject[] Across = new GameObject[0];
 		public GameObject Hands;
 		/// <summary>In the order of <see cref="Item"/>.</summary>
 		public GameObject[] Items = new GameObject[0];
@@ -75,7 +82,9 @@ namespace WebArtWork.CoffeeShop
 		{
 			get
 			{
-				if (!Playing || Paused || OnDevice || Job.Showing) return null;
+				if (!Playing || Paused || OnDevice) return null;
+				if (IsLeaving) return (Say.It("You think"), Say.It(Job is ClientJob ? "A few more steps and I go away." : "A few more steps and I leave work."));
+				if (Job.Showing) return null;
 				var step = Job.Step;
 				if (step?.Spot == Spot.Cleaning && Job.Asking) return (Say.It("You think"), step.Question.Text);
 				if (Mentor.Line != null) return null;
@@ -120,6 +129,7 @@ namespace WebArtWork.CoffeeShop
 			{
 				client.Joined += Game.Crowd.JoinPlayer;
 				client.IsHanded = () => !Game.Crowd.PlayerWaits;
+				client.IsOutside = () => Outside;
 				client.Over += visit =>
 				{
 					_summary.Visit = visit;
@@ -145,9 +155,10 @@ namespace WebArtWork.CoffeeShop
 			Overhead.enabled = false;
 			Lens.nearClipPlane = 0.05f;
 			layout.ShowInside(Room, true);
+			foreach (var side in Across) side.SetActive(true);
 			Hands.SetActive(true);
 			Motor.gameObject.SetActive(true);
-			var start = roleId == RoleIds.Client ? layout.Plan.LookIn()[1] : roleId == RoleIds.Owner ? layout.Plan.OwnerFree.At : layout.Plan.Start(roleId);
+			var start = roleId == RoleIds.Client ? layout.Plan.LookIn()[0] : roleId == RoleIds.Owner ? layout.Plan.OwnerFree.At : layout.Plan.Start(roleId);
 			Motor.Teleport(start, 180f);
 			View.Target = Motor;
 			View.enabled = true;
@@ -159,12 +170,53 @@ namespace WebArtWork.CoffeeShop
 				Motor.Teleport(layout.Plan.Aside(roleId, start), 180f);
 				LookAt(Mentor.Place + Vector3.up * 1.3f);
 			}
+			else if (roleId == RoleIds.Client) View.SetLook(0f, 4f);
 			else if (Catalog.IsVisitor(roleId)) LookAt(layout.Plan.Till + Vector3.up * 1.3f);
 			else if (layout.VRoom != null && NextSpot() is WorkSpot first) LookAt(first.transform.position);
 			else View.SetLook(180f, 12f);
 			Paused = OnDevice = false;
+			HoldDoor();
 			Started?.Invoke();
 			Show();
+		}
+
+		// ---- The door to the street ----
+
+		static readonly Vector3 DoorAt = new Vector3(ShopPlaces.DoorX, 0f, -ShopPlaces.HalfDepth);
+		BoxCollider _door;
+
+		/// <summary>The player is on the street.</summary>
+		public bool Outside => Playing && !Game.Layout.Plan.InShop(Motor.transform.position);
+		/// <summary>How far away from the door on the street, in metres; 0 inside.</summary>
+		public float FromDoor => Outside ? Flat(Motor.transform.position - DoorAt) : 0f;
+		/// <summary>A few steps more and the shift is over.</summary>
+		public bool IsLeaving => FromDoor > SaysSoAt;
+		/// <summary>A guest in front of the closed shop. Whoever is inside can always go out.</summary>
+		public bool DoorIsShut => Job is ClientJob && !Game.Business.DoorsAreOpen && Outside;
+
+		void HoldDoor()
+		{
+			if (_door == null)
+			{
+				_door = new GameObject("ShutDoor").AddComponent<BoxCollider>();
+				_door.transform.SetParent(transform, false);
+			}
+			var size = Game.Layout.Plan.Door;
+			_door.transform.position = DoorAt + new Vector3(0f, size.y / 2f, -0.1f);
+			_door.size = new Vector3(size.x, size.y, 0.12f);
+			if (_door.gameObject.activeSelf != DoorIsShut) _door.gameObject.SetActive(DoorIsShut);
+		}
+
+		/// <summary>True when the player went away and the shift is over.</summary>
+		bool WentAway()
+		{
+			// With an order to go the visit ends in the door, not at a button.
+			if (Outside && !Job.Running && Job.Step?.Spot == Spot.Exit) Job.Press(Spot.Exit);
+			// A step off the edge of the world is a way out too.
+			if (FromDoor < LeavesAt && Motor.transform.position.y > -3f) return false;
+			_summary.WalkedOut = true;
+			Game.EndShift();
+			return true;
 		}
 
 		/// <summary>Where the places on the floor are in the scene, for the interiors built with it.</summary>
@@ -341,7 +393,9 @@ namespace WebArtWork.CoffeeShop
 
 			View.enabled = false;
 			Motor.gameObject.SetActive(false);
+			if (_door != null) _door.gameObject.SetActive(false);
 			Game.Layout.ShowInside(Room, false);
+			foreach (var side in Across) side.SetActive(false);
 			Hands.SetActive(false);
 			foreach (var stain in Stains) stain.gameObject.SetActive(false);
 			if (_visitor != null) _visitor.gameObject.SetActive(false);
@@ -466,6 +520,8 @@ namespace WebArtWork.CoffeeShop
 				_idle = 0f;
 			}
 			_pressed = _held = false;
+			HoldDoor();
+			if (!Paused && !OnDevice && WentAway()) return;
 			Show();
 		}
 

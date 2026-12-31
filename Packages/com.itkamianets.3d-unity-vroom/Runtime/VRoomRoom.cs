@@ -247,8 +247,8 @@ namespace ITKamianets.Engine.VRoom
 				}
 				foreach (var opening in wall.Openings)
 				{
-					// Nobody climbs out of a window or walks away into the street.
-					if (!opening.Window && opening != entrance) continue;
+					// Nobody climbs out of a window or takes a back door. The entrance is open: the game decides who goes through it.
+					if (!opening.Window && (!wall.Outside || opening == entrance)) continue;
 					var at = VRoomGeometry.At(wall, opening.At);
 					Block(blocks, new Vector3(at.x, 1.25f, at.y), new Vector3(opening.Width, 2.5f, 0.1f), yaw);
 				}
