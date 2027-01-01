@@ -741,7 +741,7 @@ namespace WebArtWork.CoffeeShop
 
 		Action Menu(RectTransform panel, Action rebuild)
 		{
-			Title(panel, "Menu", Say.It("Coffee Shop Business Simulator {0}", Application.version));
+			Title(panel, "Settings", Say.It("Coffee Shop Business Simulator {0}", Application.version));
 			_kit.Button(panel, "Language / Мова: English", Left, 112, Inner, 66, UiKit.Look.Quiet, () => _game.ChooseLanguage(Say.Language == Language.English ? Language.Ukrainian : Language.English));
 			_kit.Button(panel, _game.Sounds.Muted ? "Sound: off" : "Sound: on", Left, 187, Inner, 66, UiKit.Look.Quiet, () =>
 			{

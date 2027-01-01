@@ -54,6 +54,7 @@ namespace WebArtWork.CoffeeShop
 			["Interior"] = "Інтер’єр",
 			["Reports"] = "Звіти",
 			["Menu"] = "Меню",
+			["Settings"] = "Налаштування",
 			["Today {0}"] = "Сьогодні {0}",
 			["Closed"] = "Зачинено",
 			["Night: opens at 08:00"] = "Ніч: відкриття о 08:00",

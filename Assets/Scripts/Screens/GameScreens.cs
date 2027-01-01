@@ -19,11 +19,11 @@ namespace WebArtWork.CoffeeShop
 		public OverheadCamera Overhead;
 		public Camera Lens;
 
-		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu, Page, Alerts, Visit, Service, Brand, Posts, Dashboard, Stock, Recipes, Shifts }
+		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu, Page, Alerts, Visit, Service, Brand, Posts, Dashboard, Stock, Recipes, Shifts, Tablet }
 
 		/// <summary>What the bar at the bottom opens. The shop, the reports and the alerts are on the tablets of the manager and the owner, the page on the device of everybody.
 		/// The brand is on those of the owner, the manager and the marketing specialist.</summary>
-		static readonly Place[] Places = { Place.Work, Place.Team, Place.Software, Place.Interior, Place.Menu };
+		static readonly Place[] Places = { Place.Work, Place.Team, Place.Software, Place.Interior, Place.Tablet, Place.Menu };
 
 		public Place Current { get; private set; }
 		/// <summary>Whose phone or tablet the player looks at; null when a panel is on none.</summary>
@@ -223,6 +223,8 @@ namespace WebArtWork.CoffeeShop
 			{
 				var place = Places[i];
 				_nav[place] = _kit.Button(bar, place.ToString(), gap + i * (width + gap), 12, width, 72, UiKit.Look.Quiet, () => Open(Current == place ? Place.None : place), 28);
+				// The device the owner takes is called "Tablet" too.
+				if (place == Place.Tablet) _nav[place].name = "BarTablet";
 			}
 
 			if (!CameraPad.IsTouch) return;
@@ -288,6 +290,12 @@ namespace WebArtWork.CoffeeShop
 
 		public void Open(Place place)
 		{
+			// The owner takes their own tablet: everything the devices of the team have, and more.
+			if (place == Place.Tablet)
+			{
+				OpenDevice(RoleIds.Owner);
+				return;
+			}
 			Current = place;
 			Game.Play.OnDevice = false;
 			// These have no other place than a device.
@@ -679,6 +687,7 @@ namespace WebArtWork.CoffeeShop
 			if (place == Place.Work && Waits) return "Work (!)";
 			if (place == Place.Shop && Game.Business.SomethingRunsOut) return "Shop (!)";
 			if (place == Place.Software) return "CRM";
+			if (place == Place.Menu) return "Settings";
 			var failures = Game.Business.State.Journal.UnseenFailures;
 			return place == Place.Alerts && failures > 0 ? Say.It("Alerts ({0})", failures) : place.ToString();
 		}
