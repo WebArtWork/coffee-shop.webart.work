@@ -19,11 +19,11 @@ namespace WebArtWork.CoffeeShop
 		public OverheadCamera Overhead;
 		public Camera Lens;
 
-		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu, Page, Alerts, Visit, Service, Brand, Posts, Dashboard, Stock, Recipes, Shifts }
+		public enum Place { None, Work, Shop, Team, Software, Interior, Reports, Menu, Page, Alerts, Visit, Service, Brand, Posts, Dashboard, Stock, Recipes, Shifts, Tablet }
 
 		/// <summary>What the bar at the bottom opens. The shop, the reports and the alerts are on the tablets of the manager and the owner, the page on the device of everybody.
 		/// The brand is on those of the owner, the manager and the marketing specialist.</summary>
-		static readonly Place[] Places = { Place.Work, Place.Team, Place.Software, Place.Interior, Place.Menu };
+		static readonly Place[] Places = { Place.Work, Place.Team, Place.Software, Place.Interior, Place.Tablet, Place.Menu };
 
 		public Place Current { get; private set; }
 		/// <summary>Whose phone or tablet the player looks at; null when a panel is on none.</summary>
@@ -176,7 +176,7 @@ namespace WebArtWork.CoffeeShop
 			Game.Claimed += money => _floaters.Banner(money > 0 ? Say.It("Came back: {0}", UiKit.Money(money)) : Say.It("Nothing came back"), money > 0 ? Palette.Good : Palette.Danger);
 			Rebuild();
 			if (Game.IsNew) ShowWelcome();
-			else if (!Game.CanSave) ShowMessage("Please update the game", "Your business was saved by a newer version. It is safe, but this version cannot open it and nothing you do now will be saved.", "I understand", null);
+			else if (!Game.CanSave) ShowMessage("Please update the simulator", "Your business was saved by a newer version. It is safe, but this version cannot open it and nothing you do now will be saved.", "I understand", null);
 			else if (Game.Business.State.ClosedReason != null) ShowMessage("The shop is closed", ShopTexts.Reason(Game.Business.State.ClosedReason, Game.Business), "Go to the shop", () => Open(Place.Shop));
 		}
 
@@ -223,6 +223,8 @@ namespace WebArtWork.CoffeeShop
 			{
 				var place = Places[i];
 				_nav[place] = _kit.Button(bar, place.ToString(), gap + i * (width + gap), 12, width, 72, UiKit.Look.Quiet, () => Open(Current == place ? Place.None : place), 28);
+				// The device the owner takes is called "Tablet" too.
+				if (place == Place.Tablet) _nav[place].name = "BarTablet";
 			}
 
 			if (!CameraPad.IsTouch) return;
@@ -288,6 +290,12 @@ namespace WebArtWork.CoffeeShop
 
 		public void Open(Place place)
 		{
+			// The owner takes their own tablet: everything the devices of the team have, and more.
+			if (place == Place.Tablet)
+			{
+				OpenDevice(RoleIds.Owner);
+				return;
+			}
 			Current = place;
 			Game.Play.OnDevice = false;
 			// These have no other place than a device.
@@ -444,7 +452,7 @@ namespace WebArtWork.CoffeeShop
 			const float width = 1000f, inner = width - 96f, third = (inner - 32f) / 3f;
 			var card = Message("Your first coffee shop", width, 720);
 			var money = Business.MoneyOf(_startSource, _startLevel);
-			_kit.Text(card, Say.It("You have {0} and an empty room.\n\nChoose how it looks, buy a till, open the door and hire your team. One second is one minute in the shop, and the business keeps running when the game is closed.", UiKit.Money(money.All)), 48, 92, inner, 170, 25, Palette.Ink, TextAnchor.UpperLeft);
+			_kit.Text(card, Say.It("You have {0} and an empty room.\n\nChoose how it looks, buy a till, open the door and hire your team. One second is one minute in the shop, and the business keeps running when the simulator is closed.", UiKit.Money(money.All)), 48, 92, inner, 170, 25, Palette.Ink, TextAnchor.UpperLeft);
 
 			void Choice(string title, float y, string[] ids, string chosen, Func<string, string> name, Func<string, string> about, Action<string> choose)
 			{
@@ -679,6 +687,7 @@ namespace WebArtWork.CoffeeShop
 			if (place == Place.Work && Waits) return "Work (!)";
 			if (place == Place.Shop && Game.Business.SomethingRunsOut) return "Shop (!)";
 			if (place == Place.Software) return "CRM";
+			if (place == Place.Menu) return "Settings";
 			var failures = Game.Business.State.Journal.UnseenFailures;
 			return place == Place.Alerts && failures > 0 ? Say.It("Alerts ({0})", failures) : place.ToString();
 		}

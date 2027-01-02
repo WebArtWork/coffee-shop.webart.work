@@ -1562,12 +1562,17 @@ namespace WebArtWork.CoffeeShop.Tests
 			Say.Use(Language.Ukrainian);
 			screens.Open(GameScreens.Place.Menu);
 			yield return new WaitForSecondsRealtime(0.3f);
-			Assert.AreEqual("Меню", Find("Menu").GetComponentInChildren<Text>().text);
+			Assert.AreEqual("Налаштування", Find("Menu").GetComponentInChildren<Text>().text);
 			Say.Use(Language.English);
 			screens.Open(GameScreens.Place.Menu);
 			yield return null;
-			Assert.AreEqual("Menu", Find("Menu").GetComponentInChildren<Text>().text);
+			Assert.AreEqual("Settings", Find("Menu").GetComponentInChildren<Text>().text);
 			Assert.IsNotNull(Find("Language / Мова: English"));
+			// The owner takes their tablet from the bar too.
+			screens.Open(GameScreens.Place.None);
+			yield return Press("BarTablet");
+			Assert.AreEqual(RoleIds.Owner, screens.Holder);
+			Assert.IsNotNull(GameObject.Find("Tablet"));
 		}
 	}
 }

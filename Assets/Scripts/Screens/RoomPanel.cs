@@ -19,7 +19,7 @@ namespace WebArtWork.CoffeeShop
 
 		Business Business => _game.Business;
 
-		const string Lost = "The program that drew this room is not in the game any more";
+		const string Lost = "The program that drew this room is not in the simulator any more";
 
 		public RoomPanel(UiKit kit, CoffeeShopGame game)
 		{

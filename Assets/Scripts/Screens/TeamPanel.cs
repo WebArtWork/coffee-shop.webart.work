@@ -156,7 +156,7 @@ namespace WebArtWork.CoffeeShop
 			var chosen = Catalog.Role(_role);
 			const float x = Left + 190f;
 			const float width = Inner - 190f;
-			var play = _kit.Button(panel, "Play", x + width - 128, 162, 128, 44, UiKit.Look.Accent, () => _game.StartShift(chosen.Id), 24);
+			var play = _kit.Button(panel, "Begin", x + width - 128, 162, 128, 44, UiKit.Look.Accent, () => _game.StartShift(chosen.Id), 24);
 			play.name = "Play as " + chosen.Id;
 			_kit.Text(panel, chosen.Name, x, 162, width - 140, 42, 30, Palette.Ink, TextAnchor.MiddleLeft, true, false);
 			_kit.Text(panel, chosen.Duty, x, 206, width, 50, 21, Palette.Ink, TextAnchor.UpperLeft);
@@ -165,7 +165,7 @@ namespace WebArtWork.CoffeeShop
 			_kit.Text(panel, Say.It("Learns: {0}", Say.It(chosen.Subjects)), x, 306, width, 24, 17, Palette.Muted, TextAnchor.MiddleLeft, false, false);
 
 			var y = 330f;
-			var live = new List<Action> { () => UiKit.SetState(play, Business.WhyNotWork(chosen.Id) == null, UiKit.Look.Accent, "Play") };
+			var live = new List<Action> { () => UiKit.SetState(play, Business.WhyNotWork(chosen.Id) == null, UiKit.Look.Accent, "Begin") };
 			var hired = Business.State.Team.FindAll(e => e.RoleId == _role);
 			if (hired.Count > 0)
 			{

@@ -1,6 +1,6 @@
 # Coffee Shop Business Simulator: agent guide
 
-A single player business game by Web Art Work on the **IT Kamianets 3D Engine**, Unity **6000.7**. The player owns a coffee shop, hires the roles EduDB lists for it (https://edudb.webart.work/business/coffee-shop), buys software and interiors, and the business runs in real time, also while the game is closed.
+A business simulator for one person by Web Art Work on the **IT Kamianets 3D Engine**, Unity **6000.7**. The player owns a coffee shop, hires the roles EduDB lists for it (https://edudb.webart.work/business/coffee-shop), buys software and interiors, and the business runs in real time, also while the game is closed.
 
 Read https://3d.itkamianets.com/packages.md before adding an engine package.
 
@@ -10,7 +10,7 @@ Read https://3d.itkamianets.com/packages.md before adding an engine package.
 
 The God / Free Camera style (`3d-constructor-free-view`), through `OverheadCamera` of `3d-unity-topdown-camera`: a fixed corner angle (pitch 40, yaw 38, field of view 26), so the shop looks like an open dollhouse. From above the player decides and people work.
 
-The player can also **play any of the ten roles in first person** (`Work` at the bottom, or `Play` in the team panel). Walking and looking come from the Character View constructor (`3d-constructor-character-view-camera` and `-controls`, `3d-unity-character`); `RolePlay` switches the same camera between both views.
+The player can also **play any of the ten roles in first person** (`Work` at the bottom, or `Begin` in the team panel). Walking and looking come from the Character View constructor (`3d-constructor-character-view-camera` and `-controls`, `3d-unity-character`); `RolePlay` switches the same camera between both views.
 
 ## Where things are
 
@@ -87,6 +87,7 @@ The player can also **play any of the ten roles in first person** (`Work` at the
 - **Waiter Cloud** (https://waiter.cloud) is our own product and the first CRM. Its name, words, plans and prices follow the public site: change them only when the site changes. A plan opens parts (`SoftwareIds`), and the rules ask for a part with `HasSoftware`. Ids of software, plans and parts are in saves and never change. `State.Software` is filled from the plan, never by hand; a save from before the plans gets the smallest plan that has its programs. A plan of another CRM begins when the paid month is over.
 - Changing `BusinessState` in a way old saves cannot read needs a new payload version in `BusinessSave`.
 - Read input only through `3d-unity-input`. Engine packages are pinned to tags in `Packages/manifest.json`; changes to them go back to their own repositories.
+- **It is a simulator, not a game** (owner, 2026-12-31). No text that people see says game, play or player, in Ukrainian гра, грати, гравець: say simulator, begin, work, user (симулятор, почати, працювати, користувач). Names in the code stay.
 - Money is in hryvnia. Texts are short and plain, without em dashes.
 - **Two languages: English and Ukrainian.** The English text in the code is the key; its translation goes into `Assets/Scripts/Texts/Ukrainian.cs` in the same change. `UiKit` translates what it draws; texts with values use `Say.It("Day {0}", day)`, never `+`. Signs in the shop get `SignText`. Tests fail when a text is missing. Role names and duties are the words of EduDB.
 
